@@ -1,0 +1,104 @@
+#if os(iOS)
+import Foundation
+import Combine
+import OSLog
+
+@MainActor
+final class EngineRuntime: ObservableObject {
+    enum State: Equatable {
+        case stopped, starting, suspending, initialized(EngineProfile?), running(EngineProfile), suspended, failed(String)
+    }
+    @Published private(set) var state: State = .stopped
+    /// Services subscribe here; screens never consume the C event queue.
+    let events = PassthroughSubject<EngineReply, Never>()
+    private let worker = EngineWorker()
+    private let logger = Logger(subsystem: "Hivee", category: "Engine")
+    private var receiver: Task<Void, Never>?
+    private var lifecycle: Task<Void, Never>?
+    private var desiredActive = false
+    private var appliedActive: Bool?
+
+    func setActive(_ active: Bool) {
+        desiredActive = active
+        guard lifecycle == nil else { return }
+        lifecycle = Task {
+            while appliedActive != desiredActive {
+                let next = desiredActive
+                await transition(active: next)
+                appliedActive = next
+            }
+            lifecycle = nil
+        }
+    }
+
+    func retryStartup() {
+        guard lifecycle == nil else { return }
+        appliedActive = nil
+        setActive(desiredActive)
+    }
+
+    func command(_ text: String) async throws -> EngineReply {
+        switch state {
+        case .initialized, .running: return try await worker.send(text)
+        default: throw EngineFailure.unavailable
+        }
+    }
+
+    private func transition(active: Bool) async {
+        do {
+            if active {
+                state = .starting
+                let profile = try await worker.activate()
+                state = profile.map(State.running) ?? .initialized(nil)
+                logger.info("Engine initialized; active profile present: \(profile != nil, privacy: .public)")
+                if profile != nil { startReceiver() }
+#if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--engine-probe") {
+                    // Startup and lifecycle proof, without creating a profile or modifying the demo UI.
+                    _ = try await worker.initialize()
+                    _ = try await worker.initialize()
+                    let before = try await worker.send("/u").activeProfile()
+                    await stopReceiver()
+                    try await worker.suspend()
+                    let after = try await worker.activate()
+                    guard before == after else { throw EngineFailure.unsupportedResponse }
+                    if after != nil { startReceiver() }
+                    print("HIVEE_ENGINE_PROBE_OK initialization=idempotent profile=\(after == nil ? "none" : "existing") suspend_resume=ok")
+                }
+#endif
+            } else {
+                state = .suspending
+                await stopReceiver()
+                try await worker.suspend()
+                state = .suspended
+            }
+        } catch {
+            await stopReceiver()
+            state = .failed(error.localizedDescription)
+            logger.error("Engine lifecycle failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func startReceiver() {
+        guard receiver == nil else { return }
+        receiver = Task { [weak self, worker] in
+            while !Task.isCancelled {
+                do {
+                    if let event = try await worker.poll(), !Task.isCancelled { self?.events.send(event) }
+                } catch {
+                    // Unsupported individual events must not stop reception or expose payloads in logs.
+                    self?.logger.error("Engine event could not be decoded")
+                }
+                do { try await Task.sleep(for: .milliseconds(10)) } catch { break }
+            }
+        }
+    }
+
+    private func stopReceiver() async {
+        let task = receiver
+        receiver = nil
+        task?.cancel()
+        await task?.value
+    }
+}
+#endif

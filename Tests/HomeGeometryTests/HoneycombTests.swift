@@ -1,0 +1,237 @@
+import XCTest
+@testable import RoomBubbleGeometry
+
+final class HoneycombTests: XCTestCase {
+    func testPhotoMetadataSurvivesInsertion() {
+        let fixture = Room.fixtures(count: 1)[0]
+        let room = Room(id: fixture.id, createdAt: fixture.createdAt, name: fixture.name,
+                            emoji: fixture.emoji, photo: Data([1, 2, 3]), paletteIndex: fixture.paletteIndex)
+        var layout = HoneycombLayout(rooms: [])
+        layout = layout.inserting(room)
+        for next in Room.fixtures(count: 40).dropFirst() { layout = layout.inserting(next) }
+        XCTAssertEqual(layout.placements.first { $0.room?.id == room.id }?.room, room)
+        XCTAssertNil(fixture.photo)
+    }
+
+    func testRoomNamesAreDeterministicAndAvoidUsedCombinations() {
+        XCTAssertEqual(Set(RoomNameGenerator.adjectives).count, RoomNameGenerator.adjectives.count)
+        XCTAssertEqual(Set(RoomNameGenerator.settings).count, RoomNameGenerator.settings.count)
+        let names = (0..<RoomNameGenerator.combinationCount).map { RoomNameGenerator.fixture(at: $0) }
+        XCTAssertEqual(Set(names).count, RoomNameGenerator.combinationCount)
+        let available = names[123]
+        XCTAssertEqual(RoomNameGenerator.random(excluding: Set(names).subtracting([available])), available)
+        XCTAssertTrue(Set(names).contains(RoomNameGenerator.random(excluding: Set(names))))
+        XCTAssertEqual(Room.fixtures(count: 500), Room.fixtures(count: 500))
+        let room = Room.random()
+        XCTAssertTrue(Set(names).contains(room.name))
+    }
+
+    func testSelectedTransitionSourceSurvivesCulling() {
+        let rooms = Room.fixtures(count: 500)
+        let layout = HoneycombLayout(rooms: rooms)
+        let id = rooms.first!.id
+        let distant = CGRect(x: 10000, y: 10000, width: 400, height: 880)
+        XCTAssertFalse(layout.visible(in: distant).contains { $0.room?.id == id })
+        let retained = layout.visible(in: distant, retainingRoomID: id)
+        XCTAssertEqual(retained.filter { $0.room?.id == id }.count, 1)
+        XCTAssertEqual(retained.count, layout.visible(in: distant).count + 1)
+    }
+
+    func testNewRoomCanBeExactlyCenteredWithinScrollBounds() {
+        var layout = HoneycombLayout(rooms: [])
+        for room in Room.fixtures(count: 50) {
+            layout = layout.inserting(room)
+            let point = layout.placements.first { $0.room?.id == room.id }!.point
+            for size in [CGSize(width: 400, height: 880), CGSize(width: 880, height: 400)] {
+                let bounds = layout.cameraBounds(viewportSize: size)
+                XCTAssertGreaterThanOrEqual(point.x, bounds.minX)
+                XCTAssertLessThanOrEqual(point.x, bounds.maxX)
+                XCTAssertGreaterThanOrEqual(point.y, bounds.minY)
+                XCTAssertLessThanOrEqual(point.y, bounds.maxY)
+            }
+        }
+    }
+
+    func testScreenCenterIsIndependentOfStickySafeArea() {
+        let screen = CGRect(x: 0, y: 0, width: 400, height: 880)
+        let safe = CGRect(x: 0, y: 110, width: 400, height: 736)
+        let center = CGPoint(x: screen.midX, y: screen.midY)
+        let add = BubbleMetrics.addPresentation(at: center, viewport: screen, stickyViewport: safe)
+        XCTAssertEqual(add.point, center)
+        XCTAssertEqual(add.scale, 1)
+        XCTAssertEqual(BubbleMetrics.scale(at: center, viewport: screen), 1)
+        let top = BubbleMetrics.addPresentation(at: CGPoint(x: 200, y: -2000), viewport: screen, stickyViewport: safe)
+        let bottom = BubbleMetrics.addPresentation(at: CGPoint(x: 200, y: 2000), viewport: screen, stickyViewport: safe)
+        XCTAssertEqual(top.point.y, safe.minY + BubbleMetrics.stickyAddDiameter / 2 + BubbleMetrics.stickyEdgeGap)
+        XCTAssertEqual(bottom.point.y, safe.maxY - BubbleMetrics.stickyAddDiameter / 2 - BubbleMetrics.stickyEdgeGap - BubbleMetrics.stickyBottomExtra)
+    }
+
+    func testLocalInsertionMovesOnlyOneNeighborChain() {
+        var previous = HoneycombLayout(rooms: [])
+        let fixtures = Room.fixtures(count: 500)
+        for (index, room) in fixtures.enumerated() {
+            let next = previous.inserting(room)
+            XCTAssertEqual(next.placements.count, index + 2)
+            XCTAssertEqual(Set(next.placements.map(\.cell)).count, index + 2)
+            XCTAssertEqual(next.addPoint, .zero)
+            let newPlacement = next.placements.first { $0.room?.id == room.id }!
+            XCTAssertEqual(newPlacement.cell.radiusSquared, 1)
+            let byID = Dictionary(uniqueKeysWithValues: next.placements.map { ($0.id, $0) })
+            var moves: [HoneycombCell: HoneycombCell] = [:]
+            for old in previous.placements where old.room != nil {
+                let moved = byID[old.id]!
+                XCTAssertEqual(moved.room, old.room)
+                if moved.cell != old.cell {
+                    XCTAssertTrue(old.cell.neighbors.contains(moved.cell))
+                    XCTAssertGreaterThanOrEqual(moved.cell.radiusSquared, old.cell.radiusSquared)
+                    moves[old.cell] = moved.cell
+                }
+            }
+            var chainLength = 0
+            var cell = newPlacement.cell
+            while let nextCell = moves[cell] {
+                chainLength += 1
+                cell = nextCell
+                XCTAssertLessThanOrEqual(chainLength, moves.count)
+            }
+            XCTAssertEqual(chainLength, moves.count)
+            XCTAssertEqual(next.placements.map { $0.cell.radiusSquared }.max(), HoneycombLayout.cells(count: index + 2).map(\.radiusSquared).max())
+            if index > 12 { XCTAssertLessThan(moves.count, index / 2) }
+            let duplicate = next.inserting(room)
+            XCTAssertEqual(duplicate.placements.map(\.cell), next.placements.map(\.cell))
+            previous = next
+        }
+    }
+
+    func testFixturesAreStableAndAppearanceSurvivesReflow() {
+        let rooms = Room.fixtures(count: 40)
+        XCTAssertEqual(rooms, Room.fixtures(count: 40))
+        let layout = HoneycombLayout(rooms: rooms)
+        XCTAssertEqual(Set(layout.placements.compactMap { $0.room?.id }), Set(rooms.map(\.id)))
+        for room in rooms { XCTAssertEqual(layout.placements.first { $0.room?.id == room.id }?.room, room) }
+    }
+
+    func testScaleBoundariesAndMonotonicFalloff() {
+        let rect = CGRect(x: -200, y: -400, width: 400, height: 800)
+        XCTAssertEqual(BubbleMetrics.scale(at: .zero, viewport: rect), 1)
+        XCTAssertEqual(BubbleMetrics.scale(at: CGPoint(x: 70, y: 0), viewport: rect), 1, accuracy: 0.0001)
+        XCTAssertEqual(BubbleMetrics.scale(at: CGPoint(x: 200, y: 0), viewport: rect), 0.5)
+        XCTAssertEqual(BubbleMetrics.scale(at: CGPoint(x: 0, y: 400), viewport: rect), 0.5)
+        XCTAssertEqual(BubbleMetrics.scale(at: CGPoint(x: 400, y: 800), viewport: rect), 0.5)
+        XCTAssertEqual(BubbleMetrics.scale(at: .zero, viewport: .zero), 0.5)
+        XCTAssertEqual(BubbleMetrics.opacity(at: .zero, viewport: rect), 1)
+        XCTAssertEqual(BubbleMetrics.opacity(at: CGPoint(x: 70, y: 0), viewport: rect), 1, accuracy: 0.0001)
+        for point in [CGPoint(x: 200, y: 0), CGPoint(x: 0, y: 400), CGPoint(x: 400, y: 800)] {
+            XCTAssertEqual(BubbleMetrics.opacity(at: point, viewport: rect), 0.25)
+        }
+        XCTAssertEqual(BubbleMetrics.opacity(at: .zero, viewport: .zero), 0.25)
+        XCTAssertEqual(BubbleMetrics.opacity(at: CGPoint(x: 135, y: 0), viewport: rect), 0.625, accuracy: 0.0001)
+        XCTAssertEqual(BubbleMetrics.scale(at: CGPoint(x: 135, y: 0), viewport: rect), 0.75, accuracy: 0.0001)
+        let opacities = (0...250).map { BubbleMetrics.opacity(at: CGPoint(x: $0, y: 0), viewport: rect) }
+        XCTAssertEqual(opacities, opacities.sorted(by: >))
+        let scales = (0...250).map { BubbleMetrics.scale(at: CGPoint(x: $0, y: 0), viewport: rect) }
+        XCTAssertEqual(scales, scales.sorted(by: >))
+    }
+
+    func testCompressionPreservesCenterAndPullsEdgesInward() {
+        let rect = CGRect(x: -200, y: -400, width: 400, height: 800)
+        XCTAssertEqual(BubbleMetrics.displayPoint(.zero, viewport: rect), .zero)
+        XCTAssertEqual(BubbleMetrics.displayPoint(CGPoint(x: 70, y: 0), viewport: rect), CGPoint(x: 70, y: 0))
+        XCTAssertEqual(BubbleMetrics.displayPoint(CGPoint(x: 200, y: 0), viewport: rect), CGPoint(x: 172.375, y: 0))
+        XCTAssertEqual(BubbleMetrics.displayPoint(CGPoint(x: 0, y: -400), viewport: rect), CGPoint(x: 0, y: -344.75))
+        XCTAssertEqual(BubbleMetrics.displayPoint(CGPoint(x: 200, y: 0), viewport: .zero), CGPoint(x: 200, y: 0))
+        let positions = (0...600).map { BubbleMetrics.displayPoint(CGPoint(x: $0, y: 0), viewport: rect).x }
+        XCTAssertEqual(positions, positions.sorted())
+        let inner = CGPoint(x: BubbleMetrics.pitch, y: 0)
+        let outer = CGPoint(x: BubbleMetrics.pitch * 2, y: 0)
+        let gap = BubbleMetrics.displayPoint(outer, viewport: rect).x - BubbleMetrics.displayPoint(inner, viewport: rect).x
+        XCTAssertLessThan(gap, BubbleMetrics.pitch)
+        XCTAssertGreaterThan(gap, BubbleMetrics.diameter / 2 * (BubbleMetrics.scale(at: inner, viewport: rect) + BubbleMetrics.scale(at: outer, viewport: rect)))
+        // Translation of the viewport and world together must not change compression.
+        let shifted = rect.offsetBy(dx: 500, dy: 300)
+        let shiftedPoint = BubbleMetrics.displayPoint(CGPoint(x: 700, y: 300), viewport: shifted)
+        XCTAssertEqual(shiftedPoint, CGPoint(x: 672.375, y: 300))
+        // Local radial separation follows the scale, including beyond the edge.
+        for x in stride(from: 80.0, through: 500.0, by: 20) {
+            let before = BubbleMetrics.displayPoint(CGPoint(x: x - 0.01, y: 0), viewport: rect)
+            let after = BubbleMetrics.displayPoint(CGPoint(x: x + 0.01, y: 0), viewport: rect)
+            XCTAssertEqual((after.x - before.x) / 0.02,
+                           1 - BubbleMetrics.compressionStrength * (1 - BubbleMetrics.scale(at: CGPoint(x: x, y: 0), viewport: rect)), accuracy: 0.001)
+        }
+    }
+
+    func testStickyAddStaysInsideBoundaryAndUsesPinnedSize() {
+        let viewport = CGRect(x: -200, y: -400, width: 400, height: 800)
+        let center = BubbleMetrics.addPresentation(at: .zero, viewport: viewport)
+        XCTAssertEqual(center.point, .zero)
+        XCTAssertEqual(center.scale, 1)
+        XCTAssertEqual(center.opacity, 1)
+        let inset = BubbleMetrics.stickyAddDiameter / 2 + BubbleMetrics.stickyEdgeGap
+        let boundary = viewport.insetBy(dx: inset, dy: inset)
+        for point in [CGPoint(x: -2000, y: 0), CGPoint(x: 2000, y: 0),
+                      CGPoint(x: 0, y: -2000), CGPoint(x: 0, y: 2000),
+                      CGPoint(x: -2000, y: -2000), CGPoint(x: 2000, y: 2000)] {
+            let result = BubbleMetrics.addPresentation(at: point, viewport: viewport)
+            XCTAssertGreaterThanOrEqual(result.point.x, boundary.minX)
+            XCTAssertLessThanOrEqual(result.point.x, boundary.maxX)
+            XCTAssertGreaterThanOrEqual(result.point.y, boundary.minY)
+            XCTAssertLessThanOrEqual(result.point.y, boundary.maxY)
+            XCTAssertEqual(result.scale * BubbleMetrics.addDiameter, BubbleMetrics.stickyAddDiameter)
+            XCTAssertEqual(result.opacity, 1)
+            let shifted = BubbleMetrics.addPresentation(at: CGPoint(x: point.x + 700, y: point.y + 900),
+                                                       viewport: viewport.offsetBy(dx: 700, dy: 900))
+            XCTAssertEqual(shifted.point.x, result.point.x + 700, accuracy: 0.0001)
+            XCTAssertEqual(shifted.point.y, result.point.y + 900, accuracy: 0.0001)
+        }
+        // Small scroll increments stay continuous through the blend and clamp.
+        var previous = center
+        for x in stride(from: 0.5, through: 600, by: 0.5) {
+            let next = BubbleMetrics.addPresentation(at: CGPoint(x: x, y: 0), viewport: viewport)
+            XCTAssertGreaterThanOrEqual(next.point.x, previous.point.x)
+            XCTAssertLessThanOrEqual(next.point.x - previous.point.x, 0.501)
+            XCTAssertLessThan(abs(next.scale - previous.scale), 0.02)
+            XCTAssertLessThan(abs(next.opacity - previous.opacity), 0.02)
+            previous = next
+        }
+        let tiny = BubbleMetrics.addPresentation(at: CGPoint(x: 100, y: 100),
+                                                viewport: CGRect(x: 0, y: 0, width: 60, height: 60))
+        XCTAssertEqual(tiny.point, CGPoint(x: 30, y: 30))
+        let rooms = Room.fixtures(count: 10)
+        let layout = HoneycombLayout(rooms: rooms, insertedRoomID: rooms.last!.id)
+        let distant = layout.visible(in: viewport.offsetBy(dx: 10000, dy: 10000))
+        XCTAssertTrue(distant.contains { $0.room == nil })
+        XCTAssertTrue(distant.contains { $0.room?.id == rooms.last!.id })
+    }
+
+    func testScrollBoundsFollowClusterAndBottomStickyClearance() {
+        let size = CGSize(width: 400, height: 800)
+        XCTAssertEqual(HoneycombLayout(rooms: []).cameraBounds(viewportSize: size), .zero)
+        let layout = HoneycombLayout(rooms: Room.fixtures(count: 500))
+        let bounds = layout.cameraBounds(viewportSize: size)
+        let halfBubble = BubbleMetrics.stickyAddDiameter / 2
+        for placement in layout.placements {
+            let point = placement.point
+            let center = CGPoint(x: min(bounds.maxX, max(bounds.minX, point.x)),
+                                 y: min(bounds.maxY, max(bounds.minY, point.y)))
+            let reachableViewport = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
+                                           width: size.width, height: size.height)
+            XCTAssertEqual(BubbleMetrics.scale(at: point, viewport: reachableViewport), 1, accuracy: 0.0001)
+        }
+        let viewport = CGRect(origin: .zero, size: size)
+        let bottom = BubbleMetrics.addPresentation(at: CGPoint(x: 200, y: 2000), viewport: viewport)
+        XCTAssertEqual(bottom.point.y + halfBubble,
+                       viewport.maxY - BubbleMetrics.stickyEdgeGap - BubbleMetrics.stickyBottomExtra, accuracy: 0.001)
+    }
+
+    func testCullingRemainsBoundedForLargeCollections() {
+        let viewport = CGRect(x: -200, y: -400, width: 400, height: 800)
+        let medium = HoneycombLayout(rooms: Room.fixtures(count: 500))
+        let large = HoneycombLayout(rooms: Room.fixtures(count: 5000))
+        XCTAssertLessThan(medium.visible(in: viewport).count, 350)
+        XCTAssertLessThan(large.visible(in: viewport).count, 400)
+        let filled = HoneycombLayout(rooms: Room.fixtures(count: 1000))
+        XCTAssertEqual(filled.visible(in: viewport).count, large.visible(in: viewport).count)
+        let distant = CGRect(x: 1000, y: 500, width: 400, height: 800)
+        XCTAssertFalse(large.visible(in: distant).isEmpty)
+    }
+}

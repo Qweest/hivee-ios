@@ -1,0 +1,151 @@
+import Foundation
+import CoreGraphics
+
+struct HoneycombCell: Hashable {
+    let q: Int
+    let r: Int
+
+    static let directions = [(1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1)]
+    var neighbors: [HoneycombCell] {
+        Self.directions.map { HoneycombCell(q: q + $0.0, r: r + $0.1) }
+    }
+
+    var radiusSquared: Int { q * q + q * r + r * r }
+    var point: CGPoint {
+        CGPoint(x: CGFloat(q) * BubbleMetrics.pitch + CGFloat(r) * BubbleMetrics.pitch / 2,
+                y: CGFloat(r) * BubbleMetrics.pitch * sqrt(3) / 2)
+    }
+}
+
+struct RoomPlacement: Identifiable {
+    let room: Room?
+    let cell: HoneycombCell
+    var id: String { room?.id.uuidString ?? "add-room" }
+    var point: CGPoint { cell.point }
+}
+
+/// Calculated only on collection changes. Positions use a stable world origin.
+struct HoneycombLayout {
+    static let centerCell = HoneycombCell(q: 0, r: 0)
+    let placements: [RoomPlacement]
+    let addPoint: CGPoint
+    let radius: CGFloat
+    let revision: Int
+    let insertedRoomID: UUID?
+
+    init(rooms: [Room], insertedRoomID: UUID? = nil) {
+        self.insertedRoomID = insertedRoomID
+        revision = rooms.count
+        let addCell = Self.centerCell
+        addPoint = addCell.point
+        let sorted = rooms.sorted {
+            if $0.createdAt == $1.createdAt { return $0.id.uuidString > $1.id.uuidString }
+            return $0.createdAt > $1.createdAt
+        }
+        var result = [RoomPlacement(room: nil, cell: addCell)]
+        let cells = Self.cells(count: rooms.count + 1).filter { $0 != addCell }
+        for (room, cell) in zip(sorted, cells) {
+            result.append(RoomPlacement(room: room, cell: cell))
+        }
+        placements = result
+        radius = max(BubbleMetrics.pitch, result.map { hypot($0.point.x, $0.point.y) }.max() ?? 0)
+    }
+
+    private init(placements: [RoomPlacement], revision: Int, insertedRoomID: UUID) {
+        self.placements = placements
+        self.revision = revision
+        self.insertedRoomID = insertedRoomID
+        addPoint = Self.centerCell.point
+        radius = max(BubbleMetrics.pitch, placements.map { hypot($0.point.x, $0.point.y) }.max() ?? 0)
+    }
+
+    /// Preserve every slot except one adjacent chain connecting Add to the frontier.
+    func inserting(_ room: Room) -> HoneycombLayout {
+        guard !placements.contains(where: { $0.room?.id == room.id }) else { return self }
+        let occupied = Set(placements.map(\.cell))
+        let frontier = Set(occupied.flatMap(\.neighbors)).subtracting(occupied)
+        // Fill the closest open shell first. Rotate the preferred direction so pushes
+        // do not repeatedly sweep the same side; ties remain deterministic for previews.
+        let angle = Double(revision) * 2.399963229728653
+        let target = frontier.sorted {
+            if $0.radiusSquared != $1.radiusSquared { return $0.radiusSquared < $1.radiusSquared }
+            let a = Double($0.point.x) * cos(angle) + Double($0.point.y) * sin(angle)
+            let b = Double($1.point.x) * cos(angle) + Double($1.point.y) * sin(angle)
+            if a != b { return a > b }
+            if $0.r != $1.r { return $0.r < $1.r }
+            return $0.q < $1.q
+        }.first!
+        // Breadth-first search finds a shortest chain of occupied neighbors. Restrict
+        // it to outward steps, avoiding cycles and pulling old rooms inward.
+        var queue = [Self.centerCell]
+        var visited: Set<HoneycombCell> = [Self.centerCell]
+        var parent: [HoneycombCell: HoneycombCell] = [:]
+        var cursor = 0
+        while cursor < queue.count && !visited.contains(target) {
+            let cell = queue[cursor]
+            cursor += 1
+            let neighbors = cell.neighbors.sorted {
+                let a = HoneycombCell(q: $0.q - target.q, r: $0.r - target.r).radiusSquared
+                let b = HoneycombCell(q: $1.q - target.q, r: $1.r - target.r).radiusSquared
+                if a != b { return a < b }
+                if $0.r != $1.r { return $0.r < $1.r }
+                return $0.q < $1.q
+            }
+            for next in neighbors where next.radiusSquared >= cell.radiusSquared
+                && (occupied.contains(next) || next == target) && !visited.contains(next) {
+                visited.insert(next)
+                parent[next] = cell
+                queue.append(next)
+            }
+        }
+        // Compact nearest-shell layouts always have an outward path from the center.
+        precondition(parent[target] != nil, "Missing insertion path through compact honeycomb")
+        var moves: [HoneycombCell: HoneycombCell] = [:]
+        var destination = target
+        while let source = parent[destination], source != Self.centerCell {
+            moves[source] = destination
+            destination = source
+        }
+        let shifted = placements.map { placement in
+            RoomPlacement(room: placement.room, cell: moves[placement.cell] ?? placement.cell)
+        }
+        return HoneycombLayout(placements: shifted + [RoomPlacement(room: room, cell: destination)],
+                               revision: revision + 1, insertedRoomID: room.id)
+    }
+
+    static func cells(count: Int) -> [HoneycombCell] {
+        // A square in axial coordinates contains the complete Euclidean disk selected below.
+        let extent = max(2, Int(ceil(sqrt(Double(max(1, count))))) + 2)
+        return (-extent...extent).flatMap { q in
+            (-extent...extent).map { HoneycombCell(q: q, r: $0) }
+        }.sorted {
+            if $0.radiusSquared != $1.radiusSquared { return $0.radiusSquared < $1.radiusSquared }
+            if $0.r != $1.r { return $0.r < $1.r }
+            return $0.q < $1.q
+        }.prefix(count).map { $0 }
+    }
+
+    /// Camera centers that let every outer bubble reach the full-size inner ellipse.
+    /// Small clusters stay centered and rely on native bounce instead of blank scroll space.
+    func cameraBounds(viewportSize: CGSize) -> CGRect {
+        // Inscribe a rectangle in the full-size ellipse so diagonal extremes qualify too.
+        let reachX = max(0, viewportSize.width / 2 * BubbleMetrics.fullScaleRadius / sqrt(2) - BubbleMetrics.scrollEdgeAllowance)
+        let reachY = max(0, viewportSize.height / 2 * BubbleMetrics.fullScaleRadius / sqrt(2) - BubbleMetrics.scrollEdgeAllowance)
+        let points = placements.map(\.point)
+        // Include the newest room's exact center, even for a small cluster.
+        let focus = placements.first { $0.room?.id == insertedRoomID && $0.room != nil }?.point ?? .zero
+        let minX = min(0, focus.x, (points.map(\.x).min() ?? 0) + reachX)
+        let maxX = max(0, focus.x, (points.map(\.x).max() ?? 0) - reachX)
+        let minY = min(0, focus.y, (points.map(\.y).min() ?? 0) + reachY)
+        let maxY = max(0, focus.y, (points.map(\.y).max() ?? 0) - reachY)
+        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+
+    func visible(in viewport: CGRect, retainingRoomID: UUID? = nil) -> [RoomPlacement] {
+        let buffered = viewport.insetBy(dx: -BubbleMetrics.renderMargin, dy: -BubbleMetrics.renderMargin)
+        return placements.filter {
+            $0.room == nil || $0.room?.id == insertedRoomID || $0.room?.id == retainingRoomID
+                || buffered.contains(BubbleMetrics.displayPoint($0.point, viewport: viewport))
+        }
+    }
+}
