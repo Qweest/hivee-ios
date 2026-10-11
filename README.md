@@ -4,7 +4,7 @@ Standalone Hivee UI prototype. Launches directly into an empty honeycomb; Add cr
 
 ## Organization
 
-`hivee-ios/Application` owns startup and navigation. `Features/Home` contains Models, Layout, Components, Scrolling and Support. `Features/Chat` owns conversation models, screens and components. Shared avatar and demo dependencies are under `Shared/Components` and `Shared/Support`. Invitation states are preview-only and use presentation types without engine identities.
+`Hivee/Application` owns startup and navigation. `Features/Home` contains Models, Layout, Components, Scrolling and Support. `Features/Chat` owns conversation models, screens and components. Shared avatar and demo dependencies are under `Shared/Components` and `Shared/Support`. Invitation states are preview-only and use presentation types without engine identities.
 
 ## Development
 
