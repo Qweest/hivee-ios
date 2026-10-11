@@ -13,7 +13,7 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		000000000000000000000010 /* Hivee */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Hivee";
+			path = Hivee;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -258,6 +258,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -270,7 +271,30 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				MARKETING_VERSION = 1.0;
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"-lc++",
+					"-liconv",
+					"-lz",
+					"$(PROJECT_DIR)/Libraries/ios/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a",
+					"$(PROJECT_DIR)/Libraries/ios/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a",
+					"$(PROJECT_DIR)/Libraries/ios/libffi.a",
+					"$(PROJECT_DIR)/Libraries/ios/libgmp.a",
+					"$(PROJECT_DIR)/Libraries/ios/libgmpxx.a",
+				);
+				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"-lc++",
+					"-liconv",
+					"-lz",
+					"$(PROJECT_DIR)/Libraries/sim/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a",
+					"$(PROJECT_DIR)/Libraries/sim/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a",
+					"$(PROJECT_DIR)/Libraries/sim/libffi.a",
+					"$(PROJECT_DIR)/Libraries/sim/libgmp.a",
+					"$(PROJECT_DIR)/Libraries/sim/libgmpxx.a",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.midnightcat.hivee;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -281,12 +305,9 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = Hivee/Engine/Bridge/EngineBridge.h;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				"OTHER_LDFLAGS[sdk=iphoneos*]" = ("$(inherited)", "-lc++", "-liconv", "-lz", "$(PROJECT_DIR)/Libraries/ios/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a", "$(PROJECT_DIR)/Libraries/ios/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a", "$(PROJECT_DIR)/Libraries/ios/libffi.a", "$(PROJECT_DIR)/Libraries/ios/libgmp.a", "$(PROJECT_DIR)/Libraries/ios/libgmpxx.a");
-				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = ("$(inherited)", "-lc++", "-liconv", "-lz", "$(PROJECT_DIR)/Libraries/sim/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a", "$(PROJECT_DIR)/Libraries/sim/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a", "$(PROJECT_DIR)/Libraries/sim/libffi.a", "$(PROJECT_DIR)/Libraries/sim/libgmp.a", "$(PROJECT_DIR)/Libraries/sim/libgmpxx.a");
-				SWIFT_OBJC_BRIDGING_HEADER = "Hivee/Engine/Bridge/EngineBridge.h";
 				SWIFT_VERSION = 5.0;
-				LM_SKIP_METADATA_EXTRACTION = YES;
 				TARGETED_DEVICE_FAMILY = "1,2,7";
 			};
 			name = Debug;
@@ -302,6 +323,7 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -314,7 +336,30 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				MARKETING_VERSION = 1.0;
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"-lc++",
+					"-liconv",
+					"-lz",
+					"$(PROJECT_DIR)/Libraries/ios/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a",
+					"$(PROJECT_DIR)/Libraries/ios/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a",
+					"$(PROJECT_DIR)/Libraries/ios/libffi.a",
+					"$(PROJECT_DIR)/Libraries/ios/libgmp.a",
+					"$(PROJECT_DIR)/Libraries/ios/libgmpxx.a",
+				);
+				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"-lc++",
+					"-liconv",
+					"-lz",
+					"$(PROJECT_DIR)/Libraries/sim/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a",
+					"$(PROJECT_DIR)/Libraries/sim/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a",
+					"$(PROJECT_DIR)/Libraries/sim/libffi.a",
+					"$(PROJECT_DIR)/Libraries/sim/libgmp.a",
+					"$(PROJECT_DIR)/Libraries/sim/libgmpxx.a",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.midnightcat.hivee;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -325,12 +370,9 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = Hivee/Engine/Bridge/EngineBridge.h;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				"OTHER_LDFLAGS[sdk=iphoneos*]" = ("$(inherited)", "-lc++", "-liconv", "-lz", "$(PROJECT_DIR)/Libraries/ios/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a", "$(PROJECT_DIR)/Libraries/ios/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a", "$(PROJECT_DIR)/Libraries/ios/libffi.a", "$(PROJECT_DIR)/Libraries/ios/libgmp.a", "$(PROJECT_DIR)/Libraries/ios/libgmpxx.a");
-				"OTHER_LDFLAGS[sdk=iphonesimulator*]" = ("$(inherited)", "-lc++", "-liconv", "-lz", "$(PROJECT_DIR)/Libraries/sim/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a", "$(PROJECT_DIR)/Libraries/sim/libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a", "$(PROJECT_DIR)/Libraries/sim/libffi.a", "$(PROJECT_DIR)/Libraries/sim/libgmp.a", "$(PROJECT_DIR)/Libraries/sim/libgmpxx.a");
-				SWIFT_OBJC_BRIDGING_HEADER = "Hivee/Engine/Bridge/EngineBridge.h";
 				SWIFT_VERSION = 5.0;
-				LM_SKIP_METADATA_EXTRACTION = YES;
 				TARGETED_DEVICE_FAMILY = "1,2,7";
 			};
 			name = Release;

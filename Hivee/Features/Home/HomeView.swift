@@ -29,20 +29,20 @@ struct HomeView: View {
 
 #if DEBUG
 #Preview("Empty") {
-    AppRootView()
+    DemoHomePreview()
 }
 
 #Preview("Seven rooms") {
-    AppRootView(initialRooms: Room.fixtures(count: 7))
+    DemoHomePreview(initialRooms: Room.fixtures(count: 7))
 }
 
 #Preview("Dark / 40 rooms") {
-    AppRootView(initialRooms: Room.fixtures(count: 40))
+    DemoHomePreview(initialRooms: Room.fixtures(count: 40))
         .preferredColorScheme(.dark)
 }
 
 #Preview("500 rooms / large type") {
-    AppRootView(initialRooms: Room.fixtures(count: 500))
+    DemoHomePreview(initialRooms: Room.fixtures(count: 500))
         .environment(\.dynamicTypeSize, .accessibility3)
 }
 #endif

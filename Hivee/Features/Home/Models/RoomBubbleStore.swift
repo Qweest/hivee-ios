@@ -11,6 +11,17 @@ final class RoomBubbleStore: ObservableObject {
         layout = HoneycombLayout(rooms: rooms)
     }
 
+    func remove(_ id: UUID) {
+        rooms.removeAll { $0.id == id }
+        layout = HoneycombLayout(rooms: rooms)
+    }
+
+    func insert(_ room: Room) {
+        guard !rooms.contains(where: { $0.id == room.id }) else { return }
+        rooms.append(room)
+        layout = layout.inserting(room)
+    }
+
     @discardableResult
     func addRoom() -> Room {
         // Monotonic dates keep rapid taps ordered even if wall time moves backwards.

@@ -1,10 +1,10 @@
 # Hivee iOS
 
-Standalone Hivee UI prototype. Launches directly into an empty honeycomb; Add creates session-only rooms. The first room contains deterministic sample messages; later rooms start empty. Sending is an explicitly injected local demo operation. All data resets when the process relaunches. The app now initializes an independent messaging engine database, but demo UI remains disconnected: no profile creation, real invitation, or notification integration yet.
+Standalone Hivee messaging client using the unchanged SimpleX engine and its preset public relays. First launch creates a random nickname; subsequent launches reuse the engine profile. Home restores saved room bubbles. Add creates a room and real one-time invitation. Opening the room shows preparation, QR/share, joining, then the composer once connected. Text sends/receives through the engine; engine history and Hivee room appearance survive relaunch. Drafts remain session-only. Demo conversations are isolated to previews.
 
 ## Organization
 
-`Hivee/Application` owns startup and navigation. `Features/Home` contains Models, Layout, Components, Scrolling and Support. `Features/Chat` owns conversation models, screens and components. Shared avatar and demo dependencies are under `Shared/Components` and `Shared/Support`. Invitation states are preview-only and use presentation types without engine identities.
+`Hivee/Application` owns startup and navigation. `Features/Home` contains Models, Layout, Components, Scrolling and Support. `Features/Chat` owns conversation models, screens and components. Shared avatar and demo dependencies are under `Shared/Components` and `Shared/Support`. `Engine/Services/MessagingService` owns room/connection mapping, validated incoming links, real sender injection and history loading. The UI consumes app-owned presentation types.
 
 ## Development
 
@@ -18,7 +18,7 @@ Build/test evidence does not prove visual correctness. Check panning, sticky Add
 
 ## Validation
 
-2026-10-11: UI transfer passed 18 isolated tests. Minimum iOS target was subsequently lowered to 18.0. Engine foundation passed 24 total tests; simulator-signed ARM64 Debug, simulator Release, and unsigned ARM64 device builds passed. On iPhone 17 Pro / iOS 26.4, Home remained visible and the engine probe passed fresh initialization, repeated startup, database suspend/reopen, and process relaunch. No profile was created. Network messaging/event reception with a profile, real scene-background recovery, physical-device execution, and device signing remain unverified. No SimpleX Swift framework is linked; Haskell archives are linked directly.
+2026-10-11: Real messaging integration passed 32 isolated tests and warning-free ARM64 simulator Debug/Release builds and an unsigned ARM64 device build. Two booted simulators (iOS 26.4 and iOS 18.6) created/reused profiles, generated and accepted a real invitation through public relays, exchanged text in both directions, and restored rooms/history after process relaunch. The short invitation cold-launched Hivee into a new connected room; reopening it preserved metadata without duplicate rooms. A message sent from the visible composer appeared in history; the composer cleared its draft. Haskell source and the reference checkout were unchanged. Physical-device signing, haptics, offline/error visual paths, notification delivery, and broader background recovery remain unverified. No original SimpleX Swift framework is linked.
 
 Source provenance and retained license are documented in NOTICE.md and LICENSE.
 
@@ -26,10 +26,16 @@ Source provenance and retained license are documented in NOTICE.md and LICENSE.
 
 Run `./scripts/setup-engine.sh` on an Apple Silicon Mac before building. It installs the checksum-pinned 7.1.0.9 engine (source ffcc2258cc28755ac6e2f5eeea588e6fc9139680) from build 2215204. Device and ARM64 simulator libraries live in ignored `Libraries/`; `setup-manifest.json` records provenance/checksums. No reference checkout is needed. The script supports `--archive` for a verified offline ZIP and backs up replaced libraries. Haskell changes require a matching rebuilt archive.
 
-`Engine/Bridge` owns C bindings and response decoding. `Engine/Runtime` owns encrypted app-private storage, a Keychain key, one controller, and one serial off-main FFI worker. `EngineRuntime` starts/suspends/reactivates with the app lifecycle and publishes typed events for future services. Screens still use their isolated demo dependency. Previews bypass initialization.
+`Engine/Bridge` owns C bindings and response decoding. `Engine/Runtime` owns encrypted app-private storage, a Keychain key, one controller, and one serial off-main FFI worker. `EngineRuntime` starts/suspends/reactivates with the app lifecycle and publishes typed events for future services. One receiver distributes events to MessagingService; screens never poll the C queue. Previews use isolated demo data and bypass initialization.
 
-Successful startup with no profile is `initialized(nil)`. The engine cannot start its messaging loop until a profile exists; this step deliberately creates none. Future profile creation must activate the runtime afterward. Background notification extensions and delivery remain deferred. Runtime errors are published as failed state and logged without payloads or keys; retryStartup is available for future startup UI.
+Startup initializes encrypted storage, queries the active profile, creates a random nickname only if absent, and starts messaging. Startup shows a small progress indicator; failures expose Retry. Room creation/joining errors use the existing invitation alert and retry action. Failed sends preserve drafts. Metadata read failures preserve the original file and block writes. Suspension stops reception before closing storage; foreground activation reconciles contacts and reloads open conversation history.
 
-For a Debug runtime proof, launch with `--engine-probe`. The log marker `HIVEE_ENGINE_PROBE_OK` confirms idempotent initialization, active-profile query, and store suspension/reopening without creating a profile. This is not a delivery test.
+Room metadata lives in protected `Application Support/Hivee/rooms.json`. Message/profile storage remains in the encrypted engine database. Messages carry engine item time and local storage/receive time, ordered by item time and ID. History currently loads the newest 1,000 items; older-history pagination is deferred. Room name/emoji/photo/color remain local and are not exchanged with the partner.
+
+Invitations share as `hivee://invite?link=<encoded engine short invitation>`. The engine resolves the short invitation into its full connection details before joining. Short links avoid iOS truncating long launch URLs; full links are retained in the saved connection mapping. Hivee must already be installed; there is no browser landing page or universal-link domain yet. Cold-start links queue until the runtime is ready. Repeated invitations reuse their mapped room. Only one-time direct-chat invitation links are accepted in this milestone, not contact addresses or group links.
+
+Background push notifications, day separators, timestamp-reveal gestures, shared appearance, attachments and read/delivery UI remain deferred.
+
+Debug launch arguments support opt-in smoke tests: `--engine-probe` checks idempotent profile startup and database suspend/reopen; `--messaging-host` creates an invitation and writes its wrapper to protected `Documents/integration-invitation.txt`; copy that file into a second simulator’s app Documents and launch it with `--messaging-peer`. Both sides exchange known test text through the public relays and print stage-only success markers. Relaunch each with `--messaging-restore` to verify saved history. These probes use the real app service, create persistent test rooms, and are excluded from Release. Never print invitation contents or database keys.
 
 App Intents metadata extraction is disabled (`LM_SKIP_METADATA_EXTRACTION=YES`) because Hivee currently defines no Siri/Shortcuts intents. Remove this setting when introducing App Intents.

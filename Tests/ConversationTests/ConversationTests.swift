@@ -105,6 +105,18 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(first.messages, ChatMessage.fixtures)
     }
 
+    func testHistoryAndEventsUseMessageTimestampThenID() {
+        let chat = Conversation()
+        let later = ChatMessage(sender: .partner, text: "Later", engineItemID: 1, timestamp: Date(timeIntervalSince1970: 20))
+        let earlier = ChatMessage(sender: .local, text: "Earlier", engineItemID: 2, timestamp: Date(timeIntervalSince1970: 10))
+        let tie = ChatMessage(sender: .local, text: "Tie", engineItemID: 3, timestamp: earlier.timestamp)
+        chat.receive(later)
+        chat.load([tie, earlier, later])
+        XCTAssertEqual(chat.messages.map(\.text), ["Earlier", "Tie", "Later"])
+        chat.receive(earlier)
+        XCTAssertEqual(chat.messages.count, 3)
+    }
+
     private func connectedConversation(messages: [ChatMessage] = []) -> Conversation {
         let conversation = Conversation(messages: messages)
         conversation.sendMessage = { ChatMessage(sender: .local, text: $0) }

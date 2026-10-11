@@ -3,13 +3,20 @@ import SwiftUI
 @main
 struct HiveeApp: App {
 #if os(iOS)
-    @StateObject private var engine = EngineRuntime()
+    @StateObject private var engine: EngineRuntime
+    @StateObject private var messaging: MessagingService
+
+    init() {
+        let runtime = EngineRuntime()
+        _engine = StateObject(wrappedValue: runtime)
+        _messaging = StateObject(wrappedValue: MessagingService(runtime: runtime))
+    }
     @Environment(\.scenePhase) private var scenePhase
 #endif
     var body: some Scene {
         WindowGroup {
 #if os(iOS)
-            AppRootView()
+            AppRootView(messaging: messaging, engine: engine)
                 .task {
                     guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
                     engine.setActive(true)

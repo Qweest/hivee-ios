@@ -54,7 +54,7 @@ final class EngineRuntime: ObservableObject {
                 if profile != nil { startReceiver() }
 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("--engine-probe") {
-                    // Startup and lifecycle proof, without creating a profile or modifying the demo UI.
+                    // Startup and lifecycle proof using the automatically created or saved profile.
                     _ = try await worker.initialize()
                     _ = try await worker.initialize()
                     let before = try await worker.send("/u").activeProfile()

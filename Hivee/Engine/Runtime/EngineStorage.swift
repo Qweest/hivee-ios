@@ -2,7 +2,7 @@
 import Foundation
 import Security
 
-/// Fresh app-private storage, independent of the demo UI and any other app's database.
+/// App-private engine storage, independent of room appearance and other apps.
 nonisolated struct EngineStorage {
     let directory: URL
     let prefix: URL

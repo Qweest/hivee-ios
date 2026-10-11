@@ -32,7 +32,13 @@ actor EngineWorker {
     }
 
     func activate() throws -> EngineProfile? {
-        let profile = try initialize()
+        var profile = try initialize()
+        if profile == nil {
+            let nickname = "Hivee" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10)
+            _ = try send(MessagingWire.createProfileCommand(nickname: nickname))
+            profile = try send("/u").activeProfile()
+            guard profile != nil else { throw EngineFailure.unsupportedResponse }
+        }
         if profile != nil {
             if !messagingStarted {
                 let reply = try send("/_start main=on snd_files=off")

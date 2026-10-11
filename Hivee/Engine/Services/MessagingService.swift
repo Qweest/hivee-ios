@@ -1,0 +1,329 @@
+#if os(iOS)
+import Foundation
+import Combine
+
+struct SavedRoom: Codable {
+    let room: Room
+    let userID: Int64
+    var connection: EngineConnection?
+    var contactID: Int64?
+    var incomingLink: String?
+}
+
+/// App-owned connection mapping. The engine owns profiles, contacts and message storage.
+@MainActor
+final class MessagingService: ObservableObject {
+    let rooms: RoomBubbleStore
+    @Published private(set) var states: [UUID: InvitationPresentation] = [:]
+    @Published var error: String?
+    @Published var destination: UUID?
+    @Published private(set) var ready = false
+    private let runtime: EngineRuntime
+    private let archive: URL
+    private var records: [SavedRoom] = []
+    private var conversations: [UUID: Conversation] = [:]
+    private var subscriptions = Set<AnyCancellable>()
+    private var profile: EngineProfile?
+    private var busy = Set<UUID>()
+    private var loadedHistory = Set<UUID>()
+    private var queuedLinks: [String] = []
+    private var processingLinks = false
+    private var refreshing = false
+    private var needsRefresh = false
+    private var reconciliation: Task<Void, Never>?
+    @Published private(set) var storageFailure: String?
+    private var storageFailed = false
+#if DEBUG
+    private var probeStarted = false
+#endif
+
+    init(runtime: EngineRuntime) {
+        self.runtime = runtime
+        archive = URL.applicationSupportDirectory.appending(path: "Hivee/rooms.json")
+        var storageError: String?
+        do {
+            records = try JSONDecoder().decode([SavedRoom].self, from: Data(contentsOf: archive))
+        } catch CocoaError.fileReadNoSuchFile { records = [] }
+        catch { storageFailed = true; storageError = "Saved room details could not be loaded. The file has been preserved." }
+        rooms = RoomBubbleStore(rooms: records.map(\.room))
+        error = storageError
+        storageFailure = storageError
+        for record in records {
+            states[record.room.id] = record.contactID != nil || record.incomingLink != nil ? .joining
+                : record.connection.flatMap { $0.shortLink ?? $0.fullLink }.map { .waiting(InvitationDetails(link: InvitationLink.shareURL(for: $0))) } ?? .creating
+        }
+        runtime.$state.sink { [weak self] state in self?.runtimeChanged(state) }.store(in: &subscriptions)
+        runtime.events.sink { [weak self] event in self?.receive(event) }.store(in: &subscriptions)
+    }
+
+    private func runtimeChanged(_ state: EngineRuntime.State) {
+        if case let .running(profile) = state {
+            self.profile = profile
+            ready = !storageFailed
+            guard ready else { return }
+#if DEBUG
+            if !probeStarted, ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--messaging-") }) {
+                probeStarted = true
+                Task { await runMessagingProbe() }
+            }
+#endif
+            reconciliation?.cancel()
+            reconciliation = Task { [weak self] in
+                guard let self else { return }
+                await self.refresh()
+                for record in self.records where record.userID == profile.userID && record.connection == nil && record.contactID == nil {
+                    await self.prepare(record.room.id)
+                }
+                await self.drainLinks()
+                // Reconcile pending joins after reconnects even if an event was missed while suspended.
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                    if self.records.contains(where: { self.states[$0.room.id] != .connected }) { await self.refresh() }
+                }
+            }
+        } else {
+            ready = false
+            reconciliation?.cancel(); reconciliation = nil
+            loadedHistory.removeAll()
+        }
+    }
+
+    func addRoom() {
+        guard ready, let profile, !storageFailed else { return }
+        let room = rooms.addRoom()
+        records.append(SavedRoom(room: room, userID: profile.userID))
+        states[room.id] = .creating
+        guard save() else { return }
+        Task { await prepare(room.id) }
+    }
+
+    func retry(_ id: UUID) {
+        Task {
+            guard save() else { return }
+            if records.first(where: { $0.room.id == id })?.connection == nil { await prepare(id) }
+            else { await refresh(); await loadHistory(id) }
+        }
+    }
+
+    private func prepare(_ id: UUID) async {
+        guard ready, !busy.contains(id), let index = records.firstIndex(where: { $0.room.id == id }),
+              records[index].connection == nil else { return }
+        busy.insert(id); defer { busy.remove(id) }
+        let record = records[index]
+        states[id] = record.incomingLink == nil ? .creating : .joining
+        do {
+            let reply: EngineReply
+            if let link = record.incomingLink {
+                if link.hasPrefix("simplex:/invitation#") {
+                    reply = try await runtime.command("/_connect \(record.userID) incognito=off \(link)")
+                } else {
+                    let plan = try await runtime.command("/_connect plan \(record.userID) \(link)")
+                    let payload = try MessagingWire.object(plan)
+                    guard plan.name == "connectionPlan", let links = payload["connLink"] as? MessagingWire.Object,
+                          let full = links["connFullLink"] as? String, full.hasPrefix("simplex:/invitation#") else {
+                        throw EngineFailure.invalidInvitation
+                    }
+                    let details = ((payload["connectionPlan"] as? MessagingWire.Object)?["invitationLink"] as? MessagingWire.Object)?["invitationLinkPlan"] as? MessagingWire.Object
+                    if let known = details?["known"] as? MessagingWire.Object, let contact = known["contact"] as? MessagingWire.Object {
+                        reply = EngineReply(name: "contactAlreadyExists", payload: Data(try MessagingWire.json(["contact": contact]).utf8))
+                    } else {
+                        if details?["ownLink"] != nil { throw EngineFailure.invalidInvitation }
+                        let short = links["connShortLink"] as? String ?? link
+                        reply = try await runtime.command("/_connect \(record.userID) incognito=off \(full) \(short)")
+                    }
+                }
+            } else {
+                reply = try await runtime.command("/_connect \(record.userID) incognito=off")
+            }
+            guard let index = records.firstIndex(where: { $0.room.id == id }) else { return }
+            if reply.name == "contactAlreadyExists", let object = try MessagingWire.object(reply)["contact"] as? MessagingWire.Object,
+               let contact = MessagingWire.contact(object) {
+                // Coalesce an engine-recognized duplicate with the original room.
+                if let existing = records.first(where: { $0.userID == record.userID && $0.contactID == contact.contactID && $0.room.id != id }) {
+                    records.remove(at: index)
+                    rooms.remove(id)
+                    states[id] = nil
+                    destination = existing.room.id
+                } else {
+                    records[index].connection = contact.connection
+                    records[index].contactID = contact.contactID
+                    apply(contact)
+                }
+            } else if record.incomingLink != nil {
+                guard ["sentConfirmation", "sentInvitation"].contains(reply.name),
+                      let connection = try MessagingWire.object(reply)["connection"] as? MessagingWire.Object,
+                      let pending = MessagingWire.pending(connection) else { throw EngineFailure.unsupportedResponse }
+                records[index].connection = pending
+                states[id] = .joining
+            } else {
+                let invitation = try MessagingWire.invitation(reply)
+                records[index].connection = invitation
+                states[id] = .waiting(InvitationDetails(link: InvitationLink.shareURL(for: invitation.shortLink ?? invitation.fullLink!)))
+            }
+            _ = save()
+            await refresh()
+        } catch {
+            states[id] = .failed(error.localizedDescription)
+        }
+    }
+
+    func openURL(_ url: URL) {
+        do {
+            let link = try InvitationLink.engineLink(from: url)
+            if let existing = records.first(where: { $0.incomingLink == link || ($0.connection?.fullLink == link || $0.connection?.shortLink == link) }) {
+                destination = existing.room.id
+                return
+            }
+            if !queuedLinks.contains(link) { queuedLinks.append(link) }
+            Task { await drainLinks() }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func drainLinks() async {
+        guard ready, let profile, !processingLinks else { return }
+        processingLinks = true; defer { processingLinks = false }
+        while ready, !queuedLinks.isEmpty {
+            let link = queuedLinks.removeFirst()
+            if let existing = records.first(where: { $0.incomingLink == link || ($0.connection?.fullLink == link || $0.connection?.shortLink == link) }) {
+                destination = existing.room.id
+                continue
+            }
+            let room = rooms.addRoom()
+            records.append(SavedRoom(room: room, userID: profile.userID, incomingLink: link))
+            states[room.id] = .joining
+            destination = room.id
+            guard save() else { return }
+            await prepare(room.id)
+        }
+    }
+
+    func conversation(_ id: UUID) -> Conversation {
+        if let existing = conversations[id] { return existing }
+        let result = Conversation(); conversations[id] = result
+        result.sendMessage = { [weak self] text in
+            guard let self, self.ready, let record = self.records.first(where: { $0.room.id == id }),
+                  let contactID = record.contactID, self.states[id] == .connected else { throw EngineFailure.unavailable }
+            let reply = try await self.runtime.command(MessagingWire.sendCommand(text: text, contactID: contactID))
+            guard reply.name == "newChatItems", let items = try MessagingWire.object(reply)["chatItems"] as? [MessagingWire.Object],
+                  let item = items.first?["chatItem"] as? MessagingWire.Object, let message = MessagingWire.message(item) else {
+                throw EngineFailure.unsupportedResponse
+            }
+            return Self.presentation(message)
+        }
+        return result
+    }
+
+    func loadHistory(_ id: UUID) async {
+        guard ready, !loadedHistory.contains(id), let record = records.first(where: { $0.room.id == id }),
+              let contactID = record.contactID else { return }
+        let conversation = conversation(id)
+        loadedHistory.insert(id)
+        do {
+            let reply = try await runtime.command("/_get chat @\(contactID) count=1000")
+            guard reply.name == "apiChat", let chat = try MessagingWire.object(reply)["chat"] as? MessagingWire.Object,
+                  let items = chat["chatItems"] as? [MessagingWire.Object] else { throw EngineFailure.unsupportedResponse }
+            conversation.load(items.compactMap(MessagingWire.message).map(Self.presentation))
+        } catch {
+            loadedHistory.remove(id)
+            conversation.sendError = "Could not load message history. Reopen this chat to retry."
+        }
+    }
+
+    private func receive(_ event: EngineReply) {
+        guard let payload = try? MessagingWire.object(event),
+              let user = payload["user"] as? MessagingWire.Object, user["userId"] as? Int64 == profile?.userID else { return }
+        if let object = payload["contact"] as? MessagingWire.Object, let contact = MessagingWire.contact(object) { apply(contact) }
+        if ["contactConnecting", "contactConnected", "contactSndReady", "contactUpdated", "contactDisabled"].contains(event.name) {
+            Task { await refresh() }
+        }
+        if let items = payload["chatItems"] as? [MessagingWire.Object] {
+            for item in items {
+                guard let info = item["chatInfo"] as? MessagingWire.Object,
+                      let direct = info["direct"] as? MessagingWire.Object, let object = direct["contact"] as? MessagingWire.Object,
+                      let contact = MessagingWire.contact(object), let body = item["chatItem"] as? MessagingWire.Object,
+                      let message = MessagingWire.message(body) else { continue }
+                apply(contact)
+                if let record = records.first(where: { $0.userID == profile?.userID && $0.contactID == contact.contactID }) {
+                    conversation(record.room.id).receive(Self.presentation(message))
+                }
+            }
+        }
+    }
+
+    private func apply(_ contact: EngineContact) {
+        guard let profile else { return }
+        guard let index = records.firstIndex(where: { record in
+            record.userID == profile.userID && (record.contactID == contact.contactID ||
+                (record.connection?.connectionID == contact.connection.connectionID && record.connection?.agentID == contact.connection.agentID))
+        }) else { return }
+        let id = records[index].room.id
+        if records[index].contactID != contact.contactID {
+            records[index].contactID = contact.contactID
+            _ = save()
+        }
+        states[id] = contact.ready ? .connected : .joining
+        if contact.ready, conversations[id] != nil { Task { await loadHistory(id) } }
+    }
+
+    private func refresh() async {
+        guard ready, let profile else { return }
+        if refreshing { needsRefresh = true; return }
+        refreshing = true
+        defer {
+            refreshing = false
+            if needsRefresh { needsRefresh = false; Task { await refresh() } }
+        }
+        do {
+            let reply = try await runtime.command("/_get chats \(profile.userID) pcc=on")
+            guard reply.name == "apiChats", let chats = try MessagingWire.object(reply)["chats"] as? [MessagingWire.Object] else {
+                throw EngineFailure.unsupportedResponse
+            }
+            var contacts = Set<Int64>()
+            for chat in chats {
+                guard let info = chat["chatInfo"] as? MessagingWire.Object else { continue }
+                if let direct = info["direct"] as? MessagingWire.Object, let object = direct["contact"] as? MessagingWire.Object,
+                   let contact = MessagingWire.contact(object) {
+                    contacts.insert(contact.contactID)
+                    // Recover engine contacts if metadata was never written, without losing engine history.
+                    if !records.contains(where: { $0.userID == profile.userID && ($0.contactID == contact.contactID || $0.connection?.connectionID == contact.connection.connectionID) }), busy.isEmpty {
+                        let room = Room.random(excludingNames: Set(rooms.rooms.map(\.name)))
+                        rooms.insert(room)
+                        records.append(SavedRoom(room: room, userID: profile.userID, connection: contact.connection, contactID: contact.contactID))
+                        _ = save()
+                    }
+                    apply(contact)
+                }
+            }
+            for record in records where record.userID == profile.userID {
+                if let contact = record.contactID, !contacts.contains(contact) {
+                    states[record.room.id] = .failed("This connection is no longer available.")
+                }
+            }
+        } catch {
+            // Keep established conversations visible during transient network/lifecycle failures.
+            for record in records where states[record.room.id] != .connected && record.contactID != nil {
+                states[record.room.id] = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    @discardableResult private func save() -> Bool {
+        guard !storageFailed else { return false }
+        do {
+            try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(records).write(to: archive, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch {
+            self.error = "Room details could not be saved. Retry before closing the app."
+            return false
+        }
+    }
+
+    private static func presentation(_ item: EngineTextItem) -> ChatMessage {
+        let value = UInt64(bitPattern: item.itemID)
+        let id = UUID(uuidString: String(format: "20000000-0000-0000-%04llx-%012llx", value >> 48, value & 0xffffffffffff))!
+        return ChatMessage(id: id, sender: item.outgoing ? .local : .partner, text: item.text,
+            engineItemID: item.itemID, timestamp: item.timestamp, storedAt: item.storedAt)
+    }
+}
+#endif

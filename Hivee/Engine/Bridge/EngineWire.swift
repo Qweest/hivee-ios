@@ -23,9 +23,10 @@ nonisolated struct EngineReply: Equatable, Sendable {
 }
 
 nonisolated enum EngineFailure: Error, LocalizedError, Equatable {
-    case unavailable, invalidJSON, unsupportedResponse, rejected, initialization, storage, keychain
+    case unavailable, invalidJSON, unsupportedResponse, rejected, initialization, storage, keychain, invalidInvitation
     var errorDescription: String? {
         switch self {
+        case .invalidInvitation: "This is not a supported Hivee invitation."
         case .unavailable: "Messaging engine is not available."
         case .invalidJSON, .unsupportedResponse: "Messaging engine returned an unsupported response."
         case .rejected: "Messaging engine rejected the command."
