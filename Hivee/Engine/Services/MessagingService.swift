@@ -18,6 +18,7 @@ final class MessagingService: ObservableObject {
     @Published var error: String?
     @Published var destination: UUID?
     @Published private(set) var ready = false
+    @Published private(set) var hasStarted = false
     private let runtime: EngineRuntime
     private let archive: URL
     private var records: [SavedRoom] = []
@@ -31,8 +32,8 @@ final class MessagingService: ObservableObject {
     private var refreshing = false
     private var needsRefresh = false
     private var reconciliation: Task<Void, Never>?
-    @Published private(set) var storageFailure: String?
-    private var storageFailed = false
+    private var needsSave = false
+    private var attemptedConnections = Set<UUID>()
 #if DEBUG
     private var probeStarted = false
 #endif
@@ -40,14 +41,14 @@ final class MessagingService: ObservableObject {
     init(runtime: EngineRuntime) {
         self.runtime = runtime
         archive = URL.applicationSupportDirectory.appending(path: "Hivee/rooms.json")
-        var storageError: String?
         do {
-            records = try JSONDecoder().decode([SavedRoom].self, from: Data(contentsOf: archive))
+            let data = try Data(contentsOf: archive)
+            records = try RoomArchiveDecoder.decode(SavedRoom.self, from: data, identity: { $0.room.id })
+            // Persist repaired metadata later; engine reconciliation recovers missing contacts.
+            needsSave = true
         } catch CocoaError.fileReadNoSuchFile { records = [] }
-        catch { storageFailed = true; storageError = "Saved room details could not be loaded. The file has been preserved." }
+        catch { records = []; needsSave = true }
         rooms = RoomBubbleStore(rooms: records.map(\.room))
-        error = storageError
-        storageFailure = storageError
         for record in records {
             states[record.room.id] = record.contactID != nil || record.incomingLink != nil ? .joining
                 : record.connection.flatMap { $0.shortLink ?? $0.fullLink }.map { .waiting(InvitationDetails(link: InvitationLink.shareURL(for: $0))) } ?? .creating
@@ -59,8 +60,9 @@ final class MessagingService: ObservableObject {
     private func runtimeChanged(_ state: EngineRuntime.State) {
         if case let .running(profile) = state {
             self.profile = profile
-            ready = !storageFailed
-            guard ready else { return }
+            ready = true
+            hasStarted = true
+            if needsSave { _ = save() }
 #if DEBUG
             if !probeStarted, ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--messaging-") }) {
                 probeStarted = true
@@ -89,25 +91,18 @@ final class MessagingService: ObservableObject {
     }
 
     func addRoom() {
-        guard ready, let profile, !storageFailed else { return }
+        guard ready, let profile else { return }
         let room = rooms.addRoom()
         records.append(SavedRoom(room: room, userID: profile.userID))
         states[room.id] = .creating
-        guard save() else { return }
+        _ = save()
         Task { await prepare(room.id) }
     }
 
-    func retry(_ id: UUID) {
-        Task {
-            guard save() else { return }
-            if records.first(where: { $0.room.id == id })?.connection == nil { await prepare(id) }
-            else { await refresh(); await loadHistory(id) }
-        }
-    }
-
     private func prepare(_ id: UUID) async {
-        guard ready, !busy.contains(id), let index = records.firstIndex(where: { $0.room.id == id }),
+        guard ready, !busy.contains(id), !attemptedConnections.contains(id), let index = records.firstIndex(where: { $0.room.id == id }),
               records[index].connection == nil else { return }
+        attemptedConnections.insert(id)
         busy.insert(id); defer { busy.remove(id) }
         let record = records[index]
         states[id] = record.incomingLink == nil ? .creating : .joining
@@ -163,7 +158,7 @@ final class MessagingService: ObservableObject {
             _ = save()
             await refresh()
         } catch {
-            states[id] = .failed(error.localizedDescription)
+            states[id] = record.incomingLink == nil ? .creating : .failed(InvitationPresentation.joinFailureMessage)
         }
     }
 
@@ -176,7 +171,7 @@ final class MessagingService: ObservableObject {
             }
             if !queuedLinks.contains(link) { queuedLinks.append(link) }
             Task { await drainLinks() }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = InvitationPresentation.joinFailureMessage }
     }
 
     private func drainLinks() async {
@@ -192,7 +187,7 @@ final class MessagingService: ObservableObject {
             records.append(SavedRoom(room: room, userID: profile.userID, incomingLink: link))
             states[room.id] = .joining
             destination = room.id
-            guard save() else { return }
+            _ = save()
             await prepare(room.id)
         }
     }
@@ -224,9 +219,12 @@ final class MessagingService: ObservableObject {
                   let items = chat["chatItems"] as? [MessagingWire.Object] else { throw EngineFailure.unsupportedResponse }
             conversation.load(items.compactMap(MessagingWire.message).map(Self.presentation))
         } catch {
-            loadedHistory.remove(id)
-            conversation.sendError = "Could not load message history. Reopen this chat to retry."
+            // Retain messages and this attempt marker. Reopening the chat allows another attempt.
         }
+    }
+
+    func closeChat(_ id: UUID) {
+        loadedHistory.remove(id)
     }
 
     private func receive(_ event: EngineReply) {
@@ -296,25 +294,26 @@ final class MessagingService: ObservableObject {
             }
             for record in records where record.userID == profile.userID {
                 if let contact = record.contactID, !contacts.contains(contact) {
-                    states[record.room.id] = .failed("This connection is no longer available.")
+                    states[record.room.id] = .failed(InvitationPresentation.joinFailureMessage)
                 }
             }
         } catch {
             // Keep established conversations visible during transient network/lifecycle failures.
             for record in records where states[record.room.id] != .connected && record.contactID != nil {
-                states[record.room.id] = .failed(error.localizedDescription)
+                states[record.room.id] = .failed(InvitationPresentation.joinFailureMessage)
             }
         }
     }
 
     @discardableResult private func save() -> Bool {
-        guard !storageFailed else { return false }
+        needsSave = true
         do {
             try FileManager.default.createDirectory(at: archive.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(records).write(to: archive, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            needsSave = false
             return true
         } catch {
-            self.error = "Room details could not be saved. Retry before closing the app."
+            // Keep in-memory details; retry on the next mutation or foreground activation.
             return false
         }
     }

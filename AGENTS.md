@@ -53,3 +53,6 @@ hivee-ios/                         # Repository root
 ```
 
 Place feature-specific code beside its feature. Move code to Shared only when it is concretely reused. Application composes dependencies; Engine owns messaging integration; UI components consume presentation state rather than raw engine payloads. Keep Config, Tests and library setup outside the app source root. Libraries is generated input, not a place for handwritten source.
+
+
+Startup presentation stays blank until first engine readiness and never returns during foreground activation. Invitation creation/joining use a simple glass spinner (material fallback before iOS 26); creation failures keep loading, while joining failures show a generic OK-only alert. No invitation retry UI or automatic submission retries in this milestone. QR preparation uses a blurred cached placeholder. History errors remain silent and retry when the chat reopens. Decode appearance records individually, discarding invalid/duplicate records and recovering contacts from the engine; never delete engine history because metadata failed. Save failures retain in-memory metadata and retry on subsequent saves or foreground activation. Sending behavior is unchanged.

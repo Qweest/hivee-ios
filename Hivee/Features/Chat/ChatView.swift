@@ -8,7 +8,6 @@ struct ChatView: View {
     let room: Room
     let conversation: Conversation
     var connectionState: InvitationPresentation = .connected
-    var retryInvitation: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flight: MessageSendFlight?
 
@@ -18,7 +17,7 @@ struct ChatView: View {
                 .overlay { RoomEmojiBackground(room: room).blur(radius: 2) }
                 .ignoresSafeArea()
             if connectionState != .connected {
-                InvitationDetailsView(state: connectionState, retry: retryInvitation)
+                InvitationDetailsView(state: connectionState)
                     .transition(.opacity)
             } else {
                 MessageHistory(conversation: conversation, inFlightMessageID: flight?.message.id)
