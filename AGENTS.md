@@ -37,6 +37,7 @@ hivee-ios/                         # Repository root
 │   ├── Shared/
 │   │   ├── Components/           # Components reused across features, such as RoomAvatar
 │   │   └── Support/              # Reused support; isolated preview/demo conversation factory
+│   ├── Resources/               # Icon Composer AppIcon.icon and standalone app resources
 │   └── Assets.xcassets/          # App-owned assets
 ├── Config/                       # Info.plist, including Hivee invitation URL registration
 ├── Tests/
