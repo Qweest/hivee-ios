@@ -31,3 +31,5 @@ Run `./scripts/setup-engine.sh` on an Apple Silicon Mac before building. It inst
 Successful startup with no profile is `initialized(nil)`. The engine cannot start its messaging loop until a profile exists; this step deliberately creates none. Future profile creation must activate the runtime afterward. Background notification extensions and delivery remain deferred. Runtime errors are published as failed state and logged without payloads or keys; retryStartup is available for future startup UI.
 
 For a Debug runtime proof, launch with `--engine-probe`. The log marker `HIVEE_ENGINE_PROBE_OK` confirms idempotent initialization, active-profile query, and store suspension/reopening without creating a profile. This is not a delivery test.
+
+App Intents metadata extraction is disabled (`LM_SKIP_METADATA_EXTRACTION=YES`) because Hivee currently defines no Siri/Shortcuts intents. Remove this setting when introducing App Intents.

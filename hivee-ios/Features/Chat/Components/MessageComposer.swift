@@ -43,7 +43,7 @@ struct MessageComposer: View {
                         let frame = geometry.frame(in: .named(MessageSendAnimation.coordinateSpace))
                         Color.clear
                             .onAppear { inputFrame = frame }
-                            .onChange(of: frame) { inputFrame = $0 }
+                            .onChange(of: frame) { _, newFrame in inputFrame = newFrame }
                     }
                 }
             if draft.canSend {

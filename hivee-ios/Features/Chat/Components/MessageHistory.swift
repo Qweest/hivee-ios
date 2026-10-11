@@ -46,13 +46,13 @@ struct MessageHistory: View {
                     await Task.yield()
                     proxy.scrollTo(bottomID, anchor: .bottom)
                 }
-                .onChange(of: conversation.lastSentMessageID) { _ in
+                .onChange(of: conversation.lastSentMessageID) {
                     scrollToBottom(proxy)
                 }
-                .onChange(of: conversation.messages.last?.id) { _ in
+                .onChange(of: conversation.messages.last?.id) {
                     if nearBottom, conversation.messages.last?.sender == .partner { scrollToBottom(proxy) }
                 }
-                .onChange(of: viewport.size.height) { _ in
+                .onChange(of: viewport.size.height) {
                     // Follow keyboard/composer resizing only when already reading the latest messages.
                     if nearBottom { scrollToBottom(proxy) }
                 }

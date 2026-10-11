@@ -28,19 +28,22 @@ struct HomeView: View {
 }
 
 #if DEBUG
-struct HomeView_Previews: PreviewProvider {
-    static var previews: some View {
-        Group {
-            AppRootView().previewDisplayName("Empty")
-            AppRootView(initialRooms: Room.fixtures(count: 7)).previewDisplayName("Seven rooms")
-            AppRootView(initialRooms: Room.fixtures(count: 40))
-                .preferredColorScheme(.dark).previewDisplayName("Dark / 40 rooms")
-            AppRootView(initialRooms: Room.fixtures(count: 500))
-                .environment(\.dynamicTypeSize, .accessibility3).previewDisplayName("500 rooms / large type")
-        }
-    }
+#Preview("Empty") {
+    AppRootView()
 }
 
-#endif
+#Preview("Seven rooms") {
+    AppRootView(initialRooms: Room.fixtures(count: 7))
+}
 
+#Preview("Dark / 40 rooms") {
+    AppRootView(initialRooms: Room.fixtures(count: 40))
+        .preferredColorScheme(.dark)
+}
+
+#Preview("500 rooms / large type") {
+    AppRootView(initialRooms: Room.fixtures(count: 500))
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+#endif
 #endif
