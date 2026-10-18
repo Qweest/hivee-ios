@@ -199,6 +199,14 @@ private struct RoomEmojiBackground: View {
     }
 }
 
+#Preview("Loading") {
+    NavigationStack {
+        ChatView(room: Room.fixtures(count: 1)[0],
+                 conversation: DemoConversationFactory.make(populated: false),
+                 connectionState: .creating)
+    }
+}
+
 #Preview("Large text") {
     NavigationStack {
         ChatView(room: Room.fixtures(count: 1)[0],

@@ -6,9 +6,9 @@ struct ChatLoadingIndicator: View {
 
     @ViewBuilder var body: some View {
         if #available(iOS 26, *) {
-            indicator.glassEffect(.regular, in: .rect(cornerRadius: 20))
+            indicator.glassEffect(.regular, in: .circle)
         } else {
-            indicator.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+            indicator.background(.regularMaterial, in: Circle())
         }
     }
 

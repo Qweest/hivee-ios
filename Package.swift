@@ -7,7 +7,7 @@ let package = Package(name: "HiveeUITests", platforms: [.macOS(.v13)], targets: 
             sources: ["Models/Room.swift", "Models/RoomFixtures.swift", "Models/RoomNameGenerator.swift", "Layout/HoneycombLayout.swift", "Support/BubbleMetrics.swift"]),
     .testTarget(name: "HomeGeometryTests", dependencies: ["RoomBubbleGeometry"], path: "Tests/HomeGeometryTests"),
     .target(name: "HiveeConversation", path: "Hivee",
-            exclude: ["Engine", "Application", "Assets.xcassets", "Features/Home", "Features/Chat/Components", "Features/Chat/ChatView.swift", "Features/Chat/Models/InvitationPresentation.swift", "Shared/Components"],
+            exclude: ["Engine", "Application", "Assets.xcassets", "Resources", "Features/Home", "Features/Chat/Components", "Features/Chat/ChatView.swift", "Features/Chat/Models/InvitationPresentation.swift", "Shared/Components"],
             sources: ["Features/Chat/Models/ChatMessage.swift", "Features/Chat/Models/ChatMessageFixtures.swift", "Features/Chat/Models/Conversation.swift", "Shared/Support/DemoConversationFactory.swift"]),
     .testTarget(name: "ConversationTests", dependencies: ["HiveeConversation"], path: "Tests/ConversationTests"),
     .target(name: "HiveeEngineWire", path: "Hivee/Engine/Bridge", exclude: ["EngineBridge.h", "EngineBridge.c"]),
