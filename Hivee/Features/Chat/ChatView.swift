@@ -9,8 +9,10 @@ struct ChatView: View {
     let conversation: Conversation
     var connectionState: InvitationPresentation = .connected
     var loadHistory: () async -> Void = {}
+    var deleteRoom: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flight: MessageSendFlight?
+    @State private var confirmsDeletion = false
 
     var body: some View {
         ZStack {
@@ -55,6 +57,23 @@ struct ChatView: View {
                     RoomNavigationTitle(room: room)
                         .frame(height: 44, alignment: room.photo == nil ? .center : .top)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Delete Room", systemImage: "trash", role: .destructive) {
+                            confirmsDeletion = true
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("Room options")
+                    .accessibilityIdentifier("chat-room-options")
+                }
+            }
+            .alert("Delete room?", isPresented: $confirmsDeletion) {
+                Button("Delete", role: .destructive, action: deleteRoom)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This room and its messages will be deleted from this device.")
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 Color.clear.frame(height: room.photo == nil ? 0 : headerExtension)

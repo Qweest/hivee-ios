@@ -104,8 +104,10 @@ The current user-facing result is the ordinary startup or reactivation failure b
 
 ## Backup, transfer, and deletion limits
 
+The room header menu can delete one room, including its local history, draft, saved appearance, and messaging connection. This does not delete messages stored by the other person. See [room deletion](chat-room.md#deleting-a-room) for confirmation and failure behavior.
+
 There is no in-app export/import, cloud restore, device-transfer, or backup-management flow. The engine's messaging storage is excluded from ordinary device backups, and its encryption key is tied to this device. Copying local room appearance alone would not restore a working messaging identity or conversation database elsewhere.
 
 Reinstalling the app or moving to a different device should therefore not be described as a supported restore path. There is no current product promise that those actions recover the same rooms, identity, or messages.
 
-The current UI also has no room-delete, message-delete, clear-history, or delete-all-data action. There is no app-defined disappearing-message timer or user-selectable retention policy. Local appearance recovery is not a substitute for any future deletion or backup feature.
+The current UI has no individual message-delete, clear-history-only, or delete-all-data action. There is no app-defined disappearing-message timer or user-selectable retention policy. Local appearance recovery is not a substitute for deletion or backup.

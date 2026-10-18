@@ -10,7 +10,7 @@ The room's local color fills the screen. A soft, scattered pattern of its emoji 
 
 The room name appears in a glass capsule in the native navigation bar. When the room has a photo, a larger circular avatar sits above and overlaps the name, with space reserved below the navigation bar. Without a photo, only the name capsule appears. The title currently has no tap action.
 
-The native back control returns to Home. There is no custom back button or room-details menu.
+The native back control returns to Home. An ellipsis menu on the right side of the header offers **Delete Room** in both invitation and connected states.
 
 ## States
 
@@ -80,6 +80,16 @@ The app loads recent history from the messaging engine and combines it with any 
 If history loading fails, existing messages stay visible. There is no history-error alert. Leaving and reopening the room allows another attempt.
 
 ## Leaving, returning, and recovery
+
+### Deleting a room
+
+Choosing **Delete Room** opens a native confirmation alert. Cancel keeps the room unchanged. Confirming immediately returns to Home and hides the room bubble. The app deletes its messaging connection in the background, then discards the saved appearance, local history and session draft once deletion succeeds. Deletion does not erase the other person's copy of the messages.
+
+For a room still preparing its invitation, background deletion waits for preparation to finish so its connection can also be removed; returning to Home does not wait. Deleting an unused invitation invalidates it. If deletion fails, the same room bubble returns silently with its appearance and session draft preserved. There is no error alert and the room does not automatically reopen.
+
+Behind the scenes, the app retains the room's mapping and conversation as rollback data until the messaging engine confirms removal of the contact or pending invitation. Background refresh and invitation updates must not make the hidden room reappear or open while deletion is pending. A refresh already underway must not restore a room from an older snapshot after deletion.
+
+### Returning to an existing room
 
 Leaving a room does not delete it or its messages. Returning during the same app session restores its current conversation and unfinished draft. After a full app restart, the room and message history return, but an unsent draft does not.
 

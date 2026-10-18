@@ -36,6 +36,8 @@ final class MessagingService: ObservableObject {
     private var reconciliation: Task<Void, Never>?
     private var needsSave = false
     private var attemptedConnections = Set<UUID>()
+    private var deletingRooms = Set<UUID>()
+    private var roomDeletionRevision = 0
 #if DEBUG
     private var probeStarted = false
 #endif
@@ -104,7 +106,7 @@ final class MessagingService: ObservableObject {
     }
 
     private func prepare(_ id: UUID) async {
-        guard ready, !busy.contains(id), !attemptedConnections.contains(id), let index = records.firstIndex(where: { $0.room.id == id }),
+        guard ready, !deletingRooms.contains(id), !busy.contains(id), !attemptedConnections.contains(id), let index = records.firstIndex(where: { $0.room.id == id }),
               records[index].connection == nil, records[index].contactID == nil else { return }
         attemptedConnections.insert(id)
         busy.insert(id); defer { busy.remove(id) }
@@ -142,7 +144,7 @@ final class MessagingService: ObservableObject {
                     records.remove(at: index)
                     rooms.remove(id)
                     states[id] = nil
-                    destination = existing.room.id
+                    if !deletingRooms.contains(id) { destination = existing.room.id }
                 } else {
                     records[index].connection = contact.connection
                     records[index].contactID = contact.contactID
@@ -170,7 +172,7 @@ final class MessagingService: ObservableObject {
         do {
             let link = try InvitationLink.engineLink(from: url)
             if let existing = records.first(where: { $0.incomingLink == link || ($0.connection?.fullLink == link || $0.connection?.shortLink == link) }) {
-                destination = existing.room.id
+                if !deletingRooms.contains(existing.room.id) { destination = existing.room.id }
                 return
             }
             if !queuedLinks.contains(link) { queuedLinks.append(link) }
@@ -184,7 +186,7 @@ final class MessagingService: ObservableObject {
         while ready, !queuedLinks.isEmpty {
             let link = queuedLinks.removeFirst()
             if let existing = records.first(where: { $0.incomingLink == link || ($0.connection?.fullLink == link || $0.connection?.shortLink == link) }) {
-                destination = existing.room.id
+                if !deletingRooms.contains(existing.room.id) { destination = existing.room.id }
                 continue
             }
             let room = rooms.addRoom()
@@ -200,7 +202,7 @@ final class MessagingService: ObservableObject {
         if let existing = conversations[id] { return existing }
         let result = Conversation(); conversations[id] = result
         result.sendMessage = { [weak self] text in
-            guard let self, self.ready, let record = self.records.first(where: { $0.room.id == id }),
+            guard let self, self.ready, !self.deletingRooms.contains(id), let record = self.records.first(where: { $0.room.id == id }),
                   let contactID = record.contactID, self.states[id] == .connected else { throw EngineFailure.unavailable }
             let reply = try await self.runtime.command(MessagingWire.sendCommand(text: text, contactID: contactID))
             guard reply.name == "newChatItems", let items = try MessagingWire.object(reply)["chatItems"] as? [MessagingWire.Object],
@@ -213,12 +215,13 @@ final class MessagingService: ObservableObject {
     }
 
     func openRoom(_ id: UUID) async {
-        guard records.contains(where: { $0.room.id == id }) else { return }
+        guard !deletingRooms.contains(id), records.contains(where: { $0.room.id == id }) else { return }
         openChats.insert(id)
         await prepare(id)
     }
 
     func loadHistory(_ id: UUID) async {
+        guard !deletingRooms.contains(id) else { return }
         // Opening a room must also await a fetch already started by a contact update.
         if let pending = historyLoads[id] {
             await pending.value
@@ -231,6 +234,7 @@ final class MessagingService: ObservableObject {
         let pending = Task {
             do {
                 let reply = try await runtime.command("/_get chat @\(contactID) count=1000")
+                try Task.checkCancellation()
                 guard reply.name == "apiChat", let chat = try MessagingWire.object(reply)["chat"] as? MessagingWire.Object,
                       let items = chat["chatItems"] as? [MessagingWire.Object] else { throw EngineFailure.unsupportedResponse }
                 conversation.load(items.compactMap(MessagingWire.message).map(Self.presentation))
@@ -246,6 +250,54 @@ final class MessagingService: ObservableObject {
     func closeChat(_ id: UUID) {
         openChats.remove(id)
         loadedHistory.remove(id)
+    }
+
+    func deleteRoom(_ id: UUID) {
+        guard !deletingRooms.contains(id),
+              let index = rooms.rooms.firstIndex(where: { $0.id == id }) else { return }
+        deletingRooms.insert(id)
+        roomDeletionRevision += 1
+        historyLoads.removeValue(forKey: id)?.cancel()
+        closeChat(id)
+        if destination == id { destination = nil }
+        rooms.remove(id)
+        // Keep the saved mapping and conversation until the engine confirms deletion.
+        // Their presence also prevents refresh from recovering another bubble for this contact.
+        Task {
+            defer { deletingRooms.remove(id) }
+            do { try await finishDeletingRoom(id) }
+            catch {
+                if let record = records.first(where: { $0.room.id == id }) {
+                    rooms.restore(record.room, at: index)
+                }
+            }
+        }
+    }
+
+    private func finishDeletingRoom(_ id: UUID) async throws {
+        // Preparation can still be creating the engine invitation when Delete is selected.
+        // Wait for its mapping before removing the corresponding engine connection.
+        while busy.contains(id) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        guard let record = records.first(where: { $0.room.id == id }) else { return }
+        busy.insert(id)
+        defer { busy.remove(id) }
+        if let contactID = record.contactID {
+            guard ready, profile?.userID == record.userID else { throw EngineFailure.unavailable }
+            let reply = try await runtime.command("/_delete @\(contactID) full notify=off")
+            guard reply.name == "contactDeleted" else { throw EngineFailure.unsupportedResponse }
+        } else if let connection = record.connection {
+            guard ready, profile?.userID == record.userID else { throw EngineFailure.unavailable }
+            let reply = try await runtime.command("/_delete :\(connection.connectionID)")
+            guard reply.name == "contactConnectionDeleted" else { throw EngineFailure.unsupportedResponse }
+        }
+        roomDeletionRevision += 1
+        conversations[id] = nil
+        states[id] = nil
+        attemptedConnections.remove(id)
+        records.removeAll { $0.room.id == id }
+        _ = save()
     }
 
     private func receive(_ event: EngineReply) {
@@ -299,12 +351,15 @@ final class MessagingService: ObservableObject {
         guard ready, let profile else { return }
         if refreshing { needsRefresh = true; return }
         refreshing = true
+        let deletionRevision = roomDeletionRevision
         defer {
             refreshing = false
             if needsRefresh { needsRefresh = false; Task { await refresh() } }
         }
         do {
             let reply = try await runtime.command("/_get chats \(profile.userID) pcc=on")
+            // A refresh requested before deletion must not restore a just-deleted room.
+            guard deletionRevision == roomDeletionRevision else { needsRefresh = true; return }
             guard reply.name == "apiChats", let chats = try MessagingWire.object(reply)["chats"] as? [MessagingWire.Object] else {
                 throw EngineFailure.unsupportedResponse
             }

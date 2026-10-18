@@ -81,6 +81,6 @@ If room metadata is damaged, the app can recover existing contacts from the mess
 
 ## Current limits and known mismatch
 
-Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. There is no visible rename, photo-selection, or delete action here.
+Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. There is no visible rename, photo-selection, or delete action here. Rooms can be deleted from the menu inside the [chat room](chat-room.md).
 
 The current VoiceOver hint for Add still says “Adds a mock room.” That wording is stale: the live action creates a real local room; opening it prepares a real invitation. Correcting the hint is separate from documenting the behavior.
