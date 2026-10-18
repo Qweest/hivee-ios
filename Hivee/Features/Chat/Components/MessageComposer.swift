@@ -8,6 +8,7 @@ struct MessageComposer: View {
     @Namespace private var composerGlass
     @ScaledMetric(relativeTo: .body) private var sendDiameter = 44.0
     @State private var inputFrame: CGRect = .zero
+    @State private var showsSendControl = false
     private let onSend: (CGRect) -> Void
 
     init(conversation: Conversation, onSend: @escaping (CGRect) -> Void) {
@@ -18,6 +19,11 @@ struct MessageComposer: View {
 
     var body: some View {
         composerSurface
+            .onChange(of: draft.canSend, initial: true) { _, canSend in
+                withAnimation(reduceMotion ? nil : MessageSendAnimation.composer) {
+                    showsSendControl = canSend
+                }
+            }
             .alert("Message not sent", isPresented: Binding(get: { conversation.sendError != nil },
                                                            set: { if !$0 { conversation.sendError = nil } })) {
                 Button("OK", role: .cancel) { conversation.sendError = nil }
@@ -46,13 +52,13 @@ struct MessageComposer: View {
                             .onChange(of: frame) { _, newFrame in inputFrame = newFrame }
                     }
                 }
-            if draft.canSend {
+            if showsSendControl {
                 sendControl
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0).combined(with: .opacity))
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .animation(reduceMotion ? nil : MessageSendAnimation.composer, value: draft.canSend)
     }
 
     private var input: some View {
@@ -92,7 +98,7 @@ struct MessageComposer: View {
             sendButton
                 .glassEffect(.regular.tint(.blue).interactive(), in: .circle)
                 .glassEffectID("send-message", in: composerGlass)
-                .glassEffectTransition(reduceMotion ? .identity : .matchedGeometry)
+                .glassEffectTransition(reduceMotion ? .identity : .materialize)
         } else {
             sendButton
                 .background(Color.blue, in: Circle())
