@@ -12,8 +12,14 @@ struct MessageBubble: View {
     var body: some View {
         MessageBubbleSurface(message: message)
             .opacity(isInFlight ? 0 : 1)
-            .anchorPreference(key: MessageSendTarget.self, value: .bounds) { anchor in
-                isInFlight ? [message.id: anchor] : [:]
+            .background {
+                if isInFlight {
+                    GeometryReader { geometry in
+                        Color.clear.anchorPreference(key: MessageSendTarget.self, value: .bounds) { anchor in
+                            [message.id: MessageSendDestination(bounds: anchor, layoutSize: geometry.size)]
+                        }
+                    }
+                }
             }
             .allowsHitTesting(!isInFlight)
             .accessibilityHidden(isInFlight)

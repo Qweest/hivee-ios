@@ -43,6 +43,8 @@ After a message is successfully submitted, a temporary copy of its bubble travel
 
 The actual message already occupies its final space in the history, but stays hidden during that flight. It becomes visible when the travelling copy finishes. The animation should not leave a visible duplicate or a permanently hidden message.
 
+The travelling copy keeps the message text visible with normal wrapping; it should not temporarily replace short text with an ellipsis.
+
 The travelling copy moves behind the composer and cannot be tapped or read separately by VoiceOver. If another send interrupts it, or the user leaves the screen, the real message remains available. With Reduce Motion, the message appears directly without travelling.
 
 This animation begins after the app receives a successful send result. Tapping Send does not immediately insert an optimistic message or begin the flight. A failed send does not produce a message bubble. See [composer](composer.md) for draft and error behavior.

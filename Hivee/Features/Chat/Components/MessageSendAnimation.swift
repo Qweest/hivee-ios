@@ -17,9 +17,14 @@ struct MessageSendFlight {
     let origin: CGRect
 }
 
+struct MessageSendDestination {
+    let bounds: Anchor<CGRect>
+    let layoutSize: CGSize
+}
+
 struct MessageSendTarget: PreferenceKey {
-    static var defaultValue: [UUID: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [UUID: Anchor<CGRect>], nextValue: () -> [UUID: Anchor<CGRect>]) {
+    static var defaultValue: [UUID: MessageSendDestination] = [:]
+    static func reduce(value: inout [UUID: MessageSendDestination], nextValue: () -> [UUID: MessageSendDestination]) {
         value.merge(nextValue(), uniquingKeysWith: { _, new in new })
     }
 }
@@ -28,15 +33,17 @@ struct MessageSendTarget: PreferenceKey {
 struct FlyingMessageBubble: View {
     let flight: MessageSendFlight
     let destination: CGRect
+    let layoutSize: CGSize
     let finished: () -> Void
     @State private var progress: CGFloat = 0
 
     var body: some View {
         let origin = flight.origin
         // Input text starts 16 points in; bubble text starts 14 points in.
-        let startX = origin.minX + 16 - 14 + destination.width / 2
+        let startX = origin.minX + 16 - 14 + layoutSize.width / 2
         MessageBubbleSurface(message: flight.message, fillsFrame: true)
-            .frame(width: destination.width, height: destination.height, alignment: .topLeading)
+            // Entrance transforms affect the resolved anchor, not the text's layout size.
+            .frame(width: layoutSize.width, height: layoutSize.height, alignment: .topLeading)
             .clipped()
             .scaleEffect(interpolate(0.94, 1), anchor: .topLeading)
             .position(x: interpolate(startX, destination.midX),

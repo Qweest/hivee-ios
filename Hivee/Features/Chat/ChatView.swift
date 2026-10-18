@@ -31,7 +31,8 @@ struct ChatView: View {
                         let offset = geometry.frame(in: .named(MessageSendAnimation.coordinateSpace)).origin
                         let localFlight = MessageSendFlight(message: flight.message,
                                                             origin: flight.origin.offsetBy(dx: -offset.x, dy: -offset.y))
-                        FlyingMessageBubble(flight: localFlight, destination: geometry[target]) {
+                        FlyingMessageBubble(flight: localFlight, destination: geometry[target.bounds],
+                                            layoutSize: target.layoutSize) {
                             if self.flight?.message.id == flight.message.id { self.flight = nil }
                         }
                         .id(flight.message.id)
