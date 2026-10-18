@@ -12,9 +12,6 @@ struct AppRootView: View {
         NavigationStack(path: $path) {
             HomeView(rooms: messaging.rooms, transitionNamespace: roomTransition,
                      transitionRoomID: transitionRoomID, addRoom: messaging.addRoom) { room in
-                #if DEBUG
-                print("[RoomNavigation] Room tapped; path count=\(path.count); \(path.isEmpty ? "opening" : "clearing stale path")")
-                #endif
                 if !path.isEmpty {
                     path.removeAll()
                     DispatchQueue.main.async {
@@ -46,11 +43,6 @@ struct AppRootView: View {
             if !messaging.hasStarted { StartupCoverView() }
         }
         .onOpenURL(perform: messaging.openURL)
-        .onChange(of: path) { previous, current in
-            #if DEBUG
-            print("[RoomNavigation] Path count changed: \(previous.count) -> \(current.count)")
-            #endif
-        }
         .onChange(of: messaging.destination) { _, id in
             guard let id else { return }
             transitionRoomID = nil
