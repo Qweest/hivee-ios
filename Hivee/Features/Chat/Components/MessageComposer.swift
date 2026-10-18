@@ -69,7 +69,7 @@ struct MessageComposer: View {
     private var inputSurface: some View {
         if #available(iOS 26, *) {
             input
-                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))
                 .glassEffectID("message-input", in: composerGlass)
         } else {
             input.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24))

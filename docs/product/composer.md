@@ -4,7 +4,7 @@ The composer is the message-writing area at the bottom of a connected [chat room
 
 ## Appearance
 
-The input is a softly rounded glass surface. It shows **Message** as a placeholder when empty. The circular send button sits beside its lower edge, with a white upward arrow on blue-tinted glass.
+The input is a softly rounded glass surface with native interactive glass feedback when touched. It shows **Message** as a placeholder when empty. The circular send button sits beside its lower edge, with a white upward arrow on blue-tinted glass.
 
 The composer stays above the keyboard. There is no full-width opaque bar behind the input and button. On older iOS versions, the input uses a material surface and Send uses a solid blue circle.
 
