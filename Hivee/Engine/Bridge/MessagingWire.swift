@@ -19,6 +19,7 @@ nonisolated struct EngineTextItem: Equatable, Sendable {
     let text: String
     let timestamp: Date
     let storedAt: Date
+    var isUnread = false
 }
 
 /// Small protocol boundary: only the fields Hivee currently needs.
@@ -41,6 +42,9 @@ nonisolated enum MessagingWire {
     }
     static func unreadCount(_ chat: Object) -> Int {
         max(0, (chat["chatStats"] as? Object)?["unreadCount"] as? Int ?? 0)
+    }
+    static func readItemsCommand(_ itemIDs: [Int64], contactID: Int64) -> String {
+        "/_read chat items @\(contactID) " + itemIDs.map(String.init).joined(separator: ",")
     }
     static func pending(_ object: Object) -> EngineConnection? {
         guard let id = object["pccConnId"] as? Int64, let agent = object["pccAgentConnId"] as? String else { return nil }
@@ -81,7 +85,9 @@ nonisolated enum MessagingWire {
               let msg = body["msgContent"] as? Object, msg["type"] as? String == "text",
               let text = msg["text"] as? String, let timestamp = date(meta["itemTs"]),
               let stored = date(meta["createdAt"]) else { return nil }
-        return EngineTextItem(itemID: id, outgoing: outgoing, text: text, timestamp: timestamp, storedAt: stored)
+        let status = meta["itemStatus"] as? Object
+        return EngineTextItem(itemID: id, outgoing: outgoing, text: text, timestamp: timestamp, storedAt: stored,
+                              isUnread: !outgoing && status?["rcvNew"] != nil)
     }
 }
 

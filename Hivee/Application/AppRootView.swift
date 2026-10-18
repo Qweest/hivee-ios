@@ -29,8 +29,11 @@ struct AppRootView: View {
                 if let room = messaging.rooms.rooms.first(where: { $0.id == id }) {
                     let chat = ChatView(room: room, conversation: messaging.conversation(id),
                         connectionState: messaging.states[id] ?? .creating,
-                        loadHistory: { await messaging.loadHistory(id) },
-                        readingAtBottom: { messaging.setReadingAtBottom($0, roomID: id) },
+                        loadHistory: {
+                            await messaging.loadHistory(id)
+                            return messaging.firstUnreadMessageID(id)
+                        },
+                        visibleMessages: { messaging.setVisibleMessages($0, roomID: id) },
                         deleteRoom: {
                             if path.last == id { path.removeAll() }
                             messaging.deleteRoom(id)

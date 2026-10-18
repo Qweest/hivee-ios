@@ -77,6 +77,8 @@ An invalid incoming invitation uses the same generic alert, but may be rejected 
 
 Once connected, the room displays the messages it currently has. It can initially look empty while saved history loads; there is no additional history spinner or skeleton.
 
+After loading, a room with unread messages opens at a **New** divider above the first loaded unread message. Otherwise it opens at the bottom. The initial scroll is instant in both cases. Incoming unread messages become read individually as they enter view, so the badge can decrease before the user reaches the bottom. Opening does not mark unseen messages read.
+
 The app loads recent history from the messaging engine and combines it with any messages arriving during that load. It should not duplicate a message or discard a new arrival because history finished loading later.
 
 If history loading fails, existing messages stay visible. There is no history-error alert. Leaving and reopening the room allows another attempt.

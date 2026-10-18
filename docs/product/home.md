@@ -57,9 +57,9 @@ Panning back toward the field's center lets Add return smoothly to its ordinary 
 
 ### Unread messages
 
-Badges count incoming unread messages; sending a message does not increase the count. A badge disappears when the room is open, its saved history has loaded, and the user reaches the bottom. Reading older messages without reaching the bottom does not clear it. Incoming messages and unread-count changes do not reorder or recenter the hive.
+Badges count incoming unread messages; sending a message does not increase the count. In an open room, the count decreases as individual unread messages enter view after saved history has loaded. Messages that have not appeared on screen stay unread, even when other messages in the room have been read. The badge disappears when no unread messages remain. Incoming messages and unread-count changes do not reorder or recenter the hive.
 
-Unread state is stored by the messaging engine and restored after restarting the app. Counts refresh as incoming messages arrive and when the app returns to the foreground. Repeated events do not add duplicate unread counts. Clearing is reflected immediately; if the engine cannot save the read state, the count returns silently and can be cleared on a later visit.
+Unread state is stored by the messaging engine and restored after restarting the app. Counts refresh as incoming messages arrive and when the app returns to the foreground. Repeated events do not add duplicate unread counts. Decreases are reflected immediately and saved to the engine in batches. If saving fails, the affected count returns silently; it can be retried when those messages are viewed again.
 
 The badge is part of the room button, not a separate action. It sits over the upper-right rim without being clipped to the room circle, and scales and fades with its bubble. Larger text grows the badge label and wrapper, and VoiceOver announces the full unread count even when the visible badge says **99+**.
 

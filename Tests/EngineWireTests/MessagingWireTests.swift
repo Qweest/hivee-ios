@@ -56,6 +56,13 @@ final class MessagingWireTests: XCTestCase {
         XCTAssertFalse(item.outgoing)
         XCTAssertEqual(item.text, "Hello")
         XCTAssertGreaterThan(item.storedAt, item.timestamp)
+        var meta = try XCTUnwrap(object["meta"] as? [String: Any])
+        meta["itemStatus"] = ["rcvNew": [:]]
+        object["meta"] = meta
+        XCTAssertTrue(try XCTUnwrap(MessagingWire.message(object)).isUnread)
+        meta["itemStatus"] = ["rcvRead": [:]]
+        object["meta"] = meta
+        XCTAssertFalse(try XCTUnwrap(MessagingWire.message(object)).isUnread)
         object["meta"] = ["itemId": Int64(2), "itemDeleted": ["deleted": [:]]]
         XCTAssertNil(MessagingWire.message(object))
     }

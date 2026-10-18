@@ -8,13 +8,17 @@ Outgoing messages sit on the right, with white text on a blue background. Incomi
 
 Bubbles have soft rounded corners and no tails. They are solid surfaces, not glass. Short messages fit their text; long messages wrap while leaving space on the opposite side of the conversation. Multiline text and emoji remain part of the message.
 
-Messages from the same person sit closer together. A larger gap separates messages when the sender changes. There are no individual avatars, date dividers, visible timestamps, unread markers, or delivery/read indicators.
+Messages from the same person sit closer together. A larger gap separates messages when the sender changes. A **New** divider separates previously read history from the unread messages present on opening. There are no individual avatars, date dividers, visible timestamps, or delivery/read indicators.
 
 A short conversation begins near the top of the available history area rather than being pushed down to the composer. An empty conversation simply shows the room background.
 
 ## Reading and scrolling
 
-Messages are displayed from older to newer. On opening, the history always scrolls instantly to the end, including when it is empty. Following the initial saved-history load also uses an instant scroll, so cold starts do not visibly animate through the conversation. Once opening has settled, the latest bubble should be fully visible above the composer. Opening the keyboard from the bottom keeps that latest bubble visible without requiring a manual scroll first. Messages loaded afterward follow the same near-bottom rule as newly received messages.
+Messages are displayed from older to newer. Once the initial history loads, a room with loaded unread messages opens instantly at the **New** divider above the first unread message, with a little preceding context visible. Without loaded unread messages, it opens instantly at the bottom, including when empty. Opening does not animate through the conversation.
+
+The divider stays at the same boundary for that visit, even as new messages arrive or the room becomes read. Reopening the room establishes a new boundary from its current unread state. The app uses the existing latest-1,000-message history load; it does not fetch additional history to locate an older unread message. VoiceOver identifies the divider as a heading.
+
+When positioned at the bottom, the latest bubble should be fully visible above the composer. Opening the keyboard from the bottom keeps that latest bubble visible without requiring a manual scroll first. Messages loaded afterward follow the same near-bottom rule as newly received messages.
 
 | Situation | Expected response |
 | --- | --- |
@@ -25,7 +29,9 @@ Messages are displayed from older to newer. On opening, the history always scrol
 
 The history scrolls natively. Dragging downward from the message history can dismiss the keyboard interactively: the keyboard follows the gesture, then settles fully closed or back open when the user releases it. It should not remain stuck partway down.
 
-Reaching the bottom after history has loaded clears the room's unread badge on Home and records that read state in the messaging engine. Staying above the bottom does not mark the room read. This does not add read receipts or delivery indicators to message bubbles.
+After history loads, incoming unread messages become read individually as they enter the visible scroll area. The Home badge decreases immediately and read updates are saved to the engine in batches. A message is counted once, even if it appears repeatedly while scrolling. Messages that stay off screen remain unread; reaching the bottom no longer marks the entire room read at once. If an engine update fails, the affected count returns silently.
+
+The temporary viewport before the opening jump reaches **New** must not mark unseen messages read. Messages actually visible around the divider can become read immediately on opening. The divider remains at its original boundary for that visit even as those messages become read. This does not add read receipts or delivery indicators to message bubbles.
 
 Tapping the history outside the composer dismisses the keyboard. Keyboard and composer resizing use native bottom anchoring, without keyboard-height calculations or separate resize-triggered scroll requests.
 

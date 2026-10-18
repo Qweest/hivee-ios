@@ -24,7 +24,7 @@ Restoring a room does not mean its partner is currently connected or reachable. 
 - **Unsent drafts:** each room keeps its draft during the current app session, including leaving and reopening the room. A full app restart does not restore unfinished text.
 - **Navigation:** a fresh launch normally starts at Home rather than the last open room. Opening an invitation can route directly into its room.
 - **Home position:** the exact scroll position and arrangement produced by adding rooms during the previous session are not restored. The app rebuilds the room field from saved rooms.
-- **Reading position:** there is no saved per-room history position that resumes the exact message the user was reading after a full restart. Opening history moves toward its latest content.
+- **Reading position:** there is no saved per-room scroll offset that resumes the exact view after a full restart. Opening history starts at the first loaded unread message, or at the bottom when there are no loaded unread messages.
 - **Temporary UI:** animation progress, the travelling send bubble, and loading-image preparation are not restored as saved user state.
 
 Returning from another app while Hivee is still alive is different from a full restart. The current screen and draft can remain in that surviving session.
