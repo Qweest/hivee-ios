@@ -1,11 +1,15 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 
 struct MessageHistory: View {
     @ObservedObject var conversation: Conversation
     var inFlightMessageID: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var nearBottom = true
+    @State private var hasOpenedHistory = false
+    @State private var hasLoadedHistory = false
+    var loadHistory: () async -> Void = {}
     private let bottomID = "conversation-bottom"
 
     var body: some View {
@@ -17,7 +21,7 @@ struct MessageHistory: View {
                             MessageBubble(message: message, maximumWidth: max(0, viewport.size.width - 24) * 0.78,
                                           isInFlight: message.id == inFlightMessageID)
                                 .padding(.top, spacing(before: index))
-                                .transition(reduceMotion ? .opacity : .identity)
+                                .transition(entrance(for: message))
                         }
                         Color.clear
                             // Include the bottom spacing in the target so its bottom is the content end.
@@ -27,38 +31,48 @@ struct MessageHistory: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 12)
                     .frame(minHeight: viewport.size.height, alignment: .top)
-                    .animation(reduceMotion ? .easeOut(duration: 0.12) : MessageSendAnimation.spring,
-                               value: conversation.messages.count)
-                    .background {
-                        GeometryReader { content in
-                            Color.clear.preference(key: HistoryBottomPreference.self,
-                                                   value: content.frame(in: .named("message-history")).maxY)
-                        }
-                    }
+                    .animation(hasOpenedHistory ? (reduceMotion ? .easeOut(duration: 0.12) : MessageSendAnimation.spring) : nil,
+                               value: conversation.liveMessageIDs)
                 }
-                .coordinateSpace(name: "message-history")
                 .scrollDismissesKeyboard(.interactively)
                 .softTopScrollEdge()
-                .onPreferenceChange(HistoryBottomPreference.self) { bottom in
-                    nearBottom = bottom <= viewport.size.height + 80
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentSize.height - geometry.visibleRect.maxY <= 80
+                } action: { _, isNearBottom in
+                    nearBottom = isNearBottom
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 }
                 .task {
                     await Task.yield()
-                    proxy.scrollTo(bottomID, anchor: .bottom)
+                    guard !Task.isCancelled else { return }
+                    scrollToBottom(proxy, animated: false)
+                    hasOpenedHistory = true
+                    await loadHistory()
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    hasLoadedHistory = true
                 }
-                .onChange(of: conversation.lastSentMessageID) {
-                    scrollToBottom(proxy)
-                }
-                .onChange(of: conversation.messages.last?.id) {
-                    if nearBottom, conversation.messages.last?.sender == .partner { scrollToBottom(proxy) }
-                }
-                .onChange(of: viewport.size.height) {
-                    // Follow keyboard/composer resizing only when already reading the latest messages.
-                    if nearBottom { scrollToBottom(proxy) }
+                .onChange(of: MessageScrollUpdate(messageIDs: conversation.messages.map(\.id),
+                                                 lastSentMessageID: conversation.lastSentMessageID)) { previous, update in
+                    guard hasOpenedHistory, update.shouldScroll(after: previous, nearBottom: nearBottom) else { return }
+                    scrollToBottom(proxy, animated: hasLoadedHistory)
                 }
             }
         }
         .accessibilityIdentifier("chat-message-history")
+    }
+
+    private func entrance(for message: ChatMessage) -> AnyTransition {
+        guard conversation.liveMessageIDs.contains(message.id) else { return .identity }
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .move(edge: .leading)
+                .combined(with: .scale(scale: 0.8, anchor: .leading))
+                .combined(with: .opacity),
+            removal: .identity)
     }
 
     private func spacing(before index: Int) -> CGFloat {
@@ -66,8 +80,11 @@ struct MessageHistory: View {
         return conversation.messages[index - 1].sender == conversation.messages[index].sender ? 4 : 12
     }
 
-    private func scrollToBottom(_ proxy: ScrollViewProxy) {
-        withAnimation(reduceMotion ? nil : MessageSendAnimation.spring) {
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
+        nearBottom = true
+        var transaction = Transaction(animation: animated && !reduceMotion ? MessageSendAnimation.spring : nil)
+        transaction.disablesAnimations = !animated || reduceMotion
+        withTransaction(transaction) {
             proxy.scrollTo(bottomID, anchor: .bottom)
         }
     }
@@ -82,11 +99,6 @@ private extension View {
             self
         }
     }
-}
-
-private struct HistoryBottomPreference: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 #endif

@@ -44,11 +44,13 @@ struct FlyingMessageBubble: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task {
-                // Render the starting frame before beginning the movement.
-                do { try await Task.sleep(nanoseconds: 16_000_000) } catch { return }
-                withAnimation(MessageSendAnimation.spring) { progress = 1 }
-                do { try await Task.sleep(nanoseconds: MessageSendAnimation.delay(0.48)) } catch { return }
-                finished()
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                withAnimation(MessageSendAnimation.spring, completionCriteria: .removed) {
+                    progress = 1
+                } completion: {
+                    finished()
+                }
             }
     }
 

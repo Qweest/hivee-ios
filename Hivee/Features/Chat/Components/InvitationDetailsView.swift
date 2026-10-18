@@ -136,7 +136,7 @@ nonisolated private enum QRCodeImages {
 
 #Preview("Loading") { InvitationDetailsView(state: .creating) }
 #Preview("Joining") { InvitationDetailsView(state: .joining) }
-#Preview("Joining error") { InvitationDetailsView(state: .failed(InvitationPresentation.joinFailureMessage)) }
+#Preview("Joining error") { InvitationDetailsView(state: .failed) }
 #Preview("QR placeholder") { InvitationQRCode(link: "hivee://invite", showsPlaceholder: true) }
 
 #endif

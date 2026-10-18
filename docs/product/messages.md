@@ -14,17 +14,22 @@ A short conversation begins near the top of the available history area rather th
 
 ## Reading and scrolling
 
-Messages are displayed from older to newer. Opening the history moves to its latest content.
+Messages are displayed from older to newer. On opening, the history always scrolls instantly to the end, including when it is empty. Following the initial saved-history load also uses an instant scroll, so cold starts do not visibly animate through the conversation. Messages loaded afterward follow the same near-bottom rule as newly received messages.
 
 | Situation | Expected response |
 | --- | --- |
-| A partner's message arrives while the user is near the latest messages | The history follows it into view |
-| A partner's message arrives while the user is reading older messages | The app preserves that reading position rather than forcing a jump to the bottom |
-| The user successfully sends a message | The history moves to the latest message, even if the user had scrolled up |
-| The keyboard or composer changes height while the user is near the latest messages | The history follows the bottom so recent content remains accessible |
-| The same height change happens while reading older messages | The app does not intentionally jump to the latest message |
+| Additional history loads or a new message arrives while the user is near the latest messages | The history follows it into view |
+| Additional history loads or a new message arrives while the user is reading older messages | The app preserves that reading position |
+| The current user successfully sends a message | Always scroll to the bottom |
+| The keyboard or composer changes height | Native layout handles resizing; the app does not request a scroll |
 
-The history scrolls natively. Dragging can dismiss the keyboard interactively. Newer iOS versions soften the top scroll edge beneath the navigation area.
+The history scrolls natively. Dragging downward from the message history can dismiss the keyboard interactively: the keyboard follows the gesture, then settles fully closed or back open when the user releases it. It should not remain stuck partway down.
+
+Tapping the history outside the composer dismisses the keyboard. Keyboard resizing has no separate automatic-scroll behavior.
+
+New message bubbles share a spring entrance, sliding in from the left while growing and fading into view. Messages arriving together use the same animation without staggered delays. Saved history appears without an entrance animation, including after a cold start. Only newly added live messages use the entrance; updates and duplicates do not replay it. Loading history while live messages arrive does not animate saved bubbles. Messages already available on opening and existing bubbles scrolled into view do not replay the entrance. Reduce Motion uses a brief fade. The successful-send flight described below remains in place for messages sent from the composer.
+
+Newer iOS versions soften the top scroll edge beneath the navigation area.
 
 ## Copying
 
@@ -46,7 +51,7 @@ The send button's own fade/scale animation is separate from this message-flight 
 
 ## Behind the scenes
 
-The messaging engine stores conversation history and provides new messages to the app. The app combines saved history with incoming updates, recognizing repeated messages so they do not appear twice.
+The messaging engine stores conversation history and provides new messages to the app. History is fetched when a connected room opens and refreshed for open rooms after engine reactivation. A cached conversation alone does not trigger history loading for a closed room. The app combines saved history with incoming updates, recognizing repeated messages so they do not appear twice. Messages delivered together are applied together in their final order, without showing intermediate partial batches. Identical repeated deliveries leave the conversation unchanged.
 
 Messages are ordered by their message time, not simply by the moment the app received them. A delayed message can therefore appear earlier in the conversation. History loading should preserve messages that arrive while the load is in progress.
 

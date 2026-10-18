@@ -7,7 +7,7 @@ struct InvitationDetails: Equatable {
 enum InvitationPresentation: Equatable {
     case creating, joining, connected
     case waiting(InvitationDetails)
-    case failed(String)
+    case failed
 
     static let joinFailureMessage = "Couldn’t join this chat. Please try again later."
 }

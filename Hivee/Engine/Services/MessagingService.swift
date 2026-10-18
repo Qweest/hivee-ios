@@ -26,7 +26,9 @@ final class MessagingService: ObservableObject {
     private var subscriptions = Set<AnyCancellable>()
     private var profile: EngineProfile?
     private var busy = Set<UUID>()
+    private var openChats = Set<UUID>()
     private var loadedHistory = Set<UUID>()
+    private var historyLoads: [UUID: Task<Void, Never>] = [:]
     private var queuedLinks: [String] = []
     private var processingLinks = false
     private var refreshing = false
@@ -158,7 +160,7 @@ final class MessagingService: ObservableObject {
             _ = save()
             await refresh()
         } catch {
-            states[id] = record.incomingLink == nil ? .creating : .failed(InvitationPresentation.joinFailureMessage)
+            states[id] = record.incomingLink == nil ? .creating : .failed
         }
     }
 
@@ -208,22 +210,38 @@ final class MessagingService: ObservableObject {
         return result
     }
 
+    func openChat(_ id: UUID) async {
+        openChats.insert(id)
+        await loadHistory(id)
+    }
+
     func loadHistory(_ id: UUID) async {
+        // Opening a room must also await a fetch already started by a contact update.
+        if let pending = historyLoads[id] {
+            await pending.value
+            return
+        }
         guard ready, !loadedHistory.contains(id), let record = records.first(where: { $0.room.id == id }),
               let contactID = record.contactID else { return }
         let conversation = conversation(id)
         loadedHistory.insert(id)
-        do {
-            let reply = try await runtime.command("/_get chat @\(contactID) count=1000")
-            guard reply.name == "apiChat", let chat = try MessagingWire.object(reply)["chat"] as? MessagingWire.Object,
-                  let items = chat["chatItems"] as? [MessagingWire.Object] else { throw EngineFailure.unsupportedResponse }
-            conversation.load(items.compactMap(MessagingWire.message).map(Self.presentation))
-        } catch {
-            // Retain messages and this attempt marker. Reopening the chat allows another attempt.
+        let pending = Task {
+            do {
+                let reply = try await runtime.command("/_get chat @\(contactID) count=1000")
+                guard reply.name == "apiChat", let chat = try MessagingWire.object(reply)["chat"] as? MessagingWire.Object,
+                      let items = chat["chatItems"] as? [MessagingWire.Object] else { throw EngineFailure.unsupportedResponse }
+                conversation.load(items.compactMap(MessagingWire.message).map(Self.presentation))
+            } catch {
+                // Retain messages and this attempt marker. Reopening the chat allows another attempt.
+            }
         }
+        historyLoads[id] = pending
+        await pending.value
+        historyLoads[id] = nil
     }
 
     func closeChat(_ id: UUID) {
+        openChats.remove(id)
         loadedHistory.remove(id)
     }
 
@@ -235,14 +253,20 @@ final class MessagingService: ObservableObject {
             Task { await refresh() }
         }
         if let items = payload["chatItems"] as? [MessagingWire.Object] {
+            var contacts: [Int64: EngineContact] = [:]
+            var batches: [Int64: [ChatMessage]] = [:]
             for item in items {
                 guard let info = item["chatInfo"] as? MessagingWire.Object,
                       let direct = info["direct"] as? MessagingWire.Object, let object = direct["contact"] as? MessagingWire.Object,
                       let contact = MessagingWire.contact(object), let body = item["chatItem"] as? MessagingWire.Object,
                       let message = MessagingWire.message(body) else { continue }
-                apply(contact)
-                if let record = records.first(where: { $0.userID == profile?.userID && $0.contactID == contact.contactID }) {
-                    conversation(record.room.id).receive(Self.presentation(message))
+                contacts[contact.contactID] = contact
+                batches[contact.contactID, default: []].append(Self.presentation(message))
+            }
+            for (contactID, batch) in batches {
+                if let contact = contacts[contactID] { apply(contact) }
+                if let record = records.first(where: { $0.userID == profile?.userID && $0.contactID == contactID }) {
+                    conversation(record.room.id).receive(batch)
                 }
             }
         }
@@ -260,7 +284,12 @@ final class MessagingService: ObservableObject {
             _ = save()
         }
         states[id] = contact.ready ? .connected : .joining
-        if contact.ready, conversations[id] != nil { Task { await loadHistory(id) } }
+        if contact.ready, openChats.contains(id) {
+            Task {
+                guard openChats.contains(id) else { return }
+                await loadHistory(id)
+            }
+        }
     }
 
     private func refresh() async {
@@ -294,13 +323,13 @@ final class MessagingService: ObservableObject {
             }
             for record in records where record.userID == profile.userID {
                 if let contact = record.contactID, !contacts.contains(contact) {
-                    states[record.room.id] = .failed(InvitationPresentation.joinFailureMessage)
+                    states[record.room.id] = .failed
                 }
             }
         } catch {
             // Keep established conversations visible during transient network/lifecycle failures.
             for record in records where states[record.room.id] != .connected && record.contactID != nil {
-                states[record.room.id] = .failed(InvitationPresentation.joinFailureMessage)
+                states[record.room.id] = .failed
             }
         }
     }

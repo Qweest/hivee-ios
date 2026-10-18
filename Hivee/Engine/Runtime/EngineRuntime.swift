@@ -31,12 +31,6 @@ final class EngineRuntime: ObservableObject {
         }
     }
 
-    func retryStartup() {
-        guard lifecycle == nil else { return }
-        appliedActive = nil
-        setActive(desiredActive)
-    }
-
     func command(_ text: String) async throws -> EngineReply {
         switch state {
         case .initialized, .running: return try await worker.send(text)

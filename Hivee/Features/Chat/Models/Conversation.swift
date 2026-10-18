@@ -4,6 +4,8 @@ import Foundation
 /// Conversation state with an injected sender. Demo behavior lives outside this model.
 final class Conversation: ObservableObject {
     @Published private(set) var messages: [ChatMessage]
+    // Only the latest live insertion batch; history merges never add IDs here.
+    private(set) var liveMessageIDs: Set<UUID> = []
     let composer = MessageDraft()
     @Published private(set) var lastSentMessageID: UUID?
     @Published private(set) var isSending = false
@@ -12,10 +14,6 @@ final class Conversation: ObservableObject {
 
     init(messages: [ChatMessage] = []) {
         self.messages = messages
-    }
-
-    var canSend: Bool {
-        composer.canSend
     }
 
     var draft: String {
@@ -44,9 +42,21 @@ final class Conversation: ObservableObject {
     }
 
     func receive(_ message: ChatMessage) {
-        if let index = messages.firstIndex(where: { $0.id == message.id }) { messages[index] = message }
-        else { messages.append(message) }
-        messages.sort(by: Self.ordered)
+        receive([message])
+    }
+
+    func receive(_ batch: [ChatMessage]) {
+        guard !batch.isEmpty else { return }
+        var merged = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { _, newest in newest })
+        var inserted = Set<UUID>()
+        for message in batch {
+            if merged[message.id] == nil { inserted.insert(message.id) }
+            merged[message.id] = message
+        }
+        let ordered = merged.values.sorted(by: Self.ordered)
+        guard ordered != messages else { return }
+        if !inserted.isEmpty { liveMessageIDs = inserted }
+        messages = ordered
     }
 
     func load(_ history: [ChatMessage]) {
