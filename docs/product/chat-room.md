@@ -41,6 +41,8 @@ Sharing opens the system share sheet. The invitation is one-time and intended fo
 
 On first opening, the app asks the messaging engine to prepare an invitation and saves it with the room. Later opens reuse that saved invitation or established connection. The shared Hivee link contains that invitation. A person opening it needs Hivee installed; there is no browser landing page to install or join from yet.
 
+Shared links use `hivee://invite?link=…`, with the engine invitation encoded in Base64. Hivee decodes the parameter and asks the engine to resolve the invitation. There is no second readable web address inside the link for other apps to mistake for the shared Hivee link. Missing or undecodable parameters use the existing invitation failure behavior. Apps that do not recognize custom app links may still require copying the full link or using the QR code.
+
 Sharing the invitation does not itself connect a partner. The room waits for the messaging engine to report connection progress.
 
 If creating the invitation fails, the room continues showing its loader. It does not show an error alert or automatically resubmit the creation request.

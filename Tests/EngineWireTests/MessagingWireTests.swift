@@ -11,12 +11,20 @@ final class MessagingWireTests: XCTestCase {
         let original = "https://relay.example/i#token"
         let url = try XCTUnwrap(URL(string: InvitationLink.shareURL(for: original)))
         XCTAssertEqual(try InvitationLink.engineLink(from: url), original)
-        XCTAssertFalse(InvitationLink.isInvitation("https://relay.example/a#contact-address"))
+        XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first?.name, "link")
+        XCTAssertFalse(url.absoluteString.contains("https"))
     }
     func testMalformedAndUnsupportedLaunchLinksAreRejected() {
-        for url in ["hivee://invite?link=https://evil.test", "hivee://other?link=simplex:/invitation%23x", "hivee://invite?link=simplex:/invitation%23x&link=x", "https://simplex.chat"] {
+        for url in ["hivee://invite?link=https://evil.test", "hivee://other?link=simplex:/invitation%23x", "hivee://invite?link=simplex:/invitation%23x&link=x", "https://simplex.chat",
+                    "hivee://invite/a", "hivee://invite/invalid/token", "hivee://invite/a?link=x",
+                    "hivee://invite?link=not-base64"] {
             XCTAssertThrowsError(try InvitationLink.engineLink(from: URL(string: url)!))
         }
+    }
+    func testDecodedPayloadIsLeftForTheEngineToValidate() throws {
+        let payload = "not an invitation 😀"
+        let url = try XCTUnwrap(URL(string: InvitationLink.shareURL(for: payload)))
+        XCTAssertEqual(try InvitationLink.engineLink(from: url), payload)
     }
     func testCommandsJSONEscapeTextAndProfiles() throws {
         let text = "hello \"quoted\"\n🌿"

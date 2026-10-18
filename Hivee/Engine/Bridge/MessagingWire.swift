@@ -86,22 +86,20 @@ nonisolated enum MessagingWire {
 nonisolated enum InvitationLink {
     static func engineLink(from url: URL) throws -> String {
         guard url.scheme?.lowercased() == "hivee", url.host == "invite",
-              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-              items.count == 1, items[0].name == "link", let link = items[0].value,
-              link.count <= 32_768, !link.contains(where: { $0.isWhitespace }),
-              isInvitation(link) else {
+              let encoded = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "link" })?.value,
+              let data = Data(base64Encoded: encoded),
+              let link = String(data: data, encoding: .utf8) else {
             throw EngineFailure.invalidInvitation
         }
         return link
     }
-    static func isInvitation(_ link: String) -> Bool {
-        guard let url = URL(string: link), let fragment = url.fragment, !fragment.isEmpty else { return false }
-        if url.scheme == "simplex" { return url.path == "/invitation" || url.path == "/i" }
-        return url.scheme == "https" && url.host != nil && url.path == "/i"
-    }
+
     static func shareURL(for fullLink: String) -> String {
-        var url = URLComponents(); url.scheme = "hivee"; url.host = "invite"
-        url.queryItems = [URLQueryItem(name: "link", value: fullLink)]
+        var url = URLComponents()
+        url.scheme = "hivee"
+        url.host = "invite"
+        url.queryItems = [URLQueryItem(name: "link", value: Data(fullLink.utf8).base64EncodedString())]
         return url.string!
     }
 }
