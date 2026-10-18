@@ -13,6 +13,7 @@ Most saving and recovery happens without a separate screen. There is no save but
 | Local room appearance | The room's name, emoji, color, and photo, when present, are saved locally |
 | Connections and invitations | The app keeps the room's connection details so it can restore the conversation and recognize a previously opened invitation |
 | Messages | The messaging engine stores conversation history; the app loads recent messages when needed |
+| Unread messages | The engine preserves unread counts and read state so room badges return correctly after restart |
 
 These expectations depend on saving successfully and the relevant local data still being available. Data that only remains in the current session after a save failure is not guaranteed to survive termination.
 

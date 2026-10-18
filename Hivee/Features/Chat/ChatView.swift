@@ -9,6 +9,7 @@ struct ChatView: View {
     let conversation: Conversation
     var connectionState: InvitationPresentation = .connected
     var loadHistory: () async -> Void = {}
+    var readingAtBottom: (Bool) -> Void = { _ in }
     var deleteRoom: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flight: MessageSendFlight?
@@ -23,7 +24,8 @@ struct ChatView: View {
                 InvitationDetailsView(state: connectionState)
                     .transition(.opacity)
             } else {
-                MessageHistory(conversation: conversation, inFlightMessageID: flight?.message.id, loadHistory: loadHistory)
+                MessageHistory(conversation: conversation, inFlightMessageID: flight?.message.id,
+                               loadHistory: loadHistory, readingAtBottom: readingAtBottom)
                     .transition(.opacity)
             }
         }

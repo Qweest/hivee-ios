@@ -16,6 +16,7 @@ private final class BubbleUIScrollView: UIScrollView {
 
 struct BubbleScrollView: UIViewControllerRepresentable {
     let layout: HoneycombLayout
+    let unreadCounts: [UUID: Int]
     let safeAreaInsets: EdgeInsets
     let transitionNamespace: Namespace.ID
     let transitionRoomID: UUID?
@@ -79,7 +80,7 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     }
 
     private var content: BubbleFieldContent {
-        BubbleFieldContent(layout: configuration.layout, viewport: viewport,
+        BubbleFieldContent(layout: configuration.layout, unreadCounts: configuration.unreadCounts, viewport: viewport,
                            canvasSize: hostingSize,
                            transitionNamespace: configuration.transitionNamespace,
                            transitionRoomID: configuration.transitionRoomID, openRoom: configuration.openRoom,
@@ -88,6 +89,7 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
 
     func update(configuration: BubbleScrollView) {
         let needsContent = configuration.layout.revision != self.configuration.layout.revision
+            || configuration.unreadCounts != self.configuration.unreadCounts
             || configuration.reduceMotion != self.configuration.reduceMotion
             || configuration.transitionRoomID != self.configuration.transitionRoomID
         self.configuration = configuration

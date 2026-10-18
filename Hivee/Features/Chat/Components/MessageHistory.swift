@@ -10,6 +10,8 @@ struct MessageHistory: View {
     @State private var hasOpenedHistory = false
     @State private var hasLoadedHistory = false
     var loadHistory: () async -> Void = {}
+    var readingAtBottom: (Bool) -> Void = { _ in }
+    @State private var atBottom = false
     @State private var scrollPosition = ScrollPosition(edge: .bottom)
 
     var body: some View {
@@ -40,6 +42,12 @@ struct MessageHistory: View {
             } action: { _, isNearBottom in
                 nearBottom = isNearBottom
             }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentSize.height - geometry.visibleRect.maxY <= 1
+            } action: { _, isAtBottom in
+                atBottom = isAtBottom
+                readingAtBottom(hasLoadedHistory && isAtBottom)
+            }
             .contentShape(Rectangle())
             .onTapGesture {
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -51,7 +59,9 @@ struct MessageHistory: View {
                 guard !Task.isCancelled else { return }
                 scrollToBottom(animated: false)
                 hasLoadedHistory = true
+                readingAtBottom(atBottom)
             }
+            .onDisappear { readingAtBottom(false) }
             .onChange(of: MessageScrollUpdate(messageIDs: conversation.messages.map(\.id),
                                              lastSentMessageID: conversation.lastSentMessageID)) { previous, update in
                 guard hasOpenedHistory, update.shouldScroll(after: previous, nearBottom: nearBottom) else { return }

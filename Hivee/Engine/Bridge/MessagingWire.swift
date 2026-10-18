@@ -39,6 +39,9 @@ nonisolated enum MessagingWire {
     static func sendCommand(text: String, contactID: Int64) throws -> String {
         "/_send @\(contactID) live=off ttl=default sign=off json " + (try json([["msgContent": ["type": "text", "text": text], "mentions": [:]]]))
     }
+    static func unreadCount(_ chat: Object) -> Int {
+        max(0, (chat["chatStats"] as? Object)?["unreadCount"] as? Int ?? 0)
+    }
     static func pending(_ object: Object) -> EngineConnection? {
         guard let id = object["pccConnId"] as? Int64, let agent = object["pccAgentConnId"] as? String else { return nil }
         return EngineConnection(connectionID: id, agentID: agent,

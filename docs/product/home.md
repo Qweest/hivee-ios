@@ -4,7 +4,7 @@ Home is the app's room overview. It presents rooms as a field of circular bubble
 
 ## Appearance
 
-Each room is represented by an emoji on a soft colored circle, or by a circular photo when the room has one. Room names are not displayed beneath the bubbles. There are no message previews, unread counts, or connection badges on Home.
+Each room is represented by an emoji on a soft colored circle, or by a circular photo when the room has one. Room names are not displayed beneath the bubbles. Rooms with unread incoming messages show a small red count badge at the upper-right edge, capped visually at **99+**. There are no message previews or connection badges on Home.
 
 The background follows the system's light or dark appearance. Room colors become darker in dark appearance, while photos retain their own colors. Room bubbles are solid surfaces, not glass.
 
@@ -54,6 +54,16 @@ Its pinned position depends on where the center of the field is relative to the 
 Panning back toward the field's center lets Add return smoothly to its ordinary position and size. It is one control moving between these positions, not two independent Add buttons.
 
 ## Opening and returning from a room
+
+### Unread messages
+
+Badges count incoming unread messages; sending a message does not increase the count. A badge disappears when the room is open, its saved history has loaded, and the user reaches the bottom. Reading older messages without reaching the bottom does not clear it. Incoming messages and unread-count changes do not reorder or recenter the hive.
+
+Unread state is stored by the messaging engine and restored after restarting the app. Counts refresh as incoming messages arrive and when the app returns to the foreground. Repeated events do not add duplicate unread counts. Clearing is reflected immediately; if the engine cannot save the read state, the count returns silently and can be cleared on a later visit.
+
+The badge is part of the room button, not a separate action. It sits over the upper-right rim without being clipped to the room circle, and scales and fades with its bubble. Larger text grows the badge label and wrapper, and VoiceOver announces the full unread count even when the visible badge says **99+**.
+
+### Navigation
 
 Tapping a room opens it with native navigation, using a zoom transition from that bubble. A room can be opened before its partner connects; its contents reflect the current invitation or conversation state.
 

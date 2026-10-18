@@ -12,6 +12,7 @@ struct HomeView: View {
     var body: some View {
         GeometryReader { geometry in
             BubbleScrollView(layout: rooms.layout,
+                             unreadCounts: rooms.unreadCounts,
                              safeAreaInsets: geometry.safeAreaInsets,
                              transitionNamespace: transitionNamespace, transitionRoomID: transitionRoomID,
                              openRoom: openRoom,

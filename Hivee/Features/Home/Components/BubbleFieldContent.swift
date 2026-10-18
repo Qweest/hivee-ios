@@ -3,6 +3,7 @@ import SwiftUI
 
 struct BubbleFieldContent: View {
     let layout: HoneycombLayout
+    let unreadCounts: [UUID: Int]
     @ObservedObject var viewport: BubbleViewport
     let canvasSize: CGSize
     let transitionNamespace: Namespace.ID
@@ -22,6 +23,7 @@ struct BubbleFieldContent: View {
                 let interactive = placement.room == nil || scale >= BubbleMetrics.minimumInteractiveScale
                     && opacity >= BubbleMetrics.minimumInteractiveOpacity
                 EmergingRoomBubble(room: placement.room,
+                                   unreadCount: placement.room.map { unreadCounts[$0.id, default: 0] } ?? 0,
                                    startsAtAdd: placement.room?.id == layout.insertedRoomID && placement.room != nil,
                                    sourceOffset: CGSize(
                                     width: add.point.x - point.x,
@@ -44,26 +46,10 @@ struct BubbleFieldContent: View {
     }
 }
 
-private extension View {
-    @ViewBuilder
-    func roomTransitionSource(_ room: Room?, namespace: Namespace.ID,
-                              colorScheme: ColorScheme, enabled: Bool) -> some View {
-        if #available(iOS 18, *), enabled, let room {
-            matchedTransitionSource(id: room.id, in: namespace) { source in
-                source
-                    .background(BubbleAppearance.color(index: room.paletteIndex, dark: colorScheme == .dark))
-                    .clipShape(RoundedRectangle(cornerRadius: BubbleMetrics.diameter / 2, style: .circular))
-            }
-        } else {
-            self
-        }
-    }
-}
-
 /// Explicit appearance state survives hosting-controller updates and rapid additions.
 private struct EmergingRoomBubble: View {
-    @Environment(\.colorScheme) private var colorScheme
     let room: Room?
+    let unreadCount: Int
     let sourceOffset: CGSize
     let edgeScale: CGFloat
     let transitionNamespace: Namespace.ID
@@ -71,10 +57,11 @@ private struct EmergingRoomBubble: View {
     let action: () -> Void
     @State private var arrived: Bool
 
-    init(room: Room?, startsAtAdd: Bool, sourceOffset: CGSize,
+    init(room: Room?, unreadCount: Int, startsAtAdd: Bool, sourceOffset: CGSize,
          edgeScale: CGFloat, transitionNamespace: Namespace.ID,
          reduceMotion: Bool, action: @escaping () -> Void) {
         self.room = room
+        self.unreadCount = unreadCount
         self.sourceOffset = sourceOffset
         self.edgeScale = edgeScale
         self.transitionNamespace = transitionNamespace
@@ -84,9 +71,8 @@ private struct EmergingRoomBubble: View {
     }
 
     var body: some View {
-        RoomBubble(room: room, action: action)
-            .roomTransitionSource(room, namespace: transitionNamespace,
-                                  colorScheme: colorScheme, enabled: !reduceMotion)
+        RoomBubble(room: room, unreadCount: unreadCount,
+                   transitionNamespace: reduceMotion ? nil : transitionNamespace, action: action)
             .scaleEffect(edgeScale)
             .scaleEffect(arrived ? 1 : BubbleAppearance.insertionScale)
             .offset(arrived ? .zero : sourceOffset)

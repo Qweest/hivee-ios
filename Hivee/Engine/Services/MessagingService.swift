@@ -27,7 +27,10 @@ final class MessagingService: ObservableObject {
     private var profile: EngineProfile?
     private var busy = Set<UUID>()
     private var openChats = Set<UUID>()
+    private var readingAtBottom = Set<UUID>()
+    private var markingRead = Set<UUID>()
     private var loadedHistory = Set<UUID>()
+    private var readableHistory = Set<UUID>()
     private var historyLoads: [UUID: Task<Void, Never>] = [:]
     private var queuedLinks: [String] = []
     private var processingLinks = false
@@ -37,7 +40,7 @@ final class MessagingService: ObservableObject {
     private var needsSave = false
     private var attemptedConnections = Set<UUID>()
     private var deletingRooms = Set<UUID>()
-    private var roomDeletionRevision = 0
+    private var chatSnapshotRevision = 0
 #if DEBUG
     private var probeStarted = false
 #endif
@@ -94,6 +97,7 @@ final class MessagingService: ObservableObject {
             ready = false
             reconciliation?.cancel(); reconciliation = nil
             loadedHistory.removeAll()
+            readableHistory.removeAll()
         }
     }
 
@@ -218,6 +222,7 @@ final class MessagingService: ObservableObject {
         guard !deletingRooms.contains(id), records.contains(where: { $0.room.id == id }) else { return }
         openChats.insert(id)
         await prepare(id)
+        markRoomRead(id)
     }
 
     func loadHistory(_ id: UUID) async {
@@ -238,6 +243,8 @@ final class MessagingService: ObservableObject {
                 guard reply.name == "apiChat", let chat = try MessagingWire.object(reply)["chat"] as? MessagingWire.Object,
                       let items = chat["chatItems"] as? [MessagingWire.Object] else { throw EngineFailure.unsupportedResponse }
                 conversation.load(items.compactMap(MessagingWire.message).map(Self.presentation))
+                readableHistory.insert(id)
+                markRoomRead(id)
             } catch {
                 // Retain messages and this attempt marker. Reopening the chat allows another attempt.
             }
@@ -249,14 +256,49 @@ final class MessagingService: ObservableObject {
 
     func closeChat(_ id: UUID) {
         openChats.remove(id)
+        readingAtBottom.remove(id)
         loadedHistory.remove(id)
+        readableHistory.remove(id)
+    }
+
+    func setReadingAtBottom(_ atBottom: Bool, roomID: UUID) {
+        if atBottom {
+            readingAtBottom.insert(roomID)
+            markRoomRead(roomID)
+        } else {
+            readingAtBottom.remove(roomID)
+        }
+    }
+
+    private func markRoomRead(_ id: UUID) {
+        let previousCount = rooms.unreadCounts[id, default: 0]
+        guard ready, previousCount > 0, openChats.contains(id), readingAtBottom.contains(id),
+              readableHistory.contains(id),
+              !markingRead.contains(id), !deletingRooms.contains(id),
+              let contactID = records.first(where: { $0.room.id == id })?.contactID else { return }
+        markingRead.insert(id)
+        chatSnapshotRevision += 1
+        rooms.setUnreadCount(0, for: id)
+        Task {
+            do {
+                let reply = try await runtime.command("/_read chat @\(contactID)")
+                guard reply.name == "cmdOk" else { throw EngineFailure.unsupportedResponse }
+            } catch {
+                if records.contains(where: { $0.room.id == id }) {
+                    rooms.setUnreadCount(previousCount, for: id)
+                }
+            }
+            markingRead.remove(id)
+            chatSnapshotRevision += 1
+            await refresh()
+        }
     }
 
     func deleteRoom(_ id: UUID) {
         guard !deletingRooms.contains(id),
               let index = rooms.rooms.firstIndex(where: { $0.id == id }) else { return }
         deletingRooms.insert(id)
-        roomDeletionRevision += 1
+        chatSnapshotRevision += 1
         historyLoads.removeValue(forKey: id)?.cancel()
         closeChat(id)
         if destination == id { destination = nil }
@@ -292,8 +334,9 @@ final class MessagingService: ObservableObject {
             let reply = try await runtime.command("/_delete :\(connection.connectionID)")
             guard reply.name == "contactConnectionDeleted" else { throw EngineFailure.unsupportedResponse }
         }
-        roomDeletionRevision += 1
+        chatSnapshotRevision += 1
         conversations[id] = nil
+        rooms.setUnreadCount(0, for: id)
         states[id] = nil
         attemptedConnections.remove(id)
         records.removeAll { $0.room.id == id }
@@ -324,6 +367,8 @@ final class MessagingService: ObservableObject {
                     conversation(record.room.id).receive(batch)
                 }
             }
+            // Read authoritative engine counts instead of incrementing for possibly repeated events.
+            Task { await refresh() }
         }
     }
 
@@ -351,15 +396,15 @@ final class MessagingService: ObservableObject {
         guard ready, let profile else { return }
         if refreshing { needsRefresh = true; return }
         refreshing = true
-        let deletionRevision = roomDeletionRevision
+        let snapshotRevision = chatSnapshotRevision
         defer {
             refreshing = false
             if needsRefresh { needsRefresh = false; Task { await refresh() } }
         }
         do {
             let reply = try await runtime.command("/_get chats \(profile.userID) pcc=on")
-            // A refresh requested before deletion must not restore a just-deleted room.
-            guard deletionRevision == roomDeletionRevision else { needsRefresh = true; return }
+            // Ignore snapshots taken before a deletion or read-state change.
+            guard snapshotRevision == chatSnapshotRevision else { needsRefresh = true; return }
             guard reply.name == "apiChats", let chats = try MessagingWire.object(reply)["chats"] as? [MessagingWire.Object] else {
                 throw EngineFailure.unsupportedResponse
             }
@@ -377,6 +422,14 @@ final class MessagingService: ObservableObject {
                         _ = save()
                     }
                     apply(contact)
+                    if let record = records.first(where: { $0.userID == profile.userID && $0.contactID == contact.contactID }),
+                       !markingRead.contains(record.room.id) {
+                        let count = MessagingWire.unreadCount(chat)
+                        if rooms.unreadCounts[record.room.id, default: 0] != count {
+                            rooms.setUnreadCount(count, for: record.room.id)
+                            markRoomRead(record.room.id)
+                        }
+                    }
                 }
             }
             for record in records where record.userID == profile.userID {

@@ -30,6 +30,7 @@ struct AppRootView: View {
                     let chat = ChatView(room: room, conversation: messaging.conversation(id),
                         connectionState: messaging.states[id] ?? .creating,
                         loadHistory: { await messaging.loadHistory(id) },
+                        readingAtBottom: { messaging.setReadingAtBottom($0, roomID: id) },
                         deleteRoom: {
                             if path.last == id { path.removeAll() }
                             messaging.deleteRoom(id)
