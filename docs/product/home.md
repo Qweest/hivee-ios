@@ -61,6 +61,8 @@ Tapping a room or Add produces a soft haptic on supported devices. Cancelling a 
 
 Native back navigation returns to Home. Returning does not intentionally recenter the field. Rotation and window-size changes aim to preserve the part of the field the user was viewing, within the available scroll area.
 
+If an interrupted back gesture leaves Home visible with a room still recorded as open, tapping a room clears that stale navigation state and opens the selected room instead of ignoring the tap.
+
 ## Behind the scenes: restoration and availability
 
 Saved rooms return after restarting the app. Their names, emojis, photos, colors, and connection mappings are local data. Exact bubble positions and the user's last scroll position are not saved, so the field can be arranged differently after relaunch.
