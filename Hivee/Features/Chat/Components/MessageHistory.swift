@@ -10,57 +10,54 @@ struct MessageHistory: View {
     @State private var hasOpenedHistory = false
     @State private var hasLoadedHistory = false
     var loadHistory: () async -> Void = {}
-    private let bottomID = "conversation-bottom"
+    @State private var scrollPosition = ScrollPosition(edge: .bottom)
 
     var body: some View {
         GeometryReader { viewport in
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(conversation.messages.enumerated()), id: \.element.id) { index, message in
-                            MessageBubble(message: message, maximumWidth: max(0, viewport.size.width - 24) * 0.78,
-                                          isInFlight: message.id == inFlightMessageID)
-                                .padding(.top, spacing(before: index))
-                                .transition(entrance(for: message))
-                        }
-                        Color.clear
-                            // Include the bottom spacing in the target so its bottom is the content end.
-                            .frame(height: 13)
-                            .id(bottomID)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(conversation.messages.enumerated()), id: \.element.id) { index, message in
+                        MessageBubble(message: message, maximumWidth: max(0, viewport.size.width - 24) * 0.78,
+                                      isInFlight: message.id == inFlightMessageID)
+                            .padding(.top, spacing(before: index))
+                            .transition(entrance(for: message))
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.top, 12)
-                    .frame(minHeight: viewport.size.height, alignment: .top)
-                    .animation(hasOpenedHistory ? (reduceMotion ? .easeOut(duration: 0.12) : MessageSendAnimation.spring) : nil,
-                               value: conversation.liveMessageIDs)
+                    Color.clear.frame(height: 13)
                 }
-                .defaultScrollAnchor(.bottom, for: .sizeChanges)
-                .scrollDismissesKeyboard(.interactively)
-                .softTopScrollEdge()
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentSize.height - geometry.visibleRect.maxY <= 80
-                } action: { _, isNearBottom in
-                    nearBottom = isNearBottom
-                }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                }
-                .task {
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    scrollToBottom(proxy, animated: false)
-                    hasOpenedHistory = true
-                    await loadHistory()
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    hasLoadedHistory = true
-                }
-                .onChange(of: MessageScrollUpdate(messageIDs: conversation.messages.map(\.id),
-                                                 lastSentMessageID: conversation.lastSentMessageID)) { previous, update in
-                    guard hasOpenedHistory, update.shouldScroll(after: previous, nearBottom: nearBottom) else { return }
-                    scrollToBottom(proxy, animated: hasLoadedHistory)
-                }
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+                .frame(minHeight: viewport.size.height, alignment: .top)
+                .animation(hasOpenedHistory ? (reduceMotion ? .easeOut(duration: 0.12) : MessageSendAnimation.spring) : nil,
+                           value: conversation.liveMessageIDs)
+            }
+            .scrollPosition($scrollPosition)
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .scrollDismissesKeyboard(.interactively)
+            .softTopScrollEdge()
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentSize.height - geometry.visibleRect.maxY <= 80
+            } action: { _, isNearBottom in
+                nearBottom = isNearBottom
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
+            .task {
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                scrollToBottom(animated: false)
+                hasOpenedHistory = true
+                await loadHistory()
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                hasLoadedHistory = true
+            }
+            .onChange(of: MessageScrollUpdate(messageIDs: conversation.messages.map(\.id),
+                                             lastSentMessageID: conversation.lastSentMessageID)) { previous, update in
+                guard hasOpenedHistory, update.shouldScroll(after: previous, nearBottom: nearBottom) else { return }
+                scrollToBottom(animated: hasLoadedHistory)
             }
         }
         .accessibilityIdentifier("chat-message-history")
@@ -81,12 +78,12 @@ struct MessageHistory: View {
         return conversation.messages[index - 1].sender == conversation.messages[index].sender ? 4 : 12
     }
 
-    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
+    private func scrollToBottom(animated: Bool) {
         nearBottom = true
         var transaction = Transaction(animation: animated && !reduceMotion ? MessageSendAnimation.spring : nil)
         transaction.disablesAnimations = !animated || reduceMotion
         withTransaction(transaction) {
-            proxy.scrollTo(bottomID, anchor: .bottom)
+            scrollPosition.scrollTo(edge: .bottom)
         }
     }
 }

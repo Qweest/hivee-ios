@@ -14,7 +14,7 @@ A short conversation begins near the top of the available history area rather th
 
 ## Reading and scrolling
 
-Messages are displayed from older to newer. On opening, the history always scrolls instantly to the end, including when it is empty. Following the initial saved-history load also uses an instant scroll, so cold starts do not visibly animate through the conversation. Messages loaded afterward follow the same near-bottom rule as newly received messages.
+Messages are displayed from older to newer. On opening, the history always scrolls instantly to the end, including when it is empty. Following the initial saved-history load also uses an instant scroll, so cold starts do not visibly animate through the conversation. Once opening has settled, the latest bubble should be fully visible above the composer. Opening the keyboard from the bottom keeps that latest bubble visible without requiring a manual scroll first. Messages loaded afterward follow the same near-bottom rule as newly received messages.
 
 | Situation | Expected response |
 | --- | --- |
