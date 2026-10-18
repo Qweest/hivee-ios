@@ -8,6 +8,8 @@ Keep Application for composition, Features/Home and Features/Chat for feature-ow
 
 Run the isolated tests described in README and build affected iOS configurations. Report visual/device verification separately. Preserve template deployment and platform settings unless asked to change them.
 
+Product behavior is documented by feature in `docs/product/index.md`. Keep these specifications product-manager oriented: explain what the screen/component looks like, its states and interactions, how it animates, expected behavior, and what happens behind the scenes in plain language. Leave out class/API names, source-file inventories, layout formulas, exact engineering tuning, test catalogs, and development history. Update the owning specification in the same change whenever user-visible behavior changes, including copy, persistence, OS differences, or accessibility. Keep existing behavior, proposals, and known mismatches distinct. Add new feature specifications to the index as coverage grows. README remains the setup/build entry point; do not duplicate full behavior specifications there.
+
 EngineRuntime owns lifecycle and one receiver; all blocking FFI work belongs to EngineWorker. Never initialize a second controller for a screen. Engine storage is independent of demo rooms. Preserve pinned library checksums; do not log payloads or keys. EngineWorker creates a random nickname only when no saved active profile exists. MessagingService maps invitations/contacts to rooms and injects real sending. Keep one engine receiver; services subscribe to its events. Share engine short one-time invitations inside validated hivee://invite wrappers, resolving them through the engine before connecting. Retain full links in the connection mapping. Do not register the SimpleX URL scheme or claim its universal-link domains. Preserve date ordering and deduplicate messages by engine item identity.
 
 
@@ -45,6 +47,7 @@ hivee-ios/                         # Repository root
 │   ├── ConversationTests/        # Draft/send behavior, merging and timestamp ordering
 │   └── EngineWireTests/          # Engine response decoding, commands and invitation links
 ├── scripts/                      # Checksum-pinned engine library setup
+├── docs/product/                 # Product appearance, behavior and background work
 ├── Libraries/                    # Generated/downloaded engine archives; Git-ignored
 ├── Package.swift                 # Isolated test targets, independent of engine binaries
 ├── README.md                     # Setup, lifecycle, limitations and validation

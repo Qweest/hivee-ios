@@ -4,6 +4,8 @@ Standalone Hivee messaging client using the unchanged SimpleX engine and its pre
 
 ## Organization
 
+The [product specification](docs/product/index.md) describes startup/recovery, saved data/privacy, shared appearance/accessibility, Home, chat room states, messages/history, and the composer in product terms: appearance, interactions, animations, expected behavior, background work, and configuration differences.
+
 `Hivee/Application` owns startup and navigation. `Features/Home` contains Models, Layout, Components, Scrolling and Support. `Features/Chat` owns conversation models, screens and components. Shared avatar and demo dependencies are under `Shared/Components` and `Shared/Support`. `Engine/Services/MessagingService` owns room/connection mapping, validated incoming links, real sender injection and history loading. The UI consumes app-owned presentation types.
 
 ## Development
