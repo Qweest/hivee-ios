@@ -45,13 +45,11 @@ struct MessageHistory: View {
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
             .task {
-                await Task.yield()
-                guard !Task.isCancelled else { return }
-                scrollToBottom(animated: false)
                 hasOpenedHistory = true
                 await loadHistory()
                 await Task.yield()
                 guard !Task.isCancelled else { return }
+                scrollToBottom(animated: false)
                 hasLoadedHistory = true
             }
             .onChange(of: MessageScrollUpdate(messageIDs: conversation.messages.map(\.id),
