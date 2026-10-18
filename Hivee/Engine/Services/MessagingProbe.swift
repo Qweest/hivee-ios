@@ -14,7 +14,11 @@ extension MessagingService {
         var exported = false
         var target: UUID?
         if restore { target = rooms.rooms.last?.id }
-        else if host { addRoom(); target = rooms.rooms.last?.id }
+        else if host {
+            addRoom()
+            target = rooms.rooms.last?.id
+            if let target { await openRoom(target) }
+        }
         else {
             do { openURL(try URL(string: String(contentsOf: file, encoding: .utf8)).unwrap()) }
             catch { print("HIVEE_MESSAGING_PROBE_FAILED stage=link-import"); return }

@@ -1,6 +1,6 @@
 # Hivee iOS
 
-Standalone Hivee messaging client using the unchanged SimpleX engine and its preset public relays. First launch creates a random nickname; subsequent launches reuse the engine profile. Home restores saved room bubbles. Add creates a room and real one-time invitation. Opening the room shows preparation, QR/share, joining, then the composer once connected. Text sends/receives through the engine; engine history and Hivee room appearance survive relaunch. Drafts remain session-only. Demo conversations are isolated to previews.
+Standalone Hivee messaging client using the unchanged SimpleX engine and its preset public relays. First launch creates a random nickname; subsequent launches reuse the engine profile. Home restores saved room bubbles. Add saves a local room bubble; its first opening creates a real one-time invitation. Opening the room shows preparation, QR/share, joining, then the composer once connected. Text sends/receives through the engine; engine history and Hivee room appearance survive relaunch. Drafts remain session-only. Demo conversations are isolated to previews.
 
 ## Organization
 

@@ -21,11 +21,11 @@ Messages are displayed from older to newer. On opening, the history always scrol
 | Additional history loads or a new message arrives while the user is near the latest messages | The history follows it into view |
 | Additional history loads or a new message arrives while the user is reading older messages | The app preserves that reading position |
 | The current user successfully sends a message | Always scroll to the bottom |
-| The keyboard or composer changes height | Native layout handles resizing; the app does not request a scroll |
+| The keyboard or composer changes height | Native bottom anchoring adjusts the history position as its visible area changes |
 
 The history scrolls natively. Dragging downward from the message history can dismiss the keyboard interactively: the keyboard follows the gesture, then settles fully closed or back open when the user releases it. It should not remain stuck partway down.
 
-Tapping the history outside the composer dismisses the keyboard. Keyboard resizing has no separate automatic-scroll behavior.
+Tapping the history outside the composer dismisses the keyboard. Keyboard and composer resizing use native bottom anchoring, without keyboard-height calculations or separate resize-triggered scroll requests.
 
 New message bubbles share a spring entrance, sliding in from the left while growing and fading into view. Messages arriving together use the same animation without staggered delays. Saved history appears without an entrance animation, including after a cold start. Only newly added live messages use the entrance; updates and duplicates do not replay it. Loading history while live messages arrive does not animate saved bubbles. Messages already available on opening and existing bubbles scrolled into view do not replay the entrance. Reduce Motion uses a brief fade. The successful-send flight described below remains in place for messages sent from the composer.
 

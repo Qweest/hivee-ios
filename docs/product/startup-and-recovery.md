@@ -20,6 +20,8 @@ Behind the scenes, the app prepares its protected local messaging storage, creat
 
 The app reuses the saved profile instead of creating a new identity. It restores local room appearance and saved connection details, then checks the messaging engine for the current state of those connections.
 
+Bubbles that have never been opened stay local; startup and foreground activation do not prepare invitations for them. Opening one starts preparation. Incoming invitation links still start joining as soon as the engine is ready.
+
 Connected conversations become available as those checks complete. Recent message history loads when needed, including when the user opens a room. History loading does not introduce another full-screen startup cover.
 
 ## Leaving the app

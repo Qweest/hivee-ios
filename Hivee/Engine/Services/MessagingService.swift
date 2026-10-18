@@ -75,14 +75,17 @@ final class MessagingService: ObservableObject {
             reconciliation = Task { [weak self] in
                 guard let self else { return }
                 await self.refresh()
-                for record in self.records where record.userID == profile.userID && record.connection == nil && record.contactID == nil {
+                for record in self.records where record.userID == profile.userID
+                    && record.connection == nil && record.contactID == nil
+                    && (record.incomingLink != nil || self.openChats.contains(record.room.id)) {
                     await self.prepare(record.room.id)
                 }
                 await self.drainLinks()
                 // Reconcile pending joins after reconnects even if an event was missed while suspended.
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(5)) } catch { return }
-                    if self.records.contains(where: { self.states[$0.room.id] != .connected }) { await self.refresh() }
+                    if self.records.contains(where: { ($0.connection != nil || $0.incomingLink != nil)
+                        && self.states[$0.room.id] != .connected }) { await self.refresh() }
                 }
             }
         } else {
@@ -98,12 +101,11 @@ final class MessagingService: ObservableObject {
         records.append(SavedRoom(room: room, userID: profile.userID))
         states[room.id] = .creating
         _ = save()
-        Task { await prepare(room.id) }
     }
 
     private func prepare(_ id: UUID) async {
         guard ready, !busy.contains(id), !attemptedConnections.contains(id), let index = records.firstIndex(where: { $0.room.id == id }),
-              records[index].connection == nil else { return }
+              records[index].connection == nil, records[index].contactID == nil else { return }
         attemptedConnections.insert(id)
         busy.insert(id); defer { busy.remove(id) }
         let record = records[index]
@@ -210,9 +212,10 @@ final class MessagingService: ObservableObject {
         return result
     }
 
-    func openChat(_ id: UUID) async {
+    func openRoom(_ id: UUID) async {
+        guard records.contains(where: { $0.room.id == id }) else { return }
         openChats.insert(id)
-        await loadHistory(id)
+        await prepare(id)
     }
 
     func loadHistory(_ id: UUID) async {

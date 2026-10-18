@@ -29,7 +29,7 @@ The composer is available only when the room is connected. There is no separate 
 
 ## Preparing and sharing an invitation
 
-Opening a newly created room shows the round loader while the invitation is being prepared. The loader has no visible status text or retry button.
+Opening a newly created room for the first time starts invitation preparation and shows the round loader. Add only saves the local bubble; unopened bubbles do not have engine invitations. The loader has no visible status text or retry button.
 
 Once ready, the loader gives way to a QR card and the native Share invitation control. The invitation content sits centrally and can scroll if it does not fit on screen.
 
@@ -39,7 +39,7 @@ Sharing opens the system share sheet. The invitation is one-time and intended fo
 
 ### Behind the scenes
 
-The app asks the messaging engine to prepare an invitation and saves it with the room. The shared Hivee link contains that invitation. A person opening it needs Hivee installed; there is no browser landing page to install or join from yet.
+On first opening, the app asks the messaging engine to prepare an invitation and saves it with the room. Later opens reuse that saved invitation or established connection. The shared Hivee link contains that invitation. A person opening it needs Hivee installed; there is no browser landing page to install or join from yet.
 
 Sharing the invitation does not itself connect a partner. The room waits for the messaging engine to report connection progress.
 

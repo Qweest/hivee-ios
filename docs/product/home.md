@@ -31,9 +31,9 @@ The new room receives a random local name, emoji, and color. There is no naming 
 
 ### Behind the scenes
 
-The app creates and saves the local room, then asks the messaging engine to prepare a one-time invitation for it. Creating the bubble does not mean another person is already connected.
+The app creates and saves only the local room bubble. It does not create an engine invitation until the user opens that bubble for the first time. Creating the bubble does not mean another person is already connected.
 
-Invitation preparation happens while the room is already available on Home. If the user opens it immediately, the [chat room](chat-room.md) shows loading until the invitation is ready. A preparation failure leaves that room loading; Home does not show a separate error badge.
+On first opening, the [chat room](chat-room.md) shows loading while the engine prepares its one-time invitation. Later opens reuse the saved invitation or connection. A preparation failure leaves that room loading; Home does not show a separate error badge.
 
 Room creation requires the messaging engine to be ready. If saving the room's local details fails, the room remains available in the current session and the app tries saving again later.
 
@@ -81,4 +81,4 @@ If room metadata is damaged, the app can recover existing contacts from the mess
 
 Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. There is no visible rename, photo-selection, or delete action here.
 
-The current VoiceOver hint for Add still says “Adds a mock room.” That wording is stale: the live action creates a real local room and prepares a real invitation. Correcting the hint is separate from documenting the behavior.
+The current VoiceOver hint for Add still says “Adds a mock room.” That wording is stale: the live action creates a real local room; opening it prepares a real invitation. Correcting the hint is separate from documenting the behavior.

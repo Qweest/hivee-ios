@@ -34,6 +34,7 @@ struct MessageHistory: View {
                     .animation(hasOpenedHistory ? (reduceMotion ? .easeOut(duration: 0.12) : MessageSendAnimation.spring) : nil,
                                value: conversation.liveMessageIDs)
                 }
+                .defaultScrollAnchor(.bottom, for: .sizeChanges)
                 .scrollDismissesKeyboard(.interactively)
                 .softTopScrollEdge()
                 .onScrollGeometryChange(for: Bool.self) { geometry in

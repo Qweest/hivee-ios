@@ -21,11 +21,12 @@ struct AppRootView: View {
                 if let room = messaging.rooms.rooms.first(where: { $0.id == id }) {
                     let chat = ChatView(room: room, conversation: messaging.conversation(id),
                         connectionState: messaging.states[id] ?? .creating,
-                        loadHistory: { await messaging.openChat(id) })
+                        loadHistory: { await messaging.loadHistory(id) })
                     Group {
                         if !reduceMotion { chat.navigationTransition(.zoom(sourceID: id, in: roomTransition)) }
                         else { chat }
                     }
+                    .task { await messaging.openRoom(id) }
                     .onDisappear { messaging.closeChat(id) }
                 }
             }
