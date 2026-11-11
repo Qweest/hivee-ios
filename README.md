@@ -12,6 +12,8 @@ The [product specification](docs/product/index.md) describes startup/recovery, s
 
 Open `hivee-ios.xcodeproj`, select the hivee-ios scheme and an ARM64 iOS simulator. Minimum iOS version is 18.0; other supported platforms remain as in the template; the UIKit UI is iOS-only, with a placeholder on other platforms.
 
+Command-line simulator builds must target a specific simulator or pass `ARCHS=arm64`; the engine has no x86_64 slice, so a generic simulator destination fails to link.
+
 Run isolated tests: `swift test --scratch-path /tmp/hivee-ui-tests`.
 
 Previews cover empty/seven/dark forty/accessibility 500-room Home, light/dark/empty/accessibility Chat and invitation states. Tune geometry in BubbleMetrics, appearance/springs in BubbleAppearance, and message flight in MessageSendAnimation. Room insertion and culling use HoneycombLayout. No reference-checkout paths or external dependencies are required.
