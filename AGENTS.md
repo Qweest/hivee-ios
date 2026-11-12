@@ -6,7 +6,7 @@ Use native SwiftUI navigation, controls, toolbar items, system fonts, accessibil
 
 Keep Application for composition, Features/Home for feature-owned code, and Shared for concretely reused components. Keep pure layout independent of views. Tests live outside the app source root; previews remain Debug-only.
 
-Run the isolated tests described in README and build affected iOS configurations. Report visual/device verification separately. Preserve template deployment and platform settings unless asked to change them.
+Commit directly on `main`; do not create separate branches. Run the isolated tests described in README and build affected iOS configurations. Report visual/device verification separately. Preserve template deployment and platform settings unless asked to change them.
 
 Product behavior is documented by feature in `docs/product/index.md`. Keep these specifications product-manager oriented: explain what the screen/component looks like, its states and interactions, how it animates, expected behavior, and what happens behind the scenes in plain language. Leave out class/API names, source-file inventories, layout formulas, exact engineering tuning, test catalogs, and development history. Update the owning specification in the same change whenever user-visible behavior changes, including copy, persistence, OS differences, or accessibility. Keep existing behavior, proposals, and known mismatches distinct. Add new feature specifications to the index as coverage grows. README remains the setup/build entry point; do not duplicate full behavior specifications there.
 
