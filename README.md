@@ -6,7 +6,7 @@ Standalone Hivee app on the unchanged SimpleX engine. First launch creates a ran
 
 The [product specification](docs/product/index.md) describes startup/recovery, saved data/privacy, shared appearance/accessibility and Home in product terms: appearance, interactions, animations, expected behavior, background work, and configuration differences.
 
-`Hivee/Application` owns startup and navigation. `Features/Home` contains Models, Layout, Components, Scrolling and Support. The shared room avatar is under `Shared/Components`. `Engine/Services/RoomService` owns the saved room list and engine readiness. The UI consumes app-owned presentation types.
+`Hivee/Application` owns startup and navigation. `Features/Home` contains Models, Layout, Components, Scrolling and Support. The shared room avatar is under `Shared/Components`. `Engine/Services/RoomService` owns the saved room list and tracks first engine readiness for the startup cover; adding rooms never waits for the engine. The UI consumes app-owned presentation types.
 
 ## Development
 

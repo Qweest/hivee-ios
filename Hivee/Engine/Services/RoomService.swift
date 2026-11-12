@@ -10,7 +10,7 @@ struct SavedRoom: Codable {
 @MainActor
 final class RoomService: ObservableObject {
     let rooms: RoomBubbleStore
-    @Published private(set) var ready = false
+    /// True after the engine first becomes ready; rooms themselves never wait for the engine.
     @Published private(set) var hasStarted = false
     private let archive = ProtectedArchive(name: "rooms")
     private var records: [SavedRoom]
@@ -21,16 +21,14 @@ final class RoomService: ObservableObject {
         records = archive.load(SavedRoom.self) { $0.room.id }
         rooms = RoomBubbleStore(rooms: records.map(\.room))
         runtime.$state.sink { [weak self] state in
-            guard let self else { return }
-            guard case .running = state else { self.ready = false; return }
-            self.ready = true
-            self.hasStarted = true
+            guard let self, case .running = state else { return }
+            if !self.hasStarted { self.hasStarted = true }
+            // Readiness marks a foreground activation; retry any failed save.
             if self.needsSave { self.save() }
         }.store(in: &subscriptions)
     }
 
     func addRoom() {
-        guard ready else { return }
         records.append(SavedRoom(room: rooms.addRoom()))
         save()
     }

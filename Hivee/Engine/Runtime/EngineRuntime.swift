@@ -24,8 +24,14 @@ final class EngineRuntime: ObservableObject {
         lifecycle = Task {
             while appliedActive != desiredActive {
                 let next = desiredActive
-                await transition(active: next)
-                appliedActive = next
+                if await transition(active: next) {
+                    appliedActive = next
+                } else {
+                    // Leave the state unapplied so the next request retries. Stop unless
+                    // a different request arrived during the failed transition.
+                    appliedActive = nil
+                    if desiredActive == next { break }
+                }
             }
             lifecycle = nil
         }
@@ -38,7 +44,8 @@ final class EngineRuntime: ObservableObject {
         }
     }
 
-    private func transition(active: Bool) async {
+    /// Returns whether the transition completed.
+    private func transition(active: Bool) async -> Bool {
         do {
             if active {
                 state = .starting
@@ -66,10 +73,12 @@ final class EngineRuntime: ObservableObject {
                 try await worker.suspend()
                 state = .suspended
             }
+            return true
         } catch {
             await stopReceiver()
             state = .failed(error.localizedDescription)
             logger.error("Engine lifecycle failed: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 

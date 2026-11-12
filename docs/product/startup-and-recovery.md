@@ -22,14 +22,14 @@ When Hivee goes into the background, it asks the engine to suspend and closes it
 
 ## Returning to the foreground
 
-The current screen stays visible; the blank startup cover is only used until the first successful startup of the session. Behind the scenes, the app reopens storage, reactivates the engine, and retries saving any room changes that could not be saved earlier. Home's touch interactions are unavailable until the engine is ready again. There is no “Back online” toast or connection banner.
+The current screen stays visible; the blank startup cover is only used until the first successful startup of the session. Behind the scenes, the app reopens storage, reactivates the engine, and retries saving any room changes that could not be saved earlier. Home stays usable while this happens. There is no “Back online” toast or connection banner.
 
 ## Failures and recovery
 
 | Situation | What the user sees | What happens behind the scenes |
 | --- | --- | --- |
-| Startup cannot make the engine ready | The plain startup cover remains; no error text or retry button | Saved data is not reset to get past the failure |
-| Reactivation fails after the app has started | Home stays visible but cannot be used until readiness returns | A later activation tries again |
+| Startup cannot make the engine ready | The plain startup cover remains; no error text or retry button | Saved data is not reset to get past the failure. The next time the app becomes active again (for example, after leaving it or closing Control Center), startup is tried again; the cover disappears once it succeeds |
+| Reactivation fails after the app has started | Home stays visible and usable | The next time the app becomes active again, the engine is started again |
 | Some saved room records cannot be read | Those rooms are missing; valid rooms remain | Invalid or duplicate records are discarded |
 | Room changes cannot be saved | Rooms stay available in the current session; no alert | The app retries on the next save or activation |
 

@@ -31,7 +31,7 @@ The new room receives a random local name, emoji, and color. There is no naming 
 
 ### Behind the scenes
 
-The app creates and saves only the local room bubble. Room creation requires the messaging engine to be ready. If saving the room's local details fails, the room remains available in the current session and the app tries saving again later.
+The app creates and saves only the local room bubble. Room creation does not wait for the messaging engine, so Add works even while the engine is reconnecting or unavailable. If saving the room's local details fails, the room remains available in the current session and the app tries saving again later.
 
 ## Exploring the field
 
@@ -59,7 +59,7 @@ Rotation and window-size changes aim to preserve the part of the field the user 
 
 Saved rooms return after restarting the app. Their names, emojis, photos, and colors are local data. Exact bubble positions and the user's last scroll position are not saved, so the field can be arranged differently after relaunch.
 
-At cold startup, a blank cover remains until the messaging engine first becomes ready. Home cannot be used through that cover. If the engine later becomes unavailable, the startup cover does not return, but Home's touch interactions are unavailable until readiness returns.
+At cold startup, a blank cover remains until the messaging engine first becomes ready. Home cannot be used through that cover. If the engine later becomes unavailable, the startup cover does not return and Home stays fully usable: panning and adding rooms keep working.
 
 If individual saved room records are damaged or duplicated, the app keeps the valid ones and discards the rest.
 
