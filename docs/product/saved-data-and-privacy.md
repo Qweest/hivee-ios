@@ -27,7 +27,7 @@ There is currently no chat or messaging, so nothing is sent to other people.
 
 ## Behind the scenes: local storage
 
-Room details are saved with iOS file protection, separately from the messaging engine's encrypted database. The engine's encryption key is held in the device's secure credential storage, without a password-entry or key-management screen.
+Room details are saved with iOS file protection, separately from the messaging engine's encrypted database. Like the engine's storage, they are kept out of device backups. The engine's encryption key is held in the device's secure credential storage, without a password-entry or key-management screen.
 
 ## Saving failures
 
@@ -43,6 +43,4 @@ If the app cannot access the key for an existing encrypted messaging database, i
 
 ## Backup, transfer, and deletion limits
 
-There is no in-app export, import, cloud restore, device transfer or backup flow, and no way to delete a room. The engine's storage is excluded from ordinary device backups and its key is tied to this device, so reinstalling or moving to another device is not a supported restore path.
-
-Room details are not excluded from ordinary device backups. Restoring a device backup can therefore bring rooms back while the messaging profile is not restored; the app then creates a new random profile and shows the restored rooms on Home. This mismatch is a known limitation.
+There is no in-app export, import, cloud restore, device transfer or backup flow, and no way to delete a room. Room details and the engine's storage are both excluded from ordinary device backups, and the engine's key is tied to this device. Restoring a device backup or moving to another device therefore starts Hivee fresh: a new random profile and an empty Home. Rooms and the profile are always lost or kept together, so restored rooms never appear under a different identity. Device backups made with earlier versions of Hivee may still contain room details, and restoring one of those can still bring rooms back under a new profile. Reinstalling or moving to another device is not a supported restore path.

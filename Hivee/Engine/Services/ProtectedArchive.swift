@@ -3,6 +3,8 @@ import Foundation
 
 /// A small protected JSON file. Unreadable contents are backed up before they are ever
 /// overwritten; if that backup fails, saving stays off for this launch rather than losing data.
+/// The folder is excluded from device backups, like the engine's storage, so a restore never
+/// brings rooms back without the profile they belong to.
 @MainActor
 final class ProtectedArchive {
     private let url: URL
@@ -11,6 +13,9 @@ final class ProtectedArchive {
 
     init(name: String) {
         url = URL.applicationSupportDirectory.appending(path: "Hivee/\(name).json")
+        // Existing installs: exclude the folder now, even if nothing is saved this launch.
+        let folder = url.deletingLastPathComponent()
+        writes.async { Self.excludeFromBackup(folder) }
     }
 
     func load<Record: Codable>(_ type: Record.Type, identity: (Record) -> UUID) -> [Record] {
@@ -41,12 +46,23 @@ final class ProtectedArchive {
 
     private nonisolated static func write(_ data: Data, to url: URL) -> Bool {
         do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let folder = url.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            excludeFromBackup(folder)
             try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return true
         } catch {
             return false
         }
+    }
+
+    /// Best effort: a failure here never blocks saving; the next save tries again.
+    private nonisolated static func excludeFromBackup(_ folder: URL) {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        var folder = folder
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
     }
 }
 #endif
