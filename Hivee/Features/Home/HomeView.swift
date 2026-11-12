@@ -39,6 +39,10 @@ struct HomeView: View {
         .preferredColorScheme(.dark)
 }
 
+#Preview("Seven rooms / invite fails") {
+    DemoHomePreview(initialRooms: Room.fixtures(count: 7), invitesFail: true)
+}
+
 #Preview("500 rooms / large type") {
     DemoHomePreview(initialRooms: Room.fixtures(count: 500))
         .environment(\.dynamicTypeSize, .accessibility3)

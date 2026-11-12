@@ -22,13 +22,26 @@ final class RoomBubbleStore: ObservableObject {
     /// Visual only: the bubble first shrinks in place, then it leaves the layout and one neighbor
     /// chain slides inward to close the gap.
     func vanishRoom(_ id: UUID) {
-        guard layout.placements.contains(where: { $0.room?.id == id }), !vanishingRoomIDs.contains(id) else { return }
+        // A room restored after a failed deletion keeps its bubble.
+        guard !rooms.contains(where: { $0.id == id }),
+              layout.placements.contains(where: { $0.room?.id == id }), !vanishingRoomIDs.contains(id) else { return }
         vanishingRoomIDs.insert(id)
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(BubbleAppearance.vanishSeconds))
-            guard let self else { return }
-            vanishingRoomIDs.remove(id)
+            // Skip if the room was restored while its bubble was shrinking.
+            guard let self, vanishingRoomIDs.remove(id) != nil else { return }
             layout = layout.removing(id)
+        }
+    }
+
+    /// Reverts a deletion: the room returns to the data, and its bubble grows back if it was
+    /// still on Home or re-enters the layout as a new arrival.
+    func restoreRoom(_ room: Room) {
+        guard !rooms.contains(where: { $0.id == room.id }) else { return }
+        rooms.append(room)
+        rooms.sort { $0.createdAt < $1.createdAt }
+        if vanishingRoomIDs.remove(room.id) == nil, !layout.placements.contains(where: { $0.room?.id == room.id }) {
+            layout = layout.inserting(room)
         }
     }
 

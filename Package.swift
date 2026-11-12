@@ -6,9 +6,10 @@ let package = Package(name: "HiveeUITests", platforms: [.macOS(.v13)], targets: 
             exclude: ["Components", "Scrolling", "HomeView.swift", "Models/RoomBubbleStore.swift", "Support/BubbleAppearance.swift"],
             sources: ["Models/Room.swift", "Models/RoomFixtures.swift", "Models/RoomNameGenerator.swift", "Layout/HoneycombLayout.swift", "Support/BubbleMetrics.swift"]),
     .testTarget(name: "HomeGeometryTests", dependencies: ["RoomBubbleGeometry"], path: "Tests/HomeGeometryTests"),
-    .target(name: "ChatRoomGeometry", path: "Hivee/Features/ChatRoom",
-            exclude: ["ChatRoomView.swift", "Components"], sources: ["Layout/EmojiScatter.swift"]),
-    .testTarget(name: "ChatRoomGeometryTests", dependencies: ["ChatRoomGeometry"], path: "Tests/ChatRoomGeometryTests"),
+    .target(name: "ChatRoomCore", path: "Hivee/Features/ChatRoom",
+            exclude: ["ChatRoomView.swift", "Components"],
+            sources: ["Layout/EmojiScatter.swift", "Support/QRCodeImage.swift"]),
+    .testTarget(name: "ChatRoomTests", dependencies: ["ChatRoomCore"], path: "Tests/ChatRoomTests"),
     .target(name: "HiveeEngineWire", path: "Hivee/Engine/Bridge", exclude: ["EngineBridge.h", "EngineBridge.c"]),
     .testTarget(name: "EngineWireTests", dependencies: ["HiveeEngineWire"], path: "Tests/EngineWireTests")
 ])

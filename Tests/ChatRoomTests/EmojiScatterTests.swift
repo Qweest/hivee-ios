@@ -1,5 +1,5 @@
 import XCTest
-@testable import ChatRoomGeometry
+@testable import ChatRoomCore
 
 final class EmojiScatterTests: XCTestCase {
     private let phone = CGSize(width: 402, height: 874)

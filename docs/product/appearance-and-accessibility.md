@@ -14,6 +14,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Add | Circular glass control with a plus symbol |
 | Chat room background | The room's color filling the screen, with its emoji scattered at random sizes, softly blurred |
 | Chat room name | Room name on a glass pill in the center of the header |
+| Invite card | Glass card holding a spinner, then the QR code on a white plate; the Share Invite Link button sits under it as glass |
 
 ## Light and dark appearance
 
@@ -34,6 +35,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Creating a room | Bubble grows and springs from Add while nearby rooms make space | New bubble appears without that travel or growth; layout changes use a brief, gentler transition |
 | Bringing a new room into view | Home pans automatically to the room | Home changes its position immediately |
 | Opening and closing a room | The room zooms out of its bubble and back into it | Standard system navigation, without the zoom |
+| Invite link appearing | The spinner fades, the QR code grows in with a spring, and the share button fades in under it | Fades, without the spring |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.
@@ -57,7 +59,7 @@ Starting to pan Home on top of a room or Add cancels the tap, so scrolling never
 
 ## Older iOS versions
 
-On iOS 26 and later, Add and the chat room's name pill use Liquid Glass. On older supported versions, a material surface replaces them in the same shape. Room bubbles and chat room backgrounds are nonglass on both.
+On iOS 26 and later, Add, the chat room's name pill, the invite card and the share button use Liquid Glass. On older supported versions, a material surface replaces them in the same shape. Room bubbles and chat room backgrounds are nonglass on both.
 
 ## Behind the scenes
 

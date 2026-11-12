@@ -1,6 +1,6 @@
 # Hivee guidelines
 
-Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title and a menu that deletes the room. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
+Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title, its one-time invite link (QR code and share button) and a menu that deletes the room. A room's invite is created on its first open and saved with the room; deleting a room deletes its engine invitation and reverts the deletion if the engine refuses. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
 
 Use native SwiftUI navigation, controls, toolbar items, system fonts, accessibility and Liquid Glass. Group related glass surfaces in GlassEffectContainer; keep room bubbles nonglass. Preserve Reduce Motion, Dynamic Type, dark appearance and touch cancellation. Do not add custom replicas of system controls.
 
@@ -21,9 +21,9 @@ hivee-ios/                         # Repository root
 ├── Hivee/                        # App source root
 │   ├── Application/              # Entry point, dependency ownership, room navigation, isolated demo root
 │   ├── Engine/
-│   │   ├── Bridge/               # C bindings, command/response decoding, room archive decoding
+│   │   ├── Bridge/               # C bindings, command/response decoding, invite wire and links, room archive decoding
 │   │   ├── Runtime/              # Haskell lifecycle, serial worker, database storage and Keychain
-│   │   └── Services/             # Saved rooms and the protected archive they use
+│   │   └── Services/             # Saved rooms, their invites and the protected archive they use
 │   ├── Features/
 │   │   ├── Home/
 │   │   │   ├── HomeView.swift    # Home composition
@@ -33,9 +33,10 @@ hivee-ios/                         # Repository root
 │   │   │   ├── Scrolling/        # Native two-axis scrolling bridge
 │   │   │   └── Support/          # Geometry, appearance and animation tuning
 │   │   ├── ChatRoom/
-│   │   │   ├── ChatRoomView.swift # Room screen: glass title, room menu and delete confirmation
-│   │   │   ├── Components/       # Room background
-│   │   │   └── Layout/           # Pure emoji scatter for the background
+│   │   │   ├── ChatRoomView.swift # Room screen: glass title, invite panel, room menu and delete confirmation
+│   │   │   ├── Components/       # Room background, glass loading card, invite QR code
+│   │   │   ├── Layout/           # Pure emoji scatter for the background
+│   │   │   └── Support/          # QR code image generation
 │   ├── Shared/
 │   │   └── Components/           # Components reused across features, such as RoomAvatar
 │   ├── Resources/               # Icon Composer AppIcon.icon and standalone app resources
@@ -43,8 +44,8 @@ hivee-ios/                         # Repository root
 ├── Config/                       # Info.plist
 ├── Tests/
 │   ├── HomeGeometryTests/        # Pure layout and viewport calculations
-│   ├── ChatRoomGeometryTests/    # Room background emoji scatter
-│   └── EngineWireTests/          # Engine response decoding, commands and room archives
+│   ├── ChatRoomTests/            # Room background emoji scatter and QR codes
+│   └── EngineWireTests/          # Engine response decoding, commands, invite links and room archives
 ├── scripts/                      # Checksum-pinned engine library setup
 ├── docs/product/                 # Product appearance, behavior and background work
 ├── Libraries/                    # Generated/downloaded engine archives; Git-ignored

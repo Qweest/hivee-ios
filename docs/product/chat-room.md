@@ -1,6 +1,6 @@
 # Chat room
 
-The chat room is the screen a room opens into from Home. It gives each room its own space, dressed in the room's color and emoji. There is no messaging yet: the room shows its identity and lets the user delete it.
+The chat room is the screen a room opens into from Home. It gives each room its own space, dressed in the room's color and emoji. There is no messaging yet: the room shows its invite link, as a QR code and a share button, and lets the user delete the room.
 
 ## Opening a room
 
@@ -28,6 +28,43 @@ The header floats over the background:
 
 On iOS 26 and later the buttons and the name pill use Liquid Glass. On older supported versions the pill uses a frosted material, and the system's standard header buttons are used.
 
+## Invite link
+
+Each room has its own one-time invite link. One person can join the room with it; joining from a link is not available yet.
+
+### Creating the link
+
+The first time a room is opened, the app asks the messaging engine to create the invitation. While it does, a small Liquid Glass card in the middle of the screen shows a system spinner, with no text. VoiceOver announces it as “Creating invite link”.
+
+When the link is ready:
+
+1. The spinner fades out, and the QR code grows in its place with a gentle spring. The glass card grows smoothly around it.
+2. A moment later a **Share Invite Link** button fades in right under the card.
+
+With Reduce Motion, the spinner, QR code and button use simple fades and the card resizes without the spring.
+
+Creating the link usually takes a moment, so the spinner is often only visible during the zoom into the room.
+
+### Opening the room again
+
+The link is saved with the room. Every later open shows the same QR code and share button straight away, with no spinner and no animation.
+
+### When creating the link fails
+
+If the link cannot be created (for example without an internet connection, or when the messaging engine is not ready within about ten seconds), the room closes, zooming back into its bubble on Home, and an alert appears: “Couldn’t Create Invite Link” with the message “Check your internet connection, then open “Room name” again to try again.” and an **OK** button.
+
+Nothing is saved for a failed attempt, so the next open tries again with the spinner. Leaving the room before the link is ready is not a failure: there is no alert, and the link keeps being created and is saved for the next open.
+
+### QR code and sharing
+
+The QR code is black on a white rounded plate inside the glass card, so it scans well over any room color and in dark appearance. It encodes the same link the share button shares.
+
+**Share Invite Link** opens the system share sheet with the link. The link is a Hivee link that carries the messaging engine's invitation inside it. It opens Hivee when tapped on a device with Hivee installed; Hivee does not act on it yet.
+
+### Behind the scenes
+
+The messaging engine creates the one-time invitation with the device's messaging profile, using a public relay server, and returns its short link. Hivee wraps that link in its own link and saves it with the room on the device, so it survives restarts.
+
 ## Room menu and deleting a room
 
 The options button opens a native menu with one action, **Delete Room**, shown in red with a trash icon.
@@ -39,15 +76,16 @@ Choosing it shows a confirmation alert: “Delete “Room name”?” with the m
 
 ### Behind the scenes
 
-Deleting is immediate and local. The room is removed from the saved room list as soon as the user confirms, and saving finishes in the background; the room screen keeps showing the room while it zooms back, and the bubble's shrink and the gap closing on Home are only the visual follow-up. There is no undo. If saving fails, the room stays deleted for the current session and the app tries saving again later; if the app ends before a later save succeeds, the room may return on the next launch.
+Deleting is immediate. The room and its invite link are removed from the saved room list as soon as the user confirms, and saving finishes in the background; the room screen keeps showing the room while it zooms back, and the bubble's shrink and the gap closing on Home are only the visual follow-up. In the background the app also asks the messaging engine to delete the room's invitation, so its link stops working; if the link is still being created, it is deleted once it exists. If the engine cannot delete it, the deletion is reverted: the room returns to Home, keeping its link, and an alert says “Couldn’t Delete Room” with the message ““Room name” is back on Home. Try deleting it again.” There is no undo otherwise. If saving fails, the room stays deleted for the current session and the app tries saving again later; if the app ends before a later save succeeds, the room may return on the next launch.
 
 ## Appearance and accessibility variations
 
 - **Dark appearance:** the room color becomes darker, matching its bubble on Home; the emojis keep their own colors.
-- **Larger text:** the room name follows the system text size and is shortened if it no longer fits. The background emojis keep their sizes.
-- **VoiceOver:** the room name is read as the screen's heading. The back button, the “Room Options” button, the menu and the alert use standard system announcements. The background is decorative and is not read.
-- **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble.
+- **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes.
+- **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” and the QR code as “Invite QR code”. The back button, “Share Invite Link”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read.
+- **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble, and the invite card uses fades instead of the spring.
+- **Older iOS:** the invite card uses a frosted material instead of Liquid Glass, and the share button uses the standard filled style.
 
 ## Current limits
 
-There are no messages, composer, members, invitations or room details yet. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.
+There are no messages, composer, members or room details yet. Opening an invite link does not join a room yet, and the room does not change when someone uses its link. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.

@@ -5,6 +5,10 @@ import SwiftUI
 struct RoomNavigation: View {
     @ObservedObject var rooms: RoomBubbleStore
     let addRoom: () -> Void
+    /// The room's saved invite link, shown immediately when the room opens.
+    let inviteURL: (UUID) -> URL?
+    /// Creates the room's invite link; throws when it cannot be made.
+    let createInvite: (UUID) async throws -> URL
     /// Removes the room's data and saves; called the moment deletion is confirmed.
     let deleteRoom: (UUID) -> Void
     /// The path holds copies of the open rooms, so a room screen keeps its content after the
@@ -13,6 +17,9 @@ struct RoomNavigation: View {
     @State private var transitionRoomID: UUID?
     /// A deleted room whose bubble waits for the zoom back before shrinking away.
     @State private var pendingVanish: UUID?
+    /// A room whose link failed; the alert appears once its screen has gone.
+    @State private var pendingInviteFailure: Room?
+    @State private var inviteFailure: Room?
     @Namespace private var roomTransition
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -24,12 +31,22 @@ struct RoomNavigation: View {
                     destination(for: room)
                 }
         }
+        .alert("Couldn’t Create Invite Link", isPresented: Binding(
+            get: { inviteFailure != nil }, set: { if !$0 { inviteFailure = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your internet connection, then open “\(inviteFailure?.name ?? "the room")” again to try again.")
+        }
     }
 
     @ViewBuilder
     private func destination(for room: Room) -> some View {
-        let chat = ChatRoomView(room: room) { delete(room.id) }
-            .onDisappear { vanish(room.id) }
+        let chat = ChatRoomView(room: room, inviteURL: inviteURL(room.id),
+                                loadInvite: { try await createInvite(room.id) },
+                                inviteFailed: { failInvite(room) },
+                                deleteRoom: { delete(room.id) })
+            .onDisappear { screenGone(room) }
         if reduceMotion {
             chat
         } else {
@@ -52,6 +69,13 @@ struct RoomNavigation: View {
         path = [room]
     }
 
+    /// The link could not be made: return to Home, then explain once the room has closed.
+    private func failInvite(_ room: Room) {
+        guard path.last?.id == room.id else { return }
+        pendingInviteFailure = room
+        path.removeAll()
+    }
+
     /// Optimistic: the data is deleted and saved immediately. The bubble stays as the zoom's
     /// landing spot and shrinks away once the room screen has gone.
     private func delete(_ id: UUID) {
@@ -62,6 +86,14 @@ struct RoomNavigation: View {
         Task {
             try? await Task.sleep(for: .seconds(1))
             vanish(id)
+        }
+    }
+
+    private func screenGone(_ room: Room) {
+        vanish(room.id)
+        if pendingInviteFailure?.id == room.id {
+            pendingInviteFailure = nil
+            inviteFailure = room
         }
     }
 

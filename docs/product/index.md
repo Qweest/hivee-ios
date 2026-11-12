@@ -12,7 +12,7 @@ The documents describe the current product, including its limitations. New ideas
 | [Saved data and privacy](saved-data-and-privacy.md) | What persists, what stays local or is shared, saving failures, data recovery, and backup limits |
 | [Appearance and accessibility](appearance-and-accessibility.md) | Shared visual rules, light/dark appearance, larger text, motion, VoiceOver, native interaction, and older-iOS surfaces |
 | [Home](home.md) | Room bubbles, creating rooms, panning, and the floating Add control |
-| [Chat room](chat-room.md) | Opening a room with the zoom transition, the room background and header, and deleting a room |
+| [Chat room](chat-room.md) | Opening a room with the zoom transition, the room background and header, the invite link with its QR code and sharing, and deleting a room |
 
 Shared documents describe behavior across the app. Feature documents describe how those rules apply to individual screens and components. Extend this set as the product grows, keeping proposed features separate from the current experience.
 
@@ -29,9 +29,9 @@ Describe background work in product terms. For example: “The app saves the new
 
 ## Shared expectations
 
-Hivee is a standalone app. Room appearance belongs to the local user. Tapping a room on Home opens its chat room. There is no messaging yet: a chat room shows the room's identity and lets the user delete it, and nothing is sent to other people.
+Hivee is a standalone app. Room appearance belongs to the local user. Tapping a room on Home opens its chat room. There is no messaging yet: a chat room shows the room's one-time invite link as a QR code with a share button, and lets the user delete the room.
 
-Hivee is optimistic. A user action shows its result immediately while related background work finishes. Failures are handled quietly in the background unless a feature document says otherwise.
+Hivee is optimistic. A user action shows its result immediately while related background work finishes. When background work with the messaging engine fails, the app reverts what it showed and explains with an alert. Other failures are handled quietly in the background unless a feature document says otherwise.
 
 Rooms survive an app restart. The messaging engine still starts with the app and keeps the profile.
 
