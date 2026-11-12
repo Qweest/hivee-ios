@@ -41,4 +41,11 @@ final class EngineWireTests: XCTestCase {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: payload) as? [String: String])
         XCTAssertEqual(object["appFilesFolder"], path)
     }
+
+    func testProfileCommandUsesCurrentTimestamps() throws {
+        let profile = try EngineWire.createProfileCommand(nickname: "Hivee123")
+        XCTAssertTrue(profile.hasPrefix("/_create user "))
+        XCTAssertTrue(profile.contains("\"displayName\":\"Hivee123\""))
+        XCTAssertFalse(profile.contains("pastTimestamp\":true"))
+    }
 }

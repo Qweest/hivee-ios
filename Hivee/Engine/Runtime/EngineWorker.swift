@@ -35,7 +35,7 @@ actor EngineWorker {
         var profile = try initialize()
         if profile == nil {
             let nickname = "Hivee" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10)
-            _ = try send(MessagingWire.createProfileCommand(nickname: nickname))
+            _ = try send(EngineWire.createProfileCommand(nickname: nickname))
             profile = try send("/u").activeProfile()
             guard profile != nil else { throw EngineFailure.unsupportedResponse }
         }

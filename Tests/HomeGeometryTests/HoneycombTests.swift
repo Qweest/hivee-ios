@@ -26,17 +26,6 @@ final class HoneycombTests: XCTestCase {
         XCTAssertTrue(Set(names).contains(room.name))
     }
 
-    func testSelectedTransitionSourceSurvivesCulling() {
-        let rooms = Room.fixtures(count: 500)
-        let layout = HoneycombLayout(rooms: rooms)
-        let id = rooms.first!.id
-        let distant = CGRect(x: 10000, y: 10000, width: 400, height: 880)
-        XCTAssertFalse(layout.visible(in: distant).contains { $0.room?.id == id })
-        let retained = layout.visible(in: distant, retainingRoomID: id)
-        XCTAssertEqual(retained.filter { $0.room?.id == id }.count, 1)
-        XCTAssertEqual(retained.count, layout.visible(in: distant).count + 1)
-    }
-
     func testNewRoomCanBeExactlyCenteredWithinScrollBounds() {
         var layout = HoneycombLayout(rooms: [])
         for room in Room.fixtures(count: 50) {

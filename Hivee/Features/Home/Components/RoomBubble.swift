@@ -3,42 +3,29 @@ import SwiftUI
 
 struct RoomBubble: View {
     let room: Room?
-    var unreadCount = 0
-    var transitionNamespace: Namespace.ID? = nil
-    @Environment(\.colorScheme) private var colorScheme
-    let action: () -> Void
-    @ScaledMetric(relativeTo: .caption2) private var badgeDiameter = 22.0
+    /// Nil for room bubbles, which have no destination.
+    let action: (() -> Void)?
 
     var body: some View {
-        Button {
-            BubbleAppearance.tapFeedback()
-            action()
-        } label: {
-            if let room {
-                RoomAvatar(room: room, diameter: BubbleMetrics.diameter)
-                    .roomTransitionSource(room, namespace: transitionNamespace, colorScheme: colorScheme)
-                    .overlay(alignment: .topTrailing) {
-                        if unreadCount > 0 {
-                            Text(unreadCount > 99 ? "99+" : String(unreadCount))
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .fixedSize()
-                                .padding(.horizontal, 5)
-                                .frame(minWidth: badgeDiameter, minHeight: badgeDiameter)
-                                .background(.red, in: Capsule())
-                                .padding(8)
-                                .accessibilityHidden(true)
-                        }
-                    }
-            } else {
+        if let room {
+            // Not a button: rooms cannot be opened, so they are announced as images.
+            RoomAvatar(room: room, diameter: BubbleMetrics.diameter)
+                .accessibilityElement()
+                .accessibilityLabel("\(room.name), \(room.emoji)")
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("room-\(room.id.uuidString)")
+        } else {
+            Button {
+                BubbleAppearance.tapFeedback()
+                action?()
+            } label: {
                 addLabel
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add room")
+            .accessibilityHint("Adds a room")
+            .accessibilityIdentifier("add-room")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(room.map { "\($0.name), \($0.emoji)" } ?? "Add room")
-        .accessibilityValue(unreadCount == 0 ? "" : unreadCount == 1 ? "1 unread message" : "\(unreadCount) unread messages")
-        .accessibilityHint(room == nil ? "Adds a mock room" : "Opens room")
-        .accessibilityIdentifier(room.map { "room-\($0.id.uuidString)" } ?? "add-room")
     }
 
     @ViewBuilder
@@ -58,31 +45,5 @@ struct RoomBubble: View {
             .contentShape(Circle())
     }
 }
-
-private extension View {
-    @ViewBuilder
-    func roomTransitionSource(_ room: Room?, namespace: Namespace.ID?,
-                              colorScheme: ColorScheme) -> some View {
-        if #available(iOS 18, *), let namespace, let room {
-            matchedTransitionSource(id: room.id, in: namespace) { source in
-                source
-                    .background(BubbleAppearance.color(index: room.paletteIndex, dark: colorScheme == .dark))
-                    .clipShape(RoundedRectangle(cornerRadius: BubbleMetrics.diameter / 2, style: .circular))
-            }
-        } else {
-            self
-        }
-    }
-}
-
-#if DEBUG
-#Preview("Unread badges") {
-    HStack {
-        RoomBubble(room: Room.fixtures(count: 2)[0], unreadCount: 3) {}
-        RoomBubble(room: Room.fixtures(count: 2)[1], unreadCount: 123) {}
-    }
-    .padding()
-}
-#endif
 
 #endif

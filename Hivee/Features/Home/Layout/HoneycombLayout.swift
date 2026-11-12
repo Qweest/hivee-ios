@@ -141,10 +141,10 @@ struct HoneycombLayout {
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
-    func visible(in viewport: CGRect, retainingRoomID: UUID? = nil) -> [RoomPlacement] {
+    func visible(in viewport: CGRect) -> [RoomPlacement] {
         let buffered = viewport.insetBy(dx: -BubbleMetrics.renderMargin, dy: -BubbleMetrics.renderMargin)
         return placements.filter {
-            $0.room == nil || $0.room?.id == insertedRoomID || $0.room?.id == retainingRoomID
+            $0.room == nil || $0.room?.id == insertedRoomID
                 || buffered.contains(BubbleMetrics.displayPoint($0.point, viewport: viewport))
         }
     }

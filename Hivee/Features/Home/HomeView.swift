@@ -3,19 +3,12 @@ import SwiftUI
 
 struct HomeView: View {
     @ObservedObject var rooms: RoomBubbleStore
-    let transitionNamespace: Namespace.ID
-    let transitionRoomID: UUID?
     var addRoom: (() -> Void)? = nil
-    let openRoom: (Room) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
-            BubbleScrollView(layout: rooms.layout,
-                             unreadCounts: rooms.unreadCounts,
-                             safeAreaInsets: geometry.safeAreaInsets,
-                             transitionNamespace: transitionNamespace, transitionRoomID: transitionRoomID,
-                             openRoom: openRoom,
+            BubbleScrollView(layout: rooms.layout, safeAreaInsets: geometry.safeAreaInsets,
                              reduceMotion: reduceMotion, addRoom: {
                                  if let addRoom { addRoom() } else { rooms.addRoom() }
                              })
