@@ -1,7 +1,7 @@
 #if os(iOS) && DEBUG
 import SwiftUI
 
-/// Session-only rooms for previews. No engine or persistence.
+/// Session-only rooms for previews, with the real Home and room navigation. No engine or persistence.
 struct DemoHomePreview: View {
     @StateObject private var rooms: RoomBubbleStore
 
@@ -10,9 +10,7 @@ struct DemoHomePreview: View {
     }
 
     var body: some View {
-        NavigationStack {
-            HomeView(rooms: rooms)
-        }
+        RoomNavigation(rooms: rooms, addRoom: { rooms.addRoom() }, deleteRoom: rooms.removeRoom)
     }
 }
 

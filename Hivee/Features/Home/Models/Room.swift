@@ -1,6 +1,6 @@
 import Foundation
 
-struct Room: Identifiable, Equatable, Codable {
+struct Room: Identifiable, Hashable, Codable {
     let id: UUID
     let createdAt: Date
     let name: String

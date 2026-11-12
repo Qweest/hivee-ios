@@ -51,7 +51,11 @@ Panning back toward the field's center lets Add return smoothly to its ordinary 
 
 ## Tapping a room
 
-Room bubbles are not buttons: tapping one does nothing, with no screen, haptic, or navigation. Only Add responds, with a soft haptic on supported devices. Cancelling a tap on Add by scrolling does not trigger that response.
+Tapping a room opens its [chat room](chat-room.md), which zooms out of the tapped bubble. Returning to Home zooms the room back into the same bubble, which stays in place while the room is open. Opening a room has no haptic; only Add has a soft haptic on supported devices. Cancelling a tap on a room or Add by scrolling does nothing.
+
+## Deleting a room
+
+Rooms are deleted from their chat room's menu, after a confirmation. The room is deleted and saved the moment the user confirms; its bubble stays on Home only as the landing spot of the zoom back. Deletion then plays in two beats once Home reappears. First the deleted bubble shrinks into its own center and fades out, in place, while the rest of the field stays still. Then one chain of neighboring rooms slides one step inward to close the gap; the rest of the field stays in place. If no room lies further out than the deleted one, the gap stays open until the next new room fills it. With Reduce Motion, the bubble fades out without shrinking and the neighbors move with a brief, gentler transition instead of springs.
 
 Rotation and window-size changes aim to preserve the part of the field the user was viewing, within the available scroll area.
 
@@ -67,10 +71,10 @@ If individual saved room records are damaged or duplicated, the app keeps the va
 
 - **Dark appearance:** the background and room palette adapt; photos remain unchanged.
 - **Larger text:** room circles, emojis, and the plus symbol keep their sizes. There are no visible room-name labels to enlarge on Home.
-- **VoiceOver:** each room is identified by its name and emoji as an image, and Add is identified as “Add room.” Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
-- **Reduce Motion:** new rooms appear without travelling or springing out of Add; automatic panning is immediate. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
+- **VoiceOver:** each room is a button identified by its name and emoji, with the hint “Opens the room”; Add is identified as “Add room.” Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
+- **Reduce Motion:** new rooms appear without travelling or springing out of Add; automatic panning is immediate; rooms open with the standard navigation instead of zooming out of their bubble. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
 - **Older iOS:** Add uses a material surface in place of Liquid Glass; the room field and native scrolling remain available.
 
 ## Current limits
 
-Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. There is no visible rename, photo-selection, or delete action, and rooms cannot be opened. There is no chat or messaging in the current product.
+Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. There is no rename or photo-selection action, and rooms can only be deleted from inside the chat room. There is no messaging in the current product.

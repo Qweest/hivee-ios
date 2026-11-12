@@ -33,6 +33,14 @@ final class RoomService: ObservableObject {
         save()
     }
 
+    /// Optimistic: the room's data is deleted at once and the save follows in the background.
+    /// Its bubble's removal on Home is driven separately by navigation.
+    func deleteRoom(_ id: UUID) {
+        records.removeAll { $0.room.id == id }
+        rooms.removeRoom(id)
+        save()
+    }
+
     private func save() {
         // The room is already on screen; the write happens in the background. On failure the
         // rooms stay in memory and the next save or activation tries again. Completions arrive

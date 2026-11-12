@@ -51,7 +51,7 @@ struct HoneycombLayout {
         radius = max(BubbleMetrics.pitch, result.map { hypot($0.point.x, $0.point.y) }.max() ?? 0)
     }
 
-    private init(placements: [RoomPlacement], revision: Int, insertedRoomID: UUID) {
+    private init(placements: [RoomPlacement], revision: Int, insertedRoomID: UUID?) {
         self.placements = placements
         self.revision = revision
         self.insertedRoomID = insertedRoomID
@@ -113,6 +113,45 @@ struct HoneycombLayout {
                                revision: revision + 1, insertedRoomID: room.id)
     }
 
+    /// The inverse of insertion: one chain of neighbors slides inward to fill the gap, ending at
+    /// the outermost room reachable by outward steps. Every other room keeps its slot.
+    func removing(_ id: UUID) -> HoneycombLayout {
+        guard let removed = placements.first(where: { $0.room?.id == id })?.cell else { return self }
+        let roomCells = Set(placements.compactMap { $0.room == nil ? nil : $0.cell })
+        // Breadth-first search keeps the chain as short as possible for the chosen end.
+        var queue = [removed]
+        var visited: Set<HoneycombCell> = [removed]
+        var parent: [HoneycombCell: HoneycombCell] = [:]
+        var end = removed
+        var cursor = 0
+        while cursor < queue.count {
+            let cell = queue[cursor]
+            cursor += 1
+            if cell.radiusSquared > end.radiusSquared { end = cell }
+            let neighbors = cell.neighbors.sorted {
+                if $0.r != $1.r { return $0.r < $1.r }
+                return $0.q < $1.q
+            }
+            for next in neighbors where next.radiusSquared >= cell.radiusSquared
+                && roomCells.contains(next) && !visited.contains(next) {
+                visited.insert(next)
+                parent[next] = cell
+                queue.append(next)
+            }
+        }
+        // Each room on the chain moves one step inward, into its parent's slot.
+        var moves: [HoneycombCell: HoneycombCell] = [:]
+        var cell = end
+        while let inward = parent[cell] {
+            moves[cell] = inward
+            cell = inward
+        }
+        let remaining = placements.filter { $0.room?.id != id }.map { placement in
+            RoomPlacement(room: placement.room, cell: moves[placement.cell] ?? placement.cell)
+        }
+        return HoneycombLayout(placements: remaining, revision: revision + 1, insertedRoomID: nil)
+    }
+
     static func cells(count: Int) -> [HoneycombCell] {
         // A square in axial coordinates contains the complete Euclidean disk selected below.
         let extent = max(2, Int(ceil(sqrt(Double(max(1, count))))) + 2)
@@ -141,10 +180,11 @@ struct HoneycombLayout {
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
-    func visible(in viewport: CGRect) -> [RoomPlacement] {
+    /// `retainingRoomID` keeps an open room's bubble rendered so its zoom transition can return to it.
+    func visible(in viewport: CGRect, retainingRoomID: UUID? = nil) -> [RoomPlacement] {
         let buffered = viewport.insetBy(dx: -BubbleMetrics.renderMargin, dy: -BubbleMetrics.renderMargin)
         return placements.filter {
-            $0.room == nil || $0.room?.id == insertedRoomID
+            $0.room == nil || $0.room?.id == insertedRoomID || ($0.room != nil && $0.room?.id == retainingRoomID)
                 || buffered.contains(BubbleMetrics.displayPoint($0.point, viewport: viewport))
         }
     }

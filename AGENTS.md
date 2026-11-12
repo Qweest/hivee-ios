@@ -1,10 +1,10 @@
 # Hivee guidelines
 
-Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. There is currently no chat room or messaging: room bubbles are not buttons and do nothing when tapped. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
+Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title and a menu that deletes the room. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
 
 Use native SwiftUI navigation, controls, toolbar items, system fonts, accessibility and Liquid Glass. Group related glass surfaces in GlassEffectContainer; keep room bubbles nonglass. Preserve Reduce Motion, Dynamic Type, dark appearance and touch cancellation. Do not add custom replicas of system controls.
 
-Keep Application for composition, Features/Home for feature-owned code, and Shared for concretely reused components. Keep pure layout independent of views. Tests live outside the app source root; previews remain Debug-only.
+Keep Application for composition and navigation, Features/Home and Features/ChatRoom for feature-owned code, and Shared for concretely reused components. Keep pure layout independent of views. Tests live outside the app source root; previews remain Debug-only.
 
 Commit directly on `main`; do not create separate branches. Run the isolated tests described in README and build affected iOS configurations. Report visual/device verification separately. Preserve template deployment and platform settings unless asked to change them.
 
@@ -19,7 +19,7 @@ EngineRuntime owns lifecycle and one receiver; all blocking FFI work belongs to 
 hivee-ios/                         # Repository root
 ├── hivee-ios.xcodeproj/           # Xcode project and build configuration
 ├── Hivee/                        # App source root
-│   ├── Application/              # Entry point, dependency ownership, navigation, isolated demo root
+│   ├── Application/              # Entry point, dependency ownership, room navigation, isolated demo root
 │   ├── Engine/
 │   │   ├── Bridge/               # C bindings, command/response decoding, room archive decoding
 │   │   ├── Runtime/              # Haskell lifecycle, serial worker, database storage and Keychain
@@ -32,6 +32,10 @@ hivee-ios/                         # Repository root
 │   │   │   ├── Components/       # Bubble field and room controls
 │   │   │   ├── Scrolling/        # Native two-axis scrolling bridge
 │   │   │   └── Support/          # Geometry, appearance and animation tuning
+│   │   ├── ChatRoom/
+│   │   │   ├── ChatRoomView.swift # Room screen: glass title, room menu and delete confirmation
+│   │   │   ├── Components/       # Room background
+│   │   │   └── Layout/           # Pure emoji scatter for the background
 │   ├── Shared/
 │   │   └── Components/           # Components reused across features, such as RoomAvatar
 │   ├── Resources/               # Icon Composer AppIcon.icon and standalone app resources
@@ -39,6 +43,7 @@ hivee-ios/                         # Repository root
 ├── Config/                       # Info.plist
 ├── Tests/
 │   ├── HomeGeometryTests/        # Pure layout and viewport calculations
+│   ├── ChatRoomGeometryTests/    # Room background emoji scatter
 │   └── EngineWireTests/          # Engine response decoding, commands and room archives
 ├── scripts/                      # Checksum-pinned engine library setup
 ├── docs/product/                 # Product appearance, behavior and background work

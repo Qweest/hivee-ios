@@ -223,4 +223,63 @@ final class HoneycombTests: XCTestCase {
         let distant = CGRect(x: 1000, y: 500, width: 400, height: 800)
         XCTAssertFalse(large.visible(in: distant).isEmpty)
     }
+
+    func testOpenRoomStaysRenderedOutsideViewport() {
+        let layout = HoneycombLayout(rooms: Room.fixtures(count: 500))
+        let viewport = CGRect(x: -200, y: -400, width: 400, height: 800)
+        let far = layout.placements.max { hypot($0.point.x, $0.point.y) < hypot($1.point.x, $1.point.y) }!
+        XCTAssertFalse(layout.visible(in: viewport).contains { $0.id == far.id })
+        XCTAssertTrue(layout.visible(in: viewport, retainingRoomID: far.room!.id).contains { $0.id == far.id })
+    }
+
+    func testRemovalMovesOnlyOneInwardChain() {
+        var layout = HoneycombLayout(rooms: [])
+        for room in Room.fixtures(count: 60) { layout = layout.inserting(room) }
+        for victim in Room.fixtures(count: 60).shuffled().prefix(30) {
+            let before = Dictionary(uniqueKeysWithValues: layout.placements.map { ($0.id, $0.cell) })
+            let removedCell = before[victim.id.uuidString]!
+            let after = layout.removing(victim.id)
+            XCTAssertEqual(after.revision, layout.revision + 1)
+            XCTAssertNil(after.insertedRoomID)
+            XCTAssertFalse(after.placements.contains { $0.room?.id == victim.id })
+            XCTAssertEqual(after.placements.count, layout.placements.count - 1)
+            XCTAssertEqual(Set(after.placements.map(\.cell)).count, after.placements.count)
+            XCTAssertEqual(after.placements.first { $0.room == nil }?.cell, HoneycombLayout.centerCell)
+            // Moved rooms step one cell inward and form a chain starting at the removed slot.
+            let moved = after.placements.filter { before[$0.id] != $0.cell }
+            for placement in moved {
+                let old = before[placement.id]!
+                XCTAssertTrue(old.neighbors.contains(placement.cell))
+                XCTAssertLessThanOrEqual(placement.cell.radiusSquared, old.radiusSquared)
+            }
+            if !moved.isEmpty { XCTAssertTrue(moved.contains { $0.cell == removedCell }) }
+            layout = after
+        }
+    }
+
+    func testInsertionAfterRemovalsStaysValid() {
+        var layout = HoneycombLayout(rooms: Room.fixtures(count: 40))
+        var present = Room.fixtures(count: 40)
+        var generator = SystemRandomNumberGenerator()
+        for step in 0..<300 {
+            if !present.isEmpty, Bool.random(using: &generator) {
+                let victim = present.remove(at: Int.random(in: 0..<present.count, using: &generator))
+                layout = layout.removing(victim.id)
+            } else {
+                let room = Room(id: UUID(), createdAt: Date(timeIntervalSince1970: Double(1000 + step)),
+                                name: "Room \(step)", emoji: "🍋", paletteIndex: 0)
+                present.append(room)
+                layout = layout.inserting(room)
+            }
+            XCTAssertEqual(Set(layout.placements.compactMap { $0.room?.id }), Set(present.map(\.id)))
+            XCTAssertEqual(Set(layout.placements.map(\.cell)).count, layout.placements.count)
+        }
+    }
+
+    func testRemovingUnknownRoomChangesNothing() {
+        let layout = HoneycombLayout(rooms: Room.fixtures(count: 7))
+        let same = layout.removing(UUID())
+        XCTAssertEqual(same.revision, layout.revision)
+        XCTAssertEqual(same.placements.map(\.cell), layout.placements.map(\.cell))
+    }
 }

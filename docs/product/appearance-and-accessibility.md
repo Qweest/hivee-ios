@@ -12,6 +12,8 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | --- | --- |
 | Room bubbles on Home | Solid local color with an emoji, or a circular photo; nonglass |
 | Add | Circular glass control with a plus symbol |
+| Chat room background | The room's color filling the screen, with its emoji scattered at random sizes, softly blurred |
+| Chat room name | Room name on a glass pill in the center of the header |
 
 ## Light and dark appearance
 
@@ -31,6 +33,8 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | --- | --- | --- |
 | Creating a room | Bubble grows and springs from Add while nearby rooms make space | New bubble appears without that travel or growth; layout changes use a brief, gentler transition |
 | Bringing a new room into view | Home pans automatically to the room | Home changes its position immediately |
+| Opening and closing a room | The room zooms out of its bubble and back into it | Standard system navigation, without the zoom |
+| Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.
 
@@ -40,18 +44,20 @@ The startup cover has no progress or entrance animation, and returning to the fo
 
 | Element | Spoken identity |
 | --- | --- |
-| Room bubble | Room name and emoji, as an image rather than a button |
+| Room bubble | Room name and emoji, as a button with the hint “Opens the room” |
+| Chat room name | Room name, as the screen's heading |
+| Chat room options | “Room Options” button opening the room menu |
 | Add | “Add room”, with an “Adds a room” hint |
 
 Rooms too small at the edge to interact with are excluded from accessibility until brought closer. There is no alternate linear room list or custom rotor; accessible exploration of a large two-dimensional field remains an area to assess directly.
 
 ## Touch and haptics
 
-Starting to pan Home on top of a room or Add cancels the tap, so scrolling never creates a room by accident. Room bubbles are not buttons and do nothing when tapped. A completed Add tap has a soft haptic on supported devices.
+Starting to pan Home on top of a room or Add cancels the tap, so scrolling never creates or opens a room by accident. Tapping a room opens its chat room without a haptic. A completed Add tap has a soft haptic on supported devices.
 
 ## Older iOS versions
 
-On iOS 26 and later, Add uses Liquid Glass. On older supported versions, a material surface replaces it in the same shape. Room bubbles are nonglass on both.
+On iOS 26 and later, Add and the chat room's name pill use Liquid Glass. On older supported versions, a material surface replaces them in the same shape. Room bubbles and chat room backgrounds are nonglass on both.
 
 ## Behind the scenes
 

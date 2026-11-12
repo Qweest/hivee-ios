@@ -17,8 +17,12 @@ private final class BubbleUIScrollView: UIScrollView {
 struct BubbleScrollView: UIViewControllerRepresentable {
     let layout: HoneycombLayout
     let safeAreaInsets: EdgeInsets
+    let transitionNamespace: Namespace.ID
+    let transitionRoomID: UUID?
+    let vanishingRoomIDs: Set<UUID>
     let reduceMotion: Bool
     let addRoom: () -> Void
+    let openRoom: (Room) -> Void
 
     func makeUIViewController(context: Context) -> BubbleScrollController {
         BubbleScrollController(configuration: self)
@@ -77,12 +81,18 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
 
     private var content: BubbleFieldContent {
         BubbleFieldContent(layout: configuration.layout, viewport: viewport, canvasSize: hostingSize,
-                           reduceMotion: configuration.reduceMotion, addRoom: configuration.addRoom)
+                           transitionNamespace: configuration.transitionNamespace,
+                           transitionRoomID: configuration.transitionRoomID,
+                           vanishingRoomIDs: configuration.vanishingRoomIDs,
+                           reduceMotion: configuration.reduceMotion, addRoom: configuration.addRoom,
+                           openRoom: configuration.openRoom)
     }
 
     func update(configuration: BubbleScrollView) {
         let needsContent = configuration.layout.revision != self.configuration.layout.revision
             || configuration.reduceMotion != self.configuration.reduceMotion
+            || configuration.transitionRoomID != self.configuration.transitionRoomID
+            || configuration.vanishingRoomIDs != self.configuration.vanishingRoomIDs
         self.configuration = configuration
         guard isViewLoaded else { return }
         let geometryChanged = updateGeometry()

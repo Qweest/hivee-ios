@@ -23,7 +23,7 @@ These depend on saving succeeding and the local data still being available.
 
 Room names, emojis, photos and colors exist only on this device. There is no cloud service that synchronizes rooms across devices. A local room name such as “Quiet Garden” is separate from the messaging profile.
 
-There is currently no chat or messaging, so nothing is sent to other people.
+There is currently no messaging, so nothing is sent to other people.
 
 ## Behind the scenes: local storage
 
@@ -31,7 +31,7 @@ Room details are saved with iOS file protection, separately from the messaging e
 
 ## Saving failures
 
-When room details cannot be saved, the current session keeps the rooms. There is no save-error alert. The app tries again on the next save or when messaging becomes ready after activation. If the app ends before a later save succeeds, those rooms may not return.
+When room details cannot be saved, the current session keeps its rooms as they are, including any additions or deletions. There is no save-error alert. The app tries again on the next save or when messaging becomes ready after activation. If the app ends before a later save succeeds, new rooms may not return and deleted rooms may come back.
 
 ## Damaged room details
 
@@ -43,4 +43,4 @@ If the app cannot access the key for an existing encrypted messaging database, i
 
 ## Backup, transfer, and deletion limits
 
-There is no in-app export, import, cloud restore, device transfer or backup flow, and no way to delete a room. Room details and the engine's storage are both excluded from ordinary device backups, and the engine's key is tied to this device. Restoring a device backup or moving to another device therefore starts Hivee fresh: a new random profile and an empty Home. Rooms and the profile are always lost or kept together, so restored rooms never appear under a different identity. Device backups made with earlier versions of Hivee may still contain room details, and restoring one of those can still bring rooms back under a new profile. Reinstalling or moving to another device is not a supported restore path.
+There is no in-app export, import, cloud restore, device transfer or backup flow. A room can be deleted from its chat room's menu; deletion is permanent, with no undo or trash, and the deleted room is no longer saved. Room details and the engine's storage are both excluded from ordinary device backups, and the engine's key is tied to this device. Restoring a device backup or moving to another device therefore starts Hivee fresh: a new random profile and an empty Home. Rooms and the profile are always lost or kept together, so restored rooms never appear under a different identity. Device backups made with earlier versions of Hivee may still contain room details, and restoring one of those can still bring rooms back under a new profile. Reinstalling or moving to another device is not a supported restore path.

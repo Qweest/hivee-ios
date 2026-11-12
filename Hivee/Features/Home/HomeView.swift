@@ -3,15 +3,19 @@ import SwiftUI
 
 struct HomeView: View {
     @ObservedObject var rooms: RoomBubbleStore
-    var addRoom: (() -> Void)? = nil
+    let transitionNamespace: Namespace.ID
+    /// The open room, kept rendered as the zoom transition's source.
+    var transitionRoomID: UUID? = nil
+    let addRoom: () -> Void
+    let openRoom: (Room) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
             BubbleScrollView(layout: rooms.layout, safeAreaInsets: geometry.safeAreaInsets,
-                             reduceMotion: reduceMotion, addRoom: {
-                                 if let addRoom { addRoom() } else { rooms.addRoom() }
-                             })
+                             transitionNamespace: transitionNamespace, transitionRoomID: transitionRoomID,
+                             vanishingRoomIDs: rooms.vanishingRoomIDs,
+                             reduceMotion: reduceMotion, addRoom: addRoom, openRoom: openRoom)
             .ignoresSafeArea(.container)
         }
         .background(Color(uiColor: .systemBackground))

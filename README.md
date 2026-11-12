@@ -1,12 +1,12 @@
 # Hivee iOS
 
-Standalone Hivee app on the unchanged SimpleX engine. First launch creates a random nickname; subsequent launches reuse the engine profile. Home shows saved room bubbles; Add saves a local room bubble. Room bubbles are not buttons and do nothing when tapped: there is currently no chat room or messaging.
+Standalone Hivee app on the unchanged SimpleX engine. First launch creates a random nickname; subsequent launches reuse the engine profile. Home shows saved room bubbles; Add saves a local room bubble. Tapping a room zooms into its chat room, which shows the room's background and name and can delete the room. There is no messaging yet.
 
 ## Organization
 
 The [product specification](docs/product/index.md) describes startup/recovery, saved data/privacy, shared appearance/accessibility and Home in product terms: appearance, interactions, animations, expected behavior, background work, and configuration differences.
 
-`Hivee/Application` owns startup and navigation. `Features/Home` contains Models, Layout, Components, Scrolling and Support. The shared room avatar is under `Shared/Components`. `Engine/Services/RoomService` owns the saved room list and tracks first engine readiness for the startup cover; adding rooms never waits for the engine. The UI consumes app-owned presentation types.
+`Hivee/Application` owns startup and navigation; `RoomNavigation` composes Home and the chat room for both the app and `DemoHomePreview`; its path holds copies of open rooms, so deletion removes and saves the room's data on confirm while the screen keeps its content through the zoom back, and the bubble vanishes afterwards (`RoomBubbleStore.removeRoom` for data, `vanishRoom` for the visual). `Features/Home` contains Models, Layout, Components, Scrolling and Support. `Features/ChatRoom` contains the room screen, its background, and the pure emoji scatter. The shared room avatar is under `Shared/Components`. `Engine/Services/RoomService` owns the saved room list and tracks first engine readiness for the startup cover; adding rooms never waits for the engine. The UI consumes app-owned presentation types.
 
 ## Development
 
@@ -18,11 +18,13 @@ Run isolated tests: `swift test --scratch-path /tmp/hivee-ui-tests`.
 
 Development rules (optimistic updates, previews for every screen and component, native components first, documentation in the same change) are in [AGENTS.md](AGENTS.md).
 
-Previews cover empty/seven/dark forty/accessibility 500-room Home; Add and room bubbles in light, dark, edge-shrunk, pinned and large-text states; room avatars with emoji and photo; and the startup cover. Tune geometry in BubbleMetrics and appearance/springs in BubbleAppearance. Room insertion and culling use HoneycombLayout. No reference-checkout paths or external dependencies are required.
+Previews cover empty/seven/dark forty/accessibility 500-room Home; Add and room bubbles in light, dark, edge-shrunk, pinned and large-text states; room avatars with emoji and photo; the startup cover; the chat room in light, dark, and long-name/large-text states; and the room background in light, dark and landscape. Home previews open rooms with the real navigation, so the zoom transition and deletion can be tried in the canvas. Tune geometry in BubbleMetrics and appearance/springs in BubbleAppearance. Room insertion, removal and culling use HoneycombLayout; deletion pulls one inward chain into the gap. The room background scatter is tuned in EmojiScatter. No reference-checkout paths or external dependencies are required.
 
 Build/test evidence does not prove visual correctness. Check panning, sticky Add and room insertion on iOS; device haptics require a physical device.
 
 ## Validation
+
+2026-11-12 (chat room): isolated tests (including room removal and emoji scatter) passed, and warning-free ARM64 simulator Debug and Release builds succeeded. On an iPhone 17 simulator (iOS 26.5): tapping a room zoomed into the chat room; the header showed the glass back button, glass name pill and options button over the blurred emoji background; the menu showed Delete Room, the alert confirmed it, Delete returned to Home and removed the bubble, and the deletion survived a relaunch; the back button zoomed back to Home. A follow-up check in dark appearance showed the sparser background and, in a recorded deletion, the bubble shrinking in place before its neighbors slid into the gap. Not verified: iOS 18 material fallback, Reduce Motion, VoiceOver, the edge-swipe back gesture, rotation, and physical devices.
 
 2026-11-12 (Home only): the isolated tests passed, and warning-free ARM64 simulator Debug and Release builds succeeded after the engine retry, room creation that does not wait for the engine, background saving, and backup exclusion changes. The app was not run on a simulator or device, and previews were not checked in the canvas, so the retry path, haptics, new previews and backup exclusion remain unverified on a device.
 
