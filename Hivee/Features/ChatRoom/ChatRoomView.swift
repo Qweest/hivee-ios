@@ -89,7 +89,7 @@ private struct InvitePanel: View {
                 }
                 if let url {
                     ShareLink(item: url) {
-                        Label("Share Invite Link", systemImage: "square.and.arrow.up")
+                        Label("Share invitation", systemImage: "square.and.arrow.up")
                     }
                     .shareButtonStyle()
                     .controlSize(.large)
@@ -119,8 +119,9 @@ private struct GlassGroup<Content: View>: View {
 private extension View {
     @ViewBuilder
     func shareButtonStyle() -> some View {
+        // Prominent styles fill with the app's accent color and draw a white label.
         if #available(iOS 26, *) {
-            buttonStyle(.glass)
+            buttonStyle(.glassProminent)
         } else {
             buttonStyle(.borderedProminent)
         }

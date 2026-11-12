@@ -14,7 +14,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Add | Circular glass control with a plus symbol |
 | Chat room background | The room's color filling the screen, with its emoji scattered at random sizes, softly blurred |
 | Chat room name | Room name on a glass pill in the center of the header |
-| Invite card | Glass card holding a spinner, then the QR code on a white plate; the Share Invite Link button sits under it as glass |
+| Invite card | Glass card holding a spinner, then the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 
 ## Light and dark appearance
 
