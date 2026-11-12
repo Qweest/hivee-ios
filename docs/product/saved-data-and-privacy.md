@@ -2,7 +2,7 @@
 
 Hivee keeps the user's rooms and messaging profile between app sessions. Room appearance belongs to the local user and is stored only on the device.
 
-Saving happens without a separate screen. There is no save button, “Saved” indicator, or save-success animation.
+Saving happens without a separate screen. There is no save button, “Saved” indicator, or save-success animation. Changes appear on screen immediately, and saving them to the device finishes in the background shortly afterwards, without slowing the interface.
 
 ## What survives an app restart
 
@@ -44,3 +44,5 @@ If the app cannot access the key for an existing encrypted messaging database, i
 ## Backup, transfer, and deletion limits
 
 There is no in-app export, import, cloud restore, device transfer or backup flow, and no way to delete a room. The engine's storage is excluded from ordinary device backups and its key is tied to this device, so reinstalling or moving to another device is not a supported restore path.
+
+Room details are not excluded from ordinary device backups. Restoring a device backup can therefore bring rooms back while the messaging profile is not restored; the app then creates a new random profile and shows the restored rooms on Home. This mismatch is a known limitation.

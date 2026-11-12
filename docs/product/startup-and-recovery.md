@@ -33,6 +33,10 @@ The current screen stays visible; the blank startup cover is only used until the
 | Some saved room records cannot be read | Those rooms are missing; valid rooms remain | Invalid or duplicate records are discarded |
 | Room changes cannot be saved | Rooms stay available in the current session; no alert | The app retries on the next save or activation |
 
+## Opening links
+
+Hivee registers its own `hivee://` link type, but it does not act on any link yet. Opening such a link launches or brings Hivee forward on its current screen, with no message and no change to rooms. Hivee does not claim SimpleX links.
+
 ## Appearance, motion, and current limits
 
 The startup cover follows light/dark appearance and has no text or animation. There is no troubleshooting screen, profile recovery flow, reconnect control, or automatic reset of unreadable storage.

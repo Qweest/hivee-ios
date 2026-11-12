@@ -16,11 +16,15 @@ Command-line simulator builds must target a specific simulator or pass `ARCHS=ar
 
 Run isolated tests: `swift test --scratch-path /tmp/hivee-ui-tests`.
 
-Previews cover empty/seven/dark forty/accessibility 500-room Home. Tune geometry in BubbleMetrics and appearance/springs in BubbleAppearance. Room insertion and culling use HoneycombLayout. No reference-checkout paths or external dependencies are required.
+Development rules (optimistic updates, previews for every screen and component, native components first, documentation in the same change) are in [AGENTS.md](AGENTS.md).
+
+Previews cover empty/seven/dark forty/accessibility 500-room Home; Add and room bubbles in light, dark, edge-shrunk, pinned and large-text states; room avatars with emoji and photo; and the startup cover. Tune geometry in BubbleMetrics and appearance/springs in BubbleAppearance. Room insertion and culling use HoneycombLayout. No reference-checkout paths or external dependencies are required.
 
 Build/test evidence does not prove visual correctness. Check panning, sticky Add and room insertion on iOS; device haptics require a physical device.
 
 ## Validation
+
+2026-11-12 (Home only): the isolated tests passed, and warning-free ARM64 simulator Debug and Release builds succeeded after the engine retry, room creation that does not wait for the engine, and background saving changes. The app was not run on a simulator or device, and previews were not checked in the canvas, so the retry path, haptics and new previews remain visually unverified.
 
 2026-10-11 (before the chat room and messaging were removed): Real messaging integration passed 32 isolated tests and warning-free ARM64 simulator Debug/Release builds and an unsigned ARM64 device build. Two booted simulators (iOS 26.4 and iOS 18.6) created/reused profiles, generated and accepted a real invitation through public relays, exchanged text in both directions, and restored rooms/history after process relaunch. The short invitation cold-launched Hivee into a new connected room; reopening it preserved metadata without duplicate rooms. A message sent from the visible composer appeared in history; the composer cleared its draft. Haskell source and the reference checkout were unchanged. Physical-device signing, haptics, offline/error visual paths, notification delivery, and broader background recovery remain unverified. No original SimpleX Swift framework is linked.
 
@@ -34,7 +38,7 @@ Run `./scripts/setup-engine.sh` on an Apple Silicon Mac before building. It inst
 
 Startup initializes encrypted storage, queries the active profile, creates a random nickname only if absent, and starts the engine. Cold startup uses a plain cover until the engine first becomes ready; a startup failure keeps the cover visible without error text. Foreground activation leaves the current UI visible.
 
-Room metadata lives in protected `Application Support/Hivee/rooms.json`; records decode individually, dropping invalid or duplicate ones. An unreadable file is copied aside and never overwritten. Write failures keep in-memory rooms and retry on the next save or foreground activation. Profile storage remains in the encrypted engine database. `Config/Info.plist` still registers the `hivee://` URL scheme, but the app does not handle any links.
+Room metadata lives in protected `Application Support/Hivee/rooms.json`; records decode individually, dropping invalid or duplicate ones. An unreadable file is copied aside and never overwritten. Snapshots are encoded on the main actor and written on a serial background queue, in order. Write failures keep in-memory rooms and retry on the next save or foreground activation. Profile storage remains in the encrypted engine database. `Config/Info.plist` still registers the `hivee://` URL scheme, but the app does not handle any links.
 
 Debug launch argument `--engine-probe` checks idempotent profile startup and database suspend/reopen. Never print database keys.
 

@@ -34,6 +34,8 @@ Hivee is optimistic. A user action shows its result immediately while related ba
 
 Rooms survive an app restart. The messaging engine still starts with the app and keeps the profile.
 
+Hivee is an iPhone and iPad app. Builds for other platforms show only a single line of text saying the app is available on iOS.
+
 The app uses native navigation and controls. Glass is used for controls and supporting surfaces, while room bubbles remain nonglass. On older supported iOS versions, material or solid-color surfaces replace Liquid Glass.
 
 Accessibility behavior belongs alongside the feature description. Explain meaningful differences such as removing a travel animation with Reduce Motion, rather than listing implementation settings.

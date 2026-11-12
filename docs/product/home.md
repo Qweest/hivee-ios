@@ -27,11 +27,11 @@ When the user taps Add:
 3. Home pans to bring the new room into view.
 4. Home stays open.
 
-The new room receives a random local name, emoji, and color. There is no naming or appearance-selection step during creation. Repeated completed taps create separate rooms.
+The new room receives a random local name, emoji, and color. Names come from a built-in word list, such as “Misty Speakeasy”, and a new room never reuses a name already on Home until every combination has been used. Emojis and colors can repeat. There is no naming or appearance-selection step during creation. Repeated completed taps create separate rooms, in the order they were tapped.
 
 ### Behind the scenes
 
-The app creates and saves only the local room bubble. Room creation does not wait for the messaging engine, so Add works even while the engine is reconnecting or unavailable. If saving the room's local details fails, the room remains available in the current session and the app tries saving again later.
+The app creates and saves only the local room bubble. The room appears immediately; saving its details to the device finishes in the background a moment later, so the animation never waits for storage. Room creation does not wait for the messaging engine, so Add works even while the engine is reconnecting or unavailable. If saving the room's local details fails, the room remains available in the current session and the app tries saving again later.
 
 ## Exploring the field
 
@@ -57,7 +57,7 @@ Rotation and window-size changes aim to preserve the part of the field the user 
 
 ## Behind the scenes: restoration and availability
 
-Saved rooms return after restarting the app. Their names, emojis, photos, and colors are local data. Exact bubble positions and the user's last scroll position are not saved, so the field can be arranged differently after relaunch.
+Saved rooms return after restarting the app. Their names, emojis, photos, and colors are local data. Exact bubble positions and the user's last scroll position are not saved, so the field can be arranged differently after relaunch: it is rebuilt as a compact honeycomb with the newest rooms closest to Add and older rooms further out.
 
 At cold startup, a blank cover remains until the messaging engine first becomes ready. Home cannot be used through that cover. If the engine later becomes unavailable, the startup cover does not return and Home stays fully usable: panning and adding rooms keep working.
 
