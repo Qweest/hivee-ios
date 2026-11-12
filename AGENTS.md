@@ -53,4 +53,10 @@ hivee-ios/                         # Repository root
 Place feature-specific code beside its feature. Move code to Shared only when it is concretely reused. Application composes dependencies; Engine owns engine integration; UI components consume presentation state rather than raw engine payloads. Keep Config, Tests and library setup outside the app source root. Libraries is generated input, not a place for handwritten source.
 
 
-Startup presentation stays blank until first engine readiness and never returns during foreground activation. Decode room records individually, discarding invalid/duplicate records; an unreadable archive is backed up and never overwritten. Save failures retain in-memory rooms and retry on subsequent saves or foreground activation. Prefer optimistic updates: user actions show their result immediately while background work completes.
+Startup presentation stays blank until first engine readiness and never returns during foreground activation. Decode room records individually, discarding invalid/duplicate records; an unreadable archive is backed up and never overwritten. Save failures retain in-memory rooms and retry on subsequent saves or foreground activation.
+
+## Product engineering rules
+
+1. **Optimistic updates.** Every user action (sending a message, creating, editing or deleting a room, and so on) updates local state and the UI immediately. Confirmation prompts before destructive actions, such as deleting a room, are fine; the update happens as soon as the user confirms. Engine/API calls and disk writes run in the background, never blocking the main thread. If a remote call fails, revert the local state to what it was before the action. Local persistence failures keep the in-memory state and retry, as described above.
+2. **Xcode previews.** Every screen and UI component has Debug-only `#Preview`s covering its meaningful states (empty, populated, loading/failure where applicable, dark appearance, large Dynamic Type). Previews use fixture or demo data and never start the engine.
+3. **Native components.** Use system components wherever they fit: SwiftUI `Button`, `alert`/`confirmationDialog`, menus, toolbars, sheets, `sensoryFeedback`, system materials and Liquid Glass. Build a custom component only when no system component can do the job, and never build a lookalike of a system control.

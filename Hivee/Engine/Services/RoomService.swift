@@ -34,8 +34,10 @@ final class RoomService: ObservableObject {
     }
 
     private func save() {
-        // On failure the rooms stay in memory; the next save or activation tries again.
-        needsSave = !archive.save(records)
+        // The room is already on screen; the write happens in the background. On failure the
+        // rooms stay in memory and the next save or activation tries again. Completions arrive
+        // in save order, so the latest snapshot decides whether a retry is needed.
+        archive.save(records) { [weak self] saved in self?.needsSave = !saved }
     }
 }
 #endif

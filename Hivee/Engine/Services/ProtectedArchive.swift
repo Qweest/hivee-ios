@@ -7,6 +7,7 @@ import Foundation
 final class ProtectedArchive {
     private let url: URL
     private var canOverwrite = true
+    private let writes = DispatchQueue(label: "Hivee.ProtectedArchive", qos: .utility)
 
     init(name: String) {
         url = URL.applicationSupportDirectory.appending(path: "Hivee/\(name).json")
@@ -23,13 +24,25 @@ final class ProtectedArchive {
         }
     }
 
-    /// Returns whether the records reached disk.
-    @discardableResult
-    func save<Record: Encodable>(_ records: [Record]) -> Bool {
-        guard canOverwrite else { return false }
+    /// Encodes a snapshot now and writes it on a serial background queue, so saving never
+    /// blocks the UI. Writes land in call order; `completion` runs on the main actor with
+    /// whether that snapshot reached disk.
+    func save<Record: Encodable>(_ records: [Record], completion: @escaping @MainActor (Bool) -> Void) {
+        guard canOverwrite, let data = try? JSONEncoder().encode(records) else {
+            completion(false)
+            return
+        }
+        let url = url
+        writes.async {
+            let saved = Self.write(data, to: url)
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion(saved) } }
+        }
+    }
+
+    private nonisolated static func write(_ data: Data, to url: URL) -> Bool {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(records).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             return true
         } catch {
             return false
