@@ -10,7 +10,8 @@ struct InviteQRCode: View {
     private enum Metrics {
         static let side: CGFloat = 220
         static let plateInset: CGFloat = 12
-        static let plateCornerRadius: CGFloat = 20
+        /// Concentric with the glass card around it.
+        static let plateCornerRadius: CGFloat = 26
     }
 
     var body: some View {

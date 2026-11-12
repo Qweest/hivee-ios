@@ -6,9 +6,11 @@ enum GlassLoadingCardStyle {
     /// The content's spring in; reuse it to stage anything that appears with the content.
     static let appearance = Animation.spring(response: 0.5, dampingFraction: 0.72)
     static let reducedMotion = Animation.easeOut(duration: 0.2)
-    fileprivate static let cornerRadius: CGFloat = 32
+    fileprivate static let cornerRadius: CGFloat = 36
     fileprivate static let spinnerPadding: CGFloat = 28
-    fileprivate static let contentPadding: CGFloat = 16
+    /// Content with its own rounded shape stays concentric when its radius is
+    /// `cornerRadius - contentPadding`.
+    static let contentPadding: CGFloat = 10
     fileprivate static let contentStartScale: CGFloat = 0.4
 }
 
