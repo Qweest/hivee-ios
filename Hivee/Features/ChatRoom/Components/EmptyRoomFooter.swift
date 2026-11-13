@@ -6,9 +6,6 @@ import SwiftUI
 /// deletion, with its confirmation.
 struct EmptyRoomFooter: View {
     let deleteRoom: () -> Void
-    /// The button's least width, so it reads as wide whatever the label; it scales with the
-    /// text size, and a longer label can still widen it.
-    @ScaledMetric(relativeTo: .body) private var buttonWidth: CGFloat = 220
 
     var body: some View {
         // Zero blend spacing: the pill and the button stay separate glass.
@@ -20,12 +17,10 @@ struct EmptyRoomFooter: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .pillSurface()
-                Button(role: .destructive, action: deleteRoom) {
-                    Label("Delete Room", systemImage: "trash")
-                        .frame(minWidth: buttonWidth)
-                }
-                .deleteButtonStyle()
-                .controlSize(.large)
+                // Sized like the invite's share button: its label's natural width, large.
+                Button("Delete Room", systemImage: "trash", role: .destructive, action: deleteRoom)
+                    .deleteButtonStyle()
+                    .controlSize(.large)
             }
         }
         .frame(maxWidth: .infinity)
