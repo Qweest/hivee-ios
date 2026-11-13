@@ -1,6 +1,6 @@
 # Hivee guidelines
 
-Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title, its one-time invite link (QR code and share button), a connecting spinner, a composer that sends nothing yet and a menu that deletes the room. A creator's invite is created on its first open; opening a `hivee://invite` link creates a fresh room that joins in the background. Each room saves its connection stage (invited, connecting, ready), follows engine events and catches up on every activation; deleting a room deletes its engine invitation or contact and reverts the deletion if the engine refuses. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
+Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title, its one-time invite link (QR code and share button), a connecting spinner, a composer that sends nothing yet, an empty-room footer once the other person deletes the room, and a menu that deletes the room. A creator's invite is created on its first open; opening a `hivee://invite` link creates a fresh room that joins in the background. Each room saves its connection stage (invited, connecting, ready, left), follows engine events and catches up on every activation; deleting a room deletes its engine invitation or contact, notifying the other side only when ready, and reverts the deletion if the engine refuses. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
 
 Use native SwiftUI navigation, controls, toolbar items, system fonts, accessibility and Liquid Glass. Group related glass surfaces in GlassEffectContainer; keep room bubbles nonglass. Preserve Reduce Motion, Dynamic Type, dark appearance and touch cancellation. Do not add custom replicas of system controls.
 
@@ -35,7 +35,7 @@ hivee-ios/                         # Repository root
 │   │   ├── ChatRoom/
 │   │   │   ├── ChatRoomView.swift # Room screen: glass title, invite panel, room menu and delete confirmation
 │   │   │   ├── Models/           # Connection state, problems and rooms to open (ChatRoomStore)
-│   │   │   ├── Components/       # Room background, invite QR card, message composer, glass grouping
+│   │   │   ├── Components/       # Room background, invite QR card, message composer, empty-room footer, glass grouping
 │   │   │   ├── Layout/           # Pure emoji scatter for the background
 │   │   │   └── Support/          # QR code image generation
 │   ├── Shared/

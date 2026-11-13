@@ -1,11 +1,13 @@
 import Foundation
 
-/// A contact as far as rooms need it: which connection it grew from and whether it is ready.
+/// A contact as far as rooms need it: which connection it grew from, whether it is ready, and
+/// whether the other person deleted it.
 nonisolated struct EngineContact: Equatable, Sendable {
     let contactID: Int64
     /// The same id as the pending connection the contact grew from.
     let connectionID: Int64
     let isReady: Bool
+    var isDeletedByContact = false
 }
 
 /// What joining a link would do, according to the engine.
@@ -64,9 +66,11 @@ nonisolated enum ConnectionWire {
         // Statuses arrive as plain strings or as single-key objects depending on the encoder.
         let status = connection["connStatus"] as? String
             ?? (connection["connStatus"] as? Object)?.keys.first { $0 != "_owsf" }
-        let ready = ["ready", "sndReady", "snd-ready"].contains(status ?? "")
-            && object["contactStatus"] as? String == "active"
-        return EngineContact(contactID: id, connectionID: connectionID, isReady: ready)
+        let contactStatus = object["contactStatus"] as? String
+        let ready = ["ready", "sndReady", "snd-ready"].contains(status ?? "") && contactStatus == "active"
+        // The engine marks the contact deleted when the other side deletes it, and keeps it.
+        return EngineContact(contactID: id, connectionID: connectionID, isReady: ready,
+                             isDeletedByContact: contactStatus == "deleted")
     }
 
     /// The contact an event is about, for the given profile, if any.
@@ -74,13 +78,17 @@ nonisolated enum ConnectionWire {
         guard let root = try? object(event.payload),
               (root["user"] as? Object)?["userId"] as? Int64 == userID,
               let object = root["contact"] as? Object, let contact = contact(object) else { return nil }
-        // The engine's own "connected" event is final even if the status lags behind.
-        guard event.name == "contactConnected", !contact.isReady else { return contact }
-        return EngineContact(contactID: contact.contactID, connectionID: contact.connectionID, isReady: true)
+        var result = contact
+        // The engine's own events are final even if the status lags behind.
+        if event.name == "contactConnected" && !contact.isDeletedByContact { result = EngineContact(
+            contactID: contact.contactID, connectionID: contact.connectionID, isReady: true) }
+        if event.name == "contactDeletedByContact" { result.isDeletedByContact = true }
+        return result
     }
 
     /// Events after which the current state of connections is worth re-reading.
-    static let connectionEvents: Set<String> = ["contactConnecting", "contactConnected", "contactSndReady"]
+    static let connectionEvents: Set<String> = ["contactConnecting", "contactConnected", "contactSndReady",
+                                                "contactDeletedByContact"]
 
     static func chatsCommand(userID: Int64) -> String {
         "/_get chats \(userID) pcc=on"
@@ -95,9 +103,10 @@ nonisolated enum ConnectionWire {
         }
     }
 
-    /// Deletes a contact entirely, without notifying the other side.
-    static func deleteContactCommand(contactID: Int64) -> String {
-        "/_delete @\(contactID) full notify=off"
+    /// Deletes a contact entirely. With `notify`, the engine tells the other side, but only
+    /// once the connection is ready and active.
+    static func deleteContactCommand(contactID: Int64, notify: Bool) -> String {
+        "/_delete @\(contactID) full notify=\(notify ? "on" : "off")"
     }
 
     static func validateContactDeletion(_ reply: EngineReply) throws {

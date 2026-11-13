@@ -90,6 +90,24 @@ There is no messaging yet: tapping **Send** only clears the field, which removes
 
 The composer slides up from the bottom edge with a spring whenever a ready room appears, both when it is opened and when it becomes ready while open. The send button and the field's narrowing use the same spring. All of these become short fades with Reduce Motion.
 
+## When the other person deletes the room
+
+When the other person deletes a ready room, this room is marked as having no one else in it as soon as Hivee hears about it, whether it is open or not. Nothing changes on Home: there is no marker or alert.
+
+### Empty-room footer
+
+The composer gives way to an empty-room footer at the bottom of the screen: a short line of secondary text, “No one else is in this room”, centered above a red **Delete Room** button. The button follows the normal delete flow: the same confirmation alert, the zoom back to Home and the bubble shrinking away.
+
+The room remembers this, so it opens with the footer from then on, including after Hivee restarts. There is no way back to the composer: the room cannot be rejoined.
+
+### Animation
+
+The footer slides up from the bottom edge with the same spring as the composer whenever such a room is opened. If the room is open when the other person deletes it, the composer slides down and out while the footer slides up in its place. With Reduce Motion both fade instead.
+
+### Behind the scenes
+
+The other person's device tells the messaging engine to delete the contact and notify this side, which it only does for a ready connection. This device's engine marks the contact as deleted but keeps it, and reports it with a live update; Hivee then saves the room's new stage. Because updates can be missed while Hivee is in the background, the catch-up whenever Hivee becomes active also re-reads ready rooms and marks any whose contact was deleted. Deleting the room afterwards removes the contact on this device without notifying anyone.
+
 ## Joining from a link
 
 Tapping a Hivee invite link on a device with Hivee installed opens Hivee, after the system's own “Open in Hivee?” confirmation when the link comes from another app.
@@ -126,37 +144,25 @@ Choosing it shows a confirmation alert: “Delete “Room name”?” with the m
 
 ### Behind the scenes
 
-Deleting is immediate. The room and its connection are removed from the saved room list as soon as the user confirms, and saving finishes in the background; the room screen keeps showing the room while it zooms back, and the bubble's shrink and the gap closing on Home are only the visual follow-up. In the background the app also asks the messaging engine to delete the room's connection: its unused invitation, so its link stops working, or the contact once someone has joined, without notifying the other person. If the link is still being created, or a join is still being sent, it is deleted once it exists. If the engine cannot delete it, the deletion is reverted: the room returns to Home, keeping its link, and an alert says “Couldn’t Delete Room” with the message ““Room name” is back on Home. Try deleting it again.” There is no undo otherwise. If saving fails, the room stays deleted for the current session and the app tries saving again later; if the app ends before a later save succeeds, the room may return on the next launch.
+Deleting is immediate. The room and its connection are removed from the saved room list as soon as the user confirms, and saving finishes in the background; the room screen keeps showing the room while it zooms back, and the bubble's shrink and the gap closing on Home are only the visual follow-up. In the background the app also asks the messaging engine to delete the room's connection: its unused invitation, so its link stops working, or the contact once someone has joined. If the room is ready, the other person's device is told, and their room shows that no one else is in it; see [When the other person deletes the room](#when-the-other-person-deletes-the-room). A room that is still connecting, or one the other person has already left, is deleted without telling anyone. If the link is still being created, or a join is still being sent, it is deleted once it exists. If the engine cannot delete it, the deletion is reverted: the room returns to Home, keeping its link, and an alert says “Couldn’t Delete Room” with the message ““Room name” is back on Home. Try deleting it again.” There is no undo otherwise. If saving fails, the room stays deleted for the current session and the app tries saving again later; if the app ends before a later save succeeds, the room may return on the next launch.
 
 ## Appearance and accessibility variations
 
 - **Dark appearance:** the room color becomes darker, matching its bubble on Home; the emojis keep their own colors.
-- **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes. The composer's text grows with the system text size, and so does its five-line limit.
-- **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” or “Connecting”, and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read. The composer is a text field announced with its “Message” placeholder, and the send button as “Send”.
-- **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged. The composer and its send button fade in and out instead of sliding and springing.
-- **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass. The composer uses a frosted material in place of Liquid Glass, and the send button is a solid accent-colored circle that springs in beside the field rather than flowing out of it.
+- **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes. The composer's text grows with the system text size, and so does its five-line limit. The empty-room footer's text and button grow with it too.
+- **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” or “Connecting”, and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read. The composer is a text field announced with its “Message” placeholder, and the send button as “Send”. The empty-room footer's line is read as text, and its button as “Delete Room”.
+- **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged. The composer, its send button and the empty-room footer fade in and out instead of sliding and springing.
+- **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass. The composer uses a frosted material in place of Liquid Glass, and the send button is a solid accent-colored circle that springs in beside the field rather than flowing out of it. The footer's **Delete Room** button is a standard filled red button instead of red-tinted glass.
 
 ## Current limits
 
 There are no messages, members or room details yet; a ready room shows its background and the composer, which sends nothing. The joiner's room does not take the creator's name, emoji or color. There is no way to cancel a join that is waiting, other than deleting the room, and no failure state once a join has been sent. Connections only progress while Hivee is open on both devices. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.
 
-When the other person deletes a connected room, nothing reaches this device: the room stays ready, with no message or change, until the user deletes it too. A room cannot be rejoined after either side deletes it.
+A room cannot be rejoined after either side deletes it. If a room is deleted while it is still connecting, the other side is not told, and its room keeps the spinner until its user deletes it. The other person deleting a room only reaches this device while Hivee is open, or at the next catch-up when it becomes active.
 
 ## Proposed changes
 
 These are agreed directions, not current behavior. Messaging itself (sending, receiving and showing messages) comes first.
-
-### Empty-room footer
-
-The composer's place at the bottom of the screen will also hold an empty-room footer, when the other person has deleted the room: a short line of text, “No one else is in this room”, with a red **Delete Room** button under it. The button follows the normal delete flow: confirmation, zoom back to Home, the bubble shrinking away.
-
-Switching is a spring slide: the composer slides out and the footer slides in, live if the room is open when it happens.
-
-### When the other person deletes a room
-
-Deleting a connected room will tell the other person's device. Their room is marked as having no one else in it as soon as their app hears about it, whether from the live update or the catch-up when Hivee becomes active, but nothing changes on Home: there is no marker or alert. The change only shows when they open that room, which then has the empty-room footer in place of the composer. Earlier messages stay readable until they delete the room.
-
-If a room is deleted while it is still connecting, the other side is not told, and its room keeps the spinner until its user deletes it.
 
 ### Notes room
 

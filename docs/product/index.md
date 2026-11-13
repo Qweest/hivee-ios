@@ -12,7 +12,7 @@ The documents describe the current product, including its limitations. New ideas
 | [Saved data and privacy](saved-data-and-privacy.md) | What persists, what stays local or is shared, saving failures, data recovery, and backup limits |
 | [Appearance and accessibility](appearance-and-accessibility.md) | Shared visual rules, light/dark appearance, larger text, motion, VoiceOver, native interaction, and older-iOS surfaces |
 | [Home](home.md) | Room bubbles, creating rooms, panning, and the floating Add control |
-| [Chat room](chat-room.md) | Opening a room with the zoom transition, the room background and header, the invite link with its QR code and sharing, joining from a link, connecting, the message composer, and deleting a room; proposals for the empty-room footer and a Notes room |
+| [Chat room](chat-room.md) | Opening a room with the zoom transition, the room background and header, the invite link with its QR code and sharing, joining from a link, connecting, the message composer, the empty-room footer when the other person deletes the room, and deleting a room; a proposal for a Notes room |
 
 Shared documents describe behavior across the app. Feature documents describe how those rules apply to individual screens and components. Extend this set as the product grows, keeping proposed features separate from the current experience.
 

@@ -13,7 +13,8 @@ final class ConnectionWireTests: XCTestCase {
         XCTAssertEqual(ConnectionWire.connectCommand(userID: 1, fullLink: "simplex:/invitation#f", shortLink: nil),
                        "/_connect 1 incognito=off simplex:/invitation#f")
         XCTAssertEqual(ConnectionWire.chatsCommand(userID: 2), "/_get chats 2 pcc=on")
-        XCTAssertEqual(ConnectionWire.deleteContactCommand(contactID: 9), "/_delete @9 full notify=off")
+        XCTAssertEqual(ConnectionWire.deleteContactCommand(contactID: 9, notify: false), "/_delete @9 full notify=off")
+        XCTAssertEqual(ConnectionWire.deleteContactCommand(contactID: 9, notify: true), "/_delete @9 full notify=on")
         XCTAssertTrue(ConnectionWire.needsPlan("https://smp.example/i#a"))
         XCTAssertFalse(ConnectionWire.needsPlan("simplex:/invitation#full"))
     }
@@ -50,6 +51,17 @@ final class ConnectionWireTests: XCTestCase {
         object["activeConn"] = ["connId": Int64(7), "connStatus": "ready"]
         object["contactStatus"] = "deleted"
         XCTAssertEqual(ConnectionWire.contact(object)?.isReady, false)
+        XCTAssertEqual(ConnectionWire.contact(object)?.isDeletedByContact, true)
+    }
+
+    func testDeletedByContactEvent() {
+        // The engine sends the contact marked deleted, with its connection marked deleted too.
+        let body = #"{"user":{"userId":1},"contact":{"contactId":9,"contactStatus":"deleted","activeConn":{"connId":7,"connStatus":"deleted"}}}"#
+        XCTAssertEqual(ConnectionWire.contact(in: reply("contactDeletedByContact", body), userID: 1),
+                       EngineContact(contactID: 9, connectionID: 7, isReady: false, isDeletedByContact: true))
+        XCTAssertTrue(ConnectionWire.connectionEvents.contains("contactDeletedByContact"))
+        // A late "connected" event does not undo the deletion.
+        XCTAssertEqual(ConnectionWire.contact(in: reply("contactConnected", body), userID: 1)?.isReady, false)
     }
 
     func testEventsAreFilteredByProfileAndConnectedIsFinal() {

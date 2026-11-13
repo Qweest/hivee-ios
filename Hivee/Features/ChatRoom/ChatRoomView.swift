@@ -3,7 +3,8 @@ import SwiftUI
 
 /// A room opened from Home. There is no messaging yet: the screen shows the room's invite as a
 /// QR code with a share button, a spinner while the invite is created or someone is connecting,
-/// and nothing over the background once the room is ready. The room menu deletes the room.
+/// and the composer once the room is ready, or the empty-room footer once the other person has
+/// deleted it. The room menu deletes the room.
 struct ChatRoomView: View {
     let room: Room
     let state: RoomConnectionState
@@ -11,8 +12,8 @@ struct ChatRoomView: View {
     let prepareInvite: () async -> Void
     let deleteRoom: () -> Void
     @State private var confirmsDeletion = false
-    /// Set just after the screen appears, so the composer slides in even when the room opens
-    /// already ready.
+    /// Set just after the screen appears, so the composer or footer slides in even when the
+    /// room opens already in that state.
     @State private var hasAppeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -22,14 +23,24 @@ struct ChatRoomView: View {
             ConnectionPanel(state: state)
         }
         .bottomBar {
-            if state == .ready && hasAppeared {
+            // The composer and the footer share the bar: each slides up from the bottom edge,
+            // and switching slides one out while the other slides in.
+            switch bottomBar {
+            case .composer:
                 MessageComposer()
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .transition(barTransition)
+            case .emptyRoomFooter:
+                EmptyRoomFooter { confirmsDeletion = true }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .transition(barTransition)
+            case .none:
+                EmptyView()
             }
         }
-        .animation(Motion.spring(reduceMotion: reduceMotion), value: state == .ready && hasAppeared)
+        .animation(Motion.spring(reduceMotion: reduceMotion), value: bottomBar)
         .onAppear { hasAppeared = true }
         .navigationTitle(room.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -60,13 +71,28 @@ struct ChatRoomView: View {
         .accessibilityIdentifier("chat-room")
     }
 
+    private enum BottomBar { case none, composer, emptyRoomFooter }
+
+    private var bottomBar: BottomBar {
+        guard hasAppeared else { return .none }
+        switch state {
+        case .ready: return .composer
+        case .left: return .emptyRoomFooter
+        case .creatingInvite, .invite, .connecting: return .none
+        }
+    }
+
+    private var barTransition: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+    }
+
     private var optionsSymbol: String {
         if #available(iOS 26, *) { "ellipsis" } else { "ellipsis.circle" }
     }
 }
 
 /// A spinner while the invite is created or someone is connecting; the QR card and share button
-/// while the invite waits; nothing once the room is ready. Each change is a cross-fade on the
+/// while the invite waits; nothing once the room is ready or the other person has left. Each change is a cross-fade on the
 /// shared no-bounce spring.
 private struct ConnectionPanel: View {
     let state: RoomConnectionState
@@ -94,7 +120,7 @@ private struct ConnectionPanel: View {
             case .connecting:
                 GlassActivityIndicator(label: "Connecting")
                     .transition(.opacity)
-            case .ready:
+            case .ready, .left:
                 EmptyView()
             }
         }
@@ -179,14 +205,15 @@ private func previewRoomScreen(_ state: RoomConnectionState, room: Room = previe
     }
 }
 
-/// Walks through the creator's states: creating the link, the link, someone joining, ready.
+/// Walks through the creator's states: creating the link, the link, someone joining, ready,
+/// and the other person deleting the room.
 private struct ConnectionStatesPreview: View {
     @State private var state = RoomConnectionState.creatingInvite
 
     var body: some View {
         previewRoomScreen(state, room: previewRoom(1))
             .task {
-                let steps: [RoomConnectionState] = [.invite(previewInvite), .connecting, .ready, .creatingInvite]
+                let steps: [RoomConnectionState] = [.invite(previewInvite), .connecting, .ready, .left, .creatingInvite]
                 while !Task.isCancelled {
                     for step in steps {
                         try? await Task.sleep(for: .seconds(2))
@@ -201,6 +228,8 @@ private struct ConnectionStatesPreview: View {
 #Preview("Invite") { previewRoomScreen(.invite(previewInvite)) }
 #Preview("Connecting") { previewRoomScreen(.connecting) }
 #Preview("Ready") { previewRoomScreen(.ready) }
+#Preview("Other person left") { previewRoomScreen(.left) }
+#Preview("Other person left, dark") { previewRoomScreen(.left, room: previewRoom(2)).preferredColorScheme(.dark) }
 #Preview("All states, cycling") { ConnectionStatesPreview() }
 #Preview("Dark") { previewRoomScreen(.invite(previewInvite), room: previewRoom(2)).preferredColorScheme(.dark) }
 #Preview("Long name / large text") {

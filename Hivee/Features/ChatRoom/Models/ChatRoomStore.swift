@@ -10,6 +10,8 @@ enum RoomConnectionState: Equatable {
     /// Someone is joining, or this device is joining someone: both sides wait.
     case connecting
     case ready
+    /// The other person deleted the room: the composer gives way to the empty-room footer.
+    case left
 }
 
 /// Something that went wrong in the background, to explain with an alert.

@@ -10,6 +10,8 @@ struct RoomConnection: Codable, Equatable {
         /// Someone used the invite, or this device joined someone: the handshake is running.
         case connecting
         case ready
+        /// The other person deleted the room. It stays until this side deletes it too.
+        case left
     }
 
     let userID: Int64
@@ -162,20 +164,30 @@ final class RoomService: ObservableObject {
         }
     }
 
-    /// Re-reads every contact, so changes missed while the app was suspended still arrive.
+    /// Re-reads every contact, so changes missed while the app was suspended still arrive,
+    /// including the other person deleting a ready room.
     private func catchUp(userID: Int64) async {
-        guard records.contains(where: { $0.connection.map { $0.stage != .ready } ?? false }),
+        guard records.contains(where: { $0.connection.map { $0.stage != .left } ?? false }),
               let reply = try? await runtime.command(ConnectionWire.chatsCommand(userID: userID)),
               let contacts = try? ConnectionWire.contacts(inChats: reply) else { return }
         for contact in contacts { apply(contact, userID: userID) }
     }
 
-    /// Moves a room forward when its connection becomes a contact or the contact becomes ready.
+    /// Moves a room forward when its connection becomes a contact or the contact becomes ready,
+    /// and marks it left when the other person deleted it.
     private func apply(_ contact: EngineContact, userID: Int64) {
         guard let record = records.first(where: {
             guard let connection = $0.connection, connection.userID == userID else { return false }
             return connection.contactID == contact.contactID || connection.connectionID == contact.connectionID
-        }), let connection = record.connection, connection.stage != .ready else { return }
+        }), let connection = record.connection, connection.stage != .left else { return }
+        if contact.isDeletedByContact {
+            update(record.room.id) {
+                $0.connection?.contactID = contact.contactID
+                $0.connection?.stage = .left
+            }
+            return
+        }
+        guard connection.stage != .ready else { return }
         update(record.room.id) {
             $0.connection?.contactID = contact.contactID
             $0.connection?.stage = contact.isReady ? .ready : .connecting
@@ -186,7 +198,8 @@ final class RoomService: ObservableObject {
 
     /// Optimistic: the room's data is deleted and saved at once, and its bubble's removal on
     /// Home is driven separately by navigation. Its engine connection is deleted in the
-    /// background; if the engine refuses, the room comes back and a problem is reported.
+    /// background, telling the other person if the room is ready; if the engine refuses, the
+    /// room comes back and a problem is reported.
     func deleteRoom(_ id: UUID) {
         guard let index = records.firstIndex(where: { $0.room.id == id }) else { return }
         let record = records.remove(at: index)
@@ -201,8 +214,11 @@ final class RoomService: ObservableObject {
             do {
                 _ = try await readyProfile()
                 if let contactID = connection.contactID {
-                    try ConnectionWire.validateContactDeletion(
-                        try await runtime.command(ConnectionWire.deleteContactCommand(contactID: contactID)))
+                    // Only a ready room tells the other person; the engine could not deliver it
+                    // earlier, and a room they already left has no one to tell.
+                    let command = ConnectionWire.deleteContactCommand(contactID: contactID,
+                                                                       notify: connection.stage == .ready)
+                    try ConnectionWire.validateContactDeletion(try await runtime.command(command))
                 } else {
                     try InviteWire.validateDeletion(
                         try await runtime.command(InviteWire.deleteCommand(connectionID: connection.connectionID)))
@@ -236,6 +252,7 @@ final class RoomService: ObservableObject {
         case .invited: state = .invite(InviteLink.shareURL(for: record.connection!.link))
         case .connecting: state = .connecting
         case .ready: state = .ready
+        case .left: state = .left
         }
         chatRooms.setState(state, for: record.room.id)
     }
