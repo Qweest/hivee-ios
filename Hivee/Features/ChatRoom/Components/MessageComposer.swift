@@ -34,9 +34,10 @@ struct MessageComposer: View {
     }
 
     /// On iOS 26 the glass container morphs the button's glass out of the field's on its own; a
-    /// scale on top of it made the button grow from its bottom-trailing corner instead.
+    /// scale on top of it made the button grow from its bottom-trailing corner instead. Removal
+    /// still needs a transition, a fade, so the button stays long enough to merge back.
     private var sendTransition: AnyTransition {
-        if #available(iOS 26, *) { return .identity }
+        if #available(iOS 26, *) { return .asymmetric(insertion: .identity, removal: .opacity) }
         return reduceMotion ? .opacity : .scale.combined(with: .opacity)
     }
 

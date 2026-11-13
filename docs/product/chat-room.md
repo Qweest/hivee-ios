@@ -82,7 +82,7 @@ The composer is a native text field with the placeholder “Message”, on a rou
 
 ### Send button
 
-As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. On iOS 26 the button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; it melts back into the field's edge as it goes. Clearing the field removes the button the same way.
+As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. On iOS 26 the button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way.
 
 There is no messaging yet: tapping **Send** only clears the field, which removes the button. Nothing is sent and nothing is saved, and the field is empty again whenever the room is reopened.
 
