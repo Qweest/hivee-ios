@@ -59,6 +59,8 @@ Nothing is saved for a failed attempt, so the next open tries again with the spi
 
 The QR code is black on a white rounded plate inside the glass card, so it scans well over any room color and in dark appearance. It encodes the same link the share button shares.
 
+The card and the button sit in the middle of the room, in the same place as the spinner bubble, which sits underneath them. Changing between the spinner and the invite is a cross-fade in place: neither moves the other. When they do not fit, as in landscape on a phone or with very large text, the room scrolls so the share button can always be reached.
+
 **Share invitation** is the system share button: a capsule with a share icon and a white label, filled with the app's accent color (currently the system blue, until Hivee has its own accent color). It opens the system share sheet with the link. The link is a Hivee link that carries the messaging engine's invitation inside it. It opens Hivee when tapped on a device with Hivee installed, and joins the room there.
 
 ### Behind the scenes
@@ -88,7 +90,7 @@ Tapping **Send** sends the message, clears the field and removes the button; see
 
 ### Animation
 
-The composer slides up from the bottom edge with a spring whenever a ready room appears, both when it is opened and when it becomes ready while open. The send button and the field's narrowing use the same spring. All of these become short fades with Reduce Motion.
+The composer slides up from the bottom edge with a spring whenever a ready room appears, both when it is opened and when it becomes ready while open. Only the composer moves: it takes its place from the start, so the messages above it stay still while it slides in. The send button and the field's narrowing use the same spring. All of these become short fades with Reduce Motion.
 
 ## When the other person deletes the room
 
@@ -102,7 +104,7 @@ The conversation stays readable above the footer. The room remembers this, so it
 
 ### Animation
 
-The footer slides up from the bottom edge with the same spring as the composer whenever such a room is opened. If the room is open when the other person deletes it, the composer slides down and out while the footer slides up in its place; anything typed in the field is discarded with it, and the keyboard goes away. With Reduce Motion both fade instead.
+The footer slides up from the bottom edge with the same spring as the composer whenever such a room is opened, without moving the conversation above it. If the room is open when the other person deletes it, the composer slides down and out while the footer slides up in its place; anything typed in the field is discarded with it, and the keyboard goes away. With Reduce Motion both fade instead.
 
 ### Behind the scenes
 

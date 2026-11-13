@@ -74,4 +74,27 @@ struct DemoHomePreview: View {
     }
 }
 
+/// Made-up conversations for previews: alternating senders, short and wrapping messages, and
+/// the last one failed.
+enum DemoMessages {
+    private static let lines = [
+        "Hey! Is this the room?", "Yes, welcome 👋", "It's just us two in here",
+        "Nice and quiet. Did you see the photos from the weekend? The light by the lake was unreal, I still can't believe how it turned out.",
+        "Not yet, send them over", "Will do tonight", "Also, are we still on for Thursday?",
+        "Thursday works. Same place as last time, or somewhere new? I'm open to anything as long as there's good coffee.",
+        "Same place 😄", "Perfect",
+    ]
+    private static let failedLine = "This one didn't go through"
+
+    static func conversation(count: Int = lines.count + 1) -> [ChatMessage] {
+        let start = Date(timeIntervalSince1970: 1_794_564_000)
+        return (0..<count).map { index in
+            let isLast = index == count - 1 && count > 1
+            return .stored(itemID: Int64(index), isOutgoing: isLast || index % 3 != 1,
+                           text: isLast ? failedLine : lines[index % lines.count],
+                           date: start.addingTimeInterval(Double(index) * 60), isFailed: isLast)
+        }
+    }
+}
+
 #endif

@@ -21,7 +21,7 @@ A message that is still on its way looks the same as any other: the messaging en
 
 ### A message that failed
 
-A failed message stays where it is, washed with red from its bottom edge upward. The wash also covers the text, but lightly enough that the text stays readable. On the accent-colored bubble the red and blue blend into a purple tone.
+A failed message stays where it is, and a red wash fades in over it from its bottom edge upward. The wash also covers the text, but lightly enough that the text stays readable. On the accent-colored bubble the red and blue blend into a purple tone.
 
 ## Long-press menu
 
@@ -35,10 +35,12 @@ Both your own and the other person's messages have Copy and Delete.
 
 ## Reading and scrolling
 
-Opening a room shows its latest messages, starting at the newest one at the bottom, without scrolling through the conversation. The list scrolls natively, and messages pass softly under the composer and the header.
+Opening a room shows its latest messages, starting at the newest one at the bottom, without scrolling through the conversation: when the history arrives a moment after the room opens, the list fills in already at its end, with no scroll animation. The list scrolls natively, and messages pass softly under the composer and the header.
 
-- **A new message from the other person** comes into view if you are at or near the bottom; if you have scrolled up to read, the list stays where you are.
-- **A message you send** always scrolls the list to the bottom.
+- **A new message from the other person** scrolls smoothly into view if you are at or near the bottom; if you have scrolled up to read, the list stays where you are.
+- **A message you send** always scrolls the list smoothly to the bottom.
+
+A short conversation sits at the bottom, just above the composer.
 
 New messages simply appear in the list, without an entrance animation.
 
@@ -57,7 +59,7 @@ Sending hands the text to the engine, which delivers it through the relay server
 - **Dark appearance:** the other person's bubbles turn dark gray with light text; yours keep the accent color with white text.
 - **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
 - **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
-- **Reduce Motion:** there is no message animation to reduce; scrolling follows the system setting.
+- **Reduce Motion:** the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
 - **Older iOS:** the same solid bubbles and native scrolling, without the soft fade under the header and composer.
 
 ## Current limits

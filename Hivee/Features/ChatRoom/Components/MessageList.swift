@@ -1,46 +1,69 @@
 #if os(iOS)
 import SwiftUI
 
-/// The room's messages, oldest at the top, opening at the newest. A new message comes into view
+/// The room's one scroll view: its messages, oldest at the top, opening at the newest. Without
+/// messages it shows the given placeholder instead (the invite or a spinner), centered in the
+/// visible area and scrolling only when it does not fit. A new message scrolls smoothly into view
 /// when the list is already near the bottom; the user's own sends always scroll to it, and
 /// anyone reading further up stays where they are.
-struct MessageList: View {
+struct MessageList<Placeholder: View>: View {
     let messages: [ChatMessage]
     var retry: (ChatMessage) -> Void = { _ in }
     var delete: (ChatMessage) -> Void = { _ in }
+    @ViewBuilder var placeholder: Placeholder
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var isNearBottom = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Metrics {
-        static let sameSenderSpacing: CGFloat = 4
-        static let newSenderSpacing: CGFloat = 12
-        static let margin: CGFloat = 12
-        /// How close to the bottom still counts as being at the latest messages.
-        static let nearBottom: CGFloat = 80
-    }
+    private typealias Metrics = MessageListMetrics
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
-                    MessageBubble(message: message, retry: { retry(message) }, delete: { delete(message) })
-                        .padding(.top, spacing(before: index))
+            if messages.isEmpty {
+                // One fixed layer the size of the visible room: what the placeholder shows is
+                // centered in it and cannot change its size, so a cross-fade never shifts
+                // anything. Content taller than the room (landscape, large text) grows the layer
+                // and scrolls.
+                ZStack {
+                    Color.clear.containerRelativeFrame([.horizontal, .vertical])
+                    placeholder
                 }
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                        MessageBubble(message: message, retry: { retry(message) }, delete: { delete(message) })
+                            .padding(.top, spacing(before: index))
+                    }
+                }
+                .padding(Metrics.margin)
             }
-            .padding(Metrics.margin)
         }
         .scrollPosition($position)
-        .defaultScrollAnchor(.bottom)
+        // Content that fits sits centered when it is the placeholder and at the bottom when it is
+        // a short conversation; the list always opens at its end.
+        .defaultScrollAnchor(messages.isEmpty ? .center : .bottom, for: .alignment)
+        .defaultScrollAnchor(.bottom, for: .initialOffset)
+        // Messages load after the room opens, and a long lazy list refines its height as rows are
+        // measured: keep the end in place through both, so the room opens at the newest message.
+        // Only messages are pinned to the bottom; the placeholder stays centered.
+        .defaultScrollAnchor(messages.isEmpty ? .center : .bottom, for: .sizeChanges)
+        // Content that fits, such as the invite or a short conversation, stays still.
+        .scrollBounceBehavior(.basedOnSize)
+        .softEdges()
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.visibleRect.maxY >= geometry.contentSize.height - Metrics.nearBottom
         } action: { _, near in
             isNearBottom = near
         }
-        .onChange(of: messages.last?.id) { _, _ in
-            guard let last = messages.last else { return }
+        .onChange(of: messages.last?.id) { previous, _ in
+            // The first fill (history arriving after the room opens) is not a new message: the
+            // bottom anchor shows its end at once, without a scroll animation.
+            guard previous != nil, let last = messages.last else { return }
             // A message written here and not stored yet is one the user just sent.
             if (last.isOutgoing && last.itemID == nil) || isNearBottom {
-                position.scrollTo(edge: .bottom)
+                withAnimation(Motion.gentle(reduceMotion: reduceMotion)) {
+                    position.scrollTo(edge: .bottom)
+                }
             }
         }
     }
@@ -52,24 +75,41 @@ struct MessageList: View {
     }
 }
 
+private extension View {
+    /// Content blurs softly under the header and under the composer or footer on iOS 26.
+    @ViewBuilder
+    func softEdges() -> some View {
+        if #available(iOS 26, *) {
+            scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+        } else {
+            self
+        }
+    }
+}
+
+private enum MessageListMetrics {
+    static let sameSenderSpacing: CGFloat = 4
+    static let newSenderSpacing: CGFloat = 12
+    static let margin: CGFloat = 12
+    /// How close to the bottom still counts as being at the latest messages.
+    static let nearBottom: CGFloat = 80
+}
+
 #if DEBUG
 private struct MessageListPreview: View {
     let count: Int
 
     var body: some View {
-        let start = Date(timeIntervalSince1970: 1_794_564_000)
-        let messages = (0..<count).map { index in
-            ChatMessage.stored(itemID: Int64(index), isOutgoing: index % 3 == 0,
-                               text: index % 5 == 0 ? "A longer message that wraps onto a second line, number \(index)" : "Message \(index)",
-                               date: start.addingTimeInterval(Double(index) * 60), isFailed: index == count - 1 && count > 1)
+        // Without messages the placeholder shows centered, as the room's spinner does.
+        MessageList(messages: DemoMessages.conversation(count: count)) {
+            GlassActivityIndicator(label: "Loading")
         }
-        MessageList(messages: messages)
             .background(BubbleAppearance.color(index: 2, dark: false).ignoresSafeArea())
     }
 }
 
 #Preview("Conversation") { MessageListPreview(count: 40) }
-#Preview("Empty") { MessageListPreview(count: 0) }
+#Preview("Empty, with placeholder") { MessageListPreview(count: 0) }
 #Preview("Dark") { MessageListPreview(count: 40).preferredColorScheme(.dark) }
 #Preview("Large text") { MessageListPreview(count: 40).environment(\.dynamicTypeSize, .accessibility3) }
 #endif

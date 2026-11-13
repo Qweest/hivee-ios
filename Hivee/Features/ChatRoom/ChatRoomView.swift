@@ -14,39 +14,36 @@ struct ChatRoomView: View {
     let prepareInvite: () async -> Void
     let deleteRoom: () -> Void
     @State private var confirmsDeletion = false
-    /// Set just after the screen appears, so the composer or footer slides in even when the
-    /// room opens already in that state.
-    @State private var hasAppeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            RoomBackground(room: room)
-            if isConnected {
-                MessageList(messages: messages, retry: actions.retry, delete: actions.delete)
-            }
+        // The whole room is one scroll view: the invite or spinner while connecting, the
+        // messages once connected. The bottom bar sits on it, so on iOS 26 content blurs softly
+        // under the composer or footer, as it does under the header, and an invite that does not
+        // fit (landscape, large text) scrolls instead of being cut off.
+        MessageList(messages: isConnected ? messages : [], retry: actions.retry, delete: actions.delete) {
             ConnectionPanel(state: state)
         }
         .bottomBar {
-            // The composer and the footer share the bar: each slides up from the bottom edge,
-            // and switching slides one out while the other slides in.
             switch bottomBar {
             case .composer:
                 MessageComposer(send: actions.send)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
-                    .transition(barTransition)
+                    .slidesUpOnAppear()
+                    .transition(barRemoval)
             case .emptyRoomFooter:
                 EmptyRoomFooter { confirmsDeletion = true }
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
-                    .transition(barTransition)
+                    .slidesUpOnAppear()
+                    .transition(barRemoval)
             case .none:
                 EmptyView()
             }
         }
+        .background { RoomBackground(room: room) }
         .animation(Motion.spring(reduceMotion: reduceMotion), value: bottomBar)
-        .onAppear { hasAppeared = true }
         .navigationTitle(room.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -85,7 +82,6 @@ struct ChatRoomView: View {
     private enum BottomBar { case none, composer, emptyRoomFooter }
 
     private var bottomBar: BottomBar {
-        guard hasAppeared else { return .none }
         switch state {
         case .ready: return .composer
         case .left: return .emptyRoomFooter
@@ -93,8 +89,11 @@ struct ChatRoomView: View {
         }
     }
 
-    private var barTransition: AnyTransition {
-        reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)
+    /// Leaving slides down out of view; arriving is handled by `slidesUpOnAppear`, which also
+    /// covers a room that opens already connected.
+    private var barRemoval: AnyTransition {
+        .asymmetric(insertion: .identity,
+                    removal: reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
 
     private var optionsSymbol: String {
@@ -103,8 +102,9 @@ struct ChatRoomView: View {
 }
 
 /// A spinner while the invite is created or someone is connecting; the QR card and share button
-/// while the invite waits; nothing once the room is ready or the other person has left. Each change is a cross-fade on the
-/// shared no-bounce spring.
+/// while the invite waits; nothing once the room is ready or the other person has left. Each change
+/// is a cross-fade on the shared no-bounce spring. Each is centered on its own in the same place,
+/// the spinner underneath the card, so neither pushes the other while they cross-fade.
 private struct ConnectionPanel: View {
     let state: RoomConnectionState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -119,6 +119,7 @@ private struct ConnectionPanel: View {
             case .creatingInvite:
                 GlassActivityIndicator(label: "Creating invite link")
                     .transition(.opacity)
+                    .zIndex(0)
             case .invite(let url):
                 // Zero blend spacing: the card and the button stay separate glass.
                 GlassGroup(spacing: 0) {
@@ -128,9 +129,11 @@ private struct ConnectionPanel: View {
                     }
                 }
                 .transition(.opacity)
+                .zIndex(1)
             case .connecting:
                 GlassActivityIndicator(label: "Connecting")
                     .transition(.opacity)
+                    .zIndex(0)
             case .ready, .left:
                 EmptyView()
             }
@@ -149,7 +152,28 @@ private extension ConnectionPanel {
     }
 }
 
+/// Slides the bar up into place from below and fades it in when it appears. Only the drawing
+/// moves: the bar takes its space from the first frame, so the content above it does not shift.
+private struct SlideUpOnAppear: ViewModifier {
+    @State private var isShown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let shown = isShown, reduceMotion = reduceMotion
+        content
+            .visualEffect { effect, proxy in
+                effect.offset(y: shown || reduceMotion ? 0 : proxy.size.height)
+            }
+            .opacity(isShown ? 1 : 0)
+            .onAppear {
+                withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isShown = true }
+            }
+    }
+}
+
 private extension View {
+    func slidesUpOnAppear() -> some View { modifier(SlideUpOnAppear()) }
+
     /// A bar pinned to the bottom edge that insets the content above it: with the system's scroll
     /// edge effect on iOS 26, a plain inset on older versions.
     @ViewBuilder
@@ -210,16 +234,7 @@ private func previewRoom(_ index: Int = 0, name: String? = nil) -> Room {
                 emoji: fixture.emoji, paletteIndex: fixture.paletteIndex)
 }
 
-private let previewMessages: [ChatMessage] = {
-    let start = Date(timeIntervalSince1970: 1_794_564_000)
-    let lines: [(Bool, String)] = [(false, "Hey! Is this the room?"), (true, "Yes, welcome 👋"),
-                                   (true, "It's just us two in here"), (false, "Nice and quiet"),
-                                   (true, "This one didn't go through")]
-    return lines.enumerated().map { index, line in
-        .stored(itemID: Int64(index), isOutgoing: line.0, text: line.1,
-                date: start.addingTimeInterval(Double(index) * 60), isFailed: index == lines.count - 1)
-    }
-}()
+private let previewMessages = DemoMessages.conversation()
 
 private func previewRoomScreen(_ state: RoomConnectionState, room: Room = previewRoom(),
                                messages: [ChatMessage] = []) -> some View {
@@ -228,13 +243,13 @@ private func previewRoomScreen(_ state: RoomConnectionState, room: Room = previe
     }
 }
 
-/// Walks through the creator's states: creating the link, the link, someone joining, ready,
-/// and the other person deleting the room.
+/// Walks through the creator's states: creating the link, the link, someone joining, ready
+/// with a conversation, and the other person deleting the room.
 private struct ConnectionStatesPreview: View {
     @State private var state = RoomConnectionState.creatingInvite
 
     var body: some View {
-        previewRoomScreen(state, room: previewRoom(1))
+        previewRoomScreen(state, room: previewRoom(1), messages: previewMessages)
             .task {
                 let steps: [RoomConnectionState] = [.invite(previewInvite), .connecting, .ready, .left, .creatingInvite]
                 while !Task.isCancelled {
@@ -252,6 +267,7 @@ private struct ConnectionStatesPreview: View {
 #Preview("Connecting") { previewRoomScreen(.connecting) }
 #Preview("Ready, empty") { previewRoomScreen(.ready) }
 #Preview("Conversation") { previewRoomScreen(.ready, messages: previewMessages) }
+#Preview("Long conversation") { previewRoomScreen(.ready, messages: DemoMessages.conversation(count: 150)) }
 #Preview("Conversation, dark / large text") {
     previewRoomScreen(.ready, room: previewRoom(2), messages: previewMessages)
         .preferredColorScheme(.dark)

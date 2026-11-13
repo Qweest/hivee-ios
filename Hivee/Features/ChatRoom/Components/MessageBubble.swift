@@ -9,6 +9,7 @@ struct MessageBubble: View {
     let message: ChatMessage
     var retry: () -> Void = {}
     var delete: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Metrics {
         static let cornerRadius: CGFloat = 18
@@ -38,13 +39,14 @@ struct MessageBubble: View {
             .padding(.vertical, 9)
             .background(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground), in: shape)
             .overlay {
-                if message.isFailed {
-                    // Over the text too, but light enough to keep it readable.
-                    LinearGradient(colors: [.red.opacity(Metrics.failedWash), .red.opacity(0)],
-                                   startPoint: .bottom, endPoint: .top)
-                        .clipShape(shape)
-                        .allowsHitTesting(false)
-                }
+                // Over the text too, but light enough to keep it readable. Fades in when a
+                // message fails while on screen.
+                LinearGradient(colors: [.red.opacity(Metrics.failedWash), .red.opacity(0)],
+                               startPoint: .bottom, endPoint: .top)
+                    .clipShape(shape)
+                    .opacity(message.isFailed ? 1 : 0)
+                    .animation(Motion.gentle(reduceMotion: reduceMotion), value: message.isFailed)
+                    .allowsHitTesting(false)
             }
             .contentShape(.contextMenuPreview, shape)
             .contextMenu {
