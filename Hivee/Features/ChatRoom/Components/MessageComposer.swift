@@ -6,6 +6,8 @@ import SwiftUI
 /// without surrounding spaces and new lines, and clears the field.
 struct MessageComposer: View {
     var send: (String) -> Void = { _ in }
+    /// Whether the field is being edited; the room sets it to false to close the keyboard.
+    @Binding var isFocused: Bool
     @State private var text = ""
     @Namespace private var glass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,7 +47,7 @@ struct MessageComposer: View {
     /// The system text view with its insets inside its scrolling area, so long text scrolls to
     /// the glass edge; the placeholder sits where the first line starts.
     private var field: some View {
-        ComposerTextView(text: $text, placeholder: Self.placeholder, insets: Metrics.textInsets,
+        ComposerTextView(text: $text, isFocused: $isFocused, placeholder: Self.placeholder, insets: Metrics.textInsets,
                          minHeight: Metrics.minHeight, maxLines: Metrics.maxLines)
             .overlay(alignment: .topLeading) {
                 // Hides with the first character, without joining the send button's spring.
@@ -102,10 +104,12 @@ private extension View {
 
 #if DEBUG
 private struct ComposerPreview: View {
+    @State private var isFocused = false
+
     var body: some View {
         VStack {
             Spacer()
-            MessageComposer().padding(.horizontal, 12).padding(.bottom, 8)
+            MessageComposer(isFocused: $isFocused).padding(.horizontal, 12).padding(.bottom, 8)
         }
         .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
     }

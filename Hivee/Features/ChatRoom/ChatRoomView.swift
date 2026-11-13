@@ -15,6 +15,7 @@ struct ChatRoomView: View {
     let prepareInvite: () async -> Void
     let deleteRoom: () -> Void
     @State private var confirmsDeletion = false
+    @State private var isComposerFocused = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -25,10 +26,14 @@ struct ChatRoomView: View {
         MessageList(messages: isConnected ? messages : [], newMessageCount: newMessageCount, retry: actions.retry, delete: actions.delete) {
             ConnectionPanel(state: state)
         }
+        // A tap anywhere on the room, messages included, closes the keyboard. It runs alongside
+        // other gestures, so scrolling, long-press menus and buttons work as before; the bar
+        // below is outside it, so tapping the composer keeps typing.
+        .simultaneousGesture(TapGesture().onEnded { isComposerFocused = false })
         .bottomBar {
             switch bottomBar {
             case .composer:
-                MessageComposer(send: actions.send)
+                MessageComposer(send: actions.send, isFocused: $isComposerFocused)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
                     .slidesUpOnAppear()

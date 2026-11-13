@@ -9,6 +9,8 @@ import UIKit
 /// `maxLines` lines, then scrolls.
 struct ComposerTextView: UIViewRepresentable {
     @Binding var text: String
+    /// Whether the field is being edited; set it to false to close the keyboard.
+    @Binding var isFocused: Bool
     let placeholder: String
     let insets: EdgeInsets
     let minHeight: CGFloat
@@ -37,6 +39,10 @@ struct ComposerTextView: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
         if view.text != text { view.text = text }
+        if !isFocused && view.isFirstResponder {
+            // Outside the view update, where UIKit can end editing safely.
+            DispatchQueue.main.async { view.resignFirstResponder() }
+        }
         if context.coordinator.dynamicTypeSize != dynamicTypeSize {
             context.coordinator.dynamicTypeSize = dynamicTypeSize
             view.invalidateIntrinsicContentSize()
@@ -65,6 +71,15 @@ struct ComposerTextView: UIViewRepresentable {
 
         func textViewDidChange(_ view: UITextView) {
             parent.text = view.text
+        }
+
+        func textViewDidBeginEditing(_ view: UITextView) {
+            if !parent.isFocused { parent.isFocused = true }
+        }
+
+        /// Also called when the keyboard is dragged away or the room closes it.
+        func textViewDidEndEditing(_ view: UITextView) {
+            if parent.isFocused { parent.isFocused = false }
         }
     }
 }

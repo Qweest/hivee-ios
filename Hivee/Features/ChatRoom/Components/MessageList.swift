@@ -41,6 +41,8 @@ struct MessageList<Placeholder: View>: View {
             }
         }
         .scrollPosition($position)
+        // Dragging the messages down pulls the keyboard down with the finger, as in Messages.
+        .scrollDismissesKeyboard(.interactively)
         // Content that fits sits centered when it is the placeholder and at the bottom when it is
         // a short conversation; the list always opens at its end.
         .defaultScrollAnchor(messages.isEmpty ? .center : .bottom, for: .alignment)
