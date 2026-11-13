@@ -15,6 +15,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Chat room background | The room's color filling the screen, with its emoji scattered at random sizes, softly blurred |
 | Chat room name | Room name on a glass pill in the center of the header |
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
+| Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
 
 ## Light and dark appearance
 
@@ -28,7 +29,7 @@ Home's room circles, emojis and the Add symbol keep their sizes rather than foll
 
 ## Motion
 
-Animation explains a change of position: a new room emerges from Add and nearby rooms make space. [Home](home.md) describes the full interaction.
+Animation explains a change of position: a new room emerges from Add and nearby rooms make space. Movement across the chat room shares one spring, so things that slide, grow or appear feel the same everywhere; Home's honeycomb keeps its own, separately tuned springs. [Home](home.md) describes the full interaction.
 
 | Interaction | Ordinary presentation | Reduce Motion |
 | --- | --- | --- |
@@ -38,6 +39,8 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Invite link appearing | The spinner bubble fades out as the QR card and share button fade in together, at their final size and place | The same fades |
 | Someone joining, and the connection completing | The QR card and share button fade out as the spinner bubble fades in; later the spinner fades out | The same fades |
 | Joining from a link | A new bubble pops out of Add, then the room zooms open out of it | The bubble appears without travel; the room opens with standard navigation |
+| Composer appearing | Slides up from the bottom with a spring | Fades in |
+| Send button appearing and leaving | Springs in beside the field as the field narrows; on iOS 26 its glass flows out of the field | Fades |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.
@@ -61,7 +64,7 @@ Starting to pan Home on top of a room or Add cancels the tap, so scrolling never
 
 ## Older iOS versions
 
-On iOS 26 and later, Add, the chat room's name pill, the invite card and the share button use Liquid Glass. On older supported versions, a material surface replaces them in the same shape. Room bubbles and chat room backgrounds are nonglass on both.
+On iOS 26 and later, Add, the chat room's name pill, the invite card, the share button, the composer and its send button use Liquid Glass. On older supported versions, a material surface replaces them in the same shape. Room bubbles and chat room backgrounds are nonglass on both.
 
 ## Behind the scenes
 

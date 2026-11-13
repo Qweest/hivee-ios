@@ -70,9 +70,25 @@ The messaging engine creates the one-time invitation with the device's messaging
 When the other person opens the link, the creator's room changes on its own, whether it is open or not:
 
 1. **Connecting:** the QR card and share button fade out and the same round glass spinner fades in, with no text. VoiceOver announces it as “Connecting”. The link is used up at this point.
-2. **Ready:** once the connection is complete, the spinner fades out and nothing replaces it yet; the room is ready for messaging, which is not available yet.
+2. **Ready:** once the connection is complete, the spinner fades out and the message composer slides up from the bottom of the screen with a spring; see [Composer](#composer).
 
-These changes are the same plain fades. The room remembers its stage, so reopening it later shows the spinner or the ready room, not the old QR code.
+The room remembers its stage, so reopening it later shows the spinner or the ready room with its composer, not the old QR code.
+
+## Composer
+
+A ready room has a composer pinned to the bottom of the screen, just above the home indicator, or above the keyboard while typing. On iOS 26 the room's content can scroll softly under it, the way it does under the header.
+
+The composer is a native text field with the placeholder “Message”, on a rounded Liquid Glass shape that spans the width of the screen. There is nothing to its left. Return adds a new line rather than sending. The field grows with the text up to about five lines, then scrolls; long text scrolls right up to the field's rounded edge rather than stopping short of it, and it follows new text as it is typed. Tapping anywhere on the field, including its padding, starts typing.
+
+### Send button
+
+As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. On iOS 26 the button's glass flows out of the field's glass as it appears and back into it as it goes. Clearing the field removes the button the same way.
+
+There is no messaging yet: tapping **Send** only clears the field, which removes the button. Nothing is sent and nothing is saved, and the field is empty again whenever the room is reopened.
+
+### Animation
+
+The composer slides up from the bottom edge with a spring whenever a ready room appears, both when it is opened and when it becomes ready while open. The send button and the field's narrowing use the same spring. All of these become short fades with Reduce Motion.
 
 ## Joining from a link
 
@@ -81,7 +97,7 @@ Tapping a Hivee invite link on a device with Hivee installed opens Hivee, after 
 1. A new room bubble with a fresh random name, emoji and color pops out of Add on Home, and Home settles on it. Its appearance is independent of the creator's room.
 2. A moment later the room zooms open out of that bubble, as if it had been tapped.
 3. The room shows the round glass spinner, with no text, while the two devices connect. VoiceOver announces it as “Connecting”.
-4. Once the connection is complete, the spinner fades out and the room is ready.
+4. Once the connection is complete, the spinner fades out and the composer slides up; the room is ready.
 
 This works whether Hivee was already running or the link launched it; on a cold launch the room appears once the app has started.
 
@@ -115,33 +131,30 @@ Deleting is immediate. The room and its connection are removed from the saved ro
 ## Appearance and accessibility variations
 
 - **Dark appearance:** the room color becomes darker, matching its bubble on Home; the emojis keep their own colors.
-- **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes.
-- **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” or “Connecting”, and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read.
-- **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged.
-- **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass.
+- **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes. The composer's text grows with the system text size, and so does its five-line limit.
+- **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” or “Connecting”, and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read. The composer is a text field announced with its “Message” placeholder, and the send button as “Send”.
+- **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged. The composer and its send button fade in and out instead of sliding and springing.
+- **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass. The composer uses a frosted material in place of Liquid Glass, and the send button is a solid accent-colored circle that springs in beside the field rather than flowing out of it.
 
 ## Current limits
 
-There are no messages, composer, members or room details yet; a ready room shows only its background. The joiner's room does not take the creator's name, emoji or color. There is no way to cancel a join that is waiting, other than deleting the room, and no failure state once a join has been sent. Connections only progress while Hivee is open on both devices. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.
+There are no messages, members or room details yet; a ready room shows its background and the composer, which sends nothing. The joiner's room does not take the creator's name, emoji or color. There is no way to cancel a join that is waiting, other than deleting the room, and no failure state once a join has been sent. Connections only progress while Hivee is open on both devices. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.
 
 When the other person deletes a connected room, nothing reaches this device: the room stays ready, with no message or change, until the user deletes it too. A room cannot be rejoined after either side deletes it.
 
 ## Proposed changes
 
-These are agreed directions, not current behavior.
+These are agreed directions, not current behavior. Messaging itself (sending, receiving and showing messages) comes first.
 
-### Bottom bar: composer or “No one else is in this room”
+### Empty-room footer
 
-A ready room will gain a bottom bar pinned above the home indicator, in the system's native style for chat footers: on iOS 26 the room's content scrolls softly under it, as it does under the header; on iOS 18 it sits on the same plain inset without that effect. The bar holds one of two things:
+The composer's place at the bottom of the screen will also hold an empty-room footer, when the other person has deleted the room: a short line of text, “No one else is in this room”, with a red **Delete Room** button under it. The button follows the normal delete flow: confirmation, zoom back to Home, the bubble shrinking away.
 
-- **The composer**, which slides in once the connection is ready.
-- **An empty-room footer**, when the other person has deleted the room: a short line of text, “No one else is in this room”, with a red **Delete Room** button under it. The button follows the normal delete flow: confirmation, zoom back to Home, the bubble shrinking away.
-
-Switching between them is a plain slide: the composer slides out and the footer slides in, live if the room is open when it happens.
+Switching is a spring slide: the composer slides out and the footer slides in, live if the room is open when it happens.
 
 ### When the other person deletes a room
 
-Deleting a connected room will tell the other person's device. Their room is marked as having no one else in it as soon as their app hears about it, whether from the live update or the catch-up when Hivee becomes active, but nothing changes on Home: there is no marker or alert. The change only shows when they open that room, which then has the empty-room footer instead of the composer. Earlier messages stay readable until they delete the room.
+Deleting a connected room will tell the other person's device. Their room is marked as having no one else in it as soon as their app hears about it, whether from the live update or the catch-up when Hivee becomes active, but nothing changes on Home: there is no marker or alert. The change only shows when they open that room, which then has the empty-room footer in place of the composer. Earlier messages stay readable until they delete the room.
 
 If a room is deleted while it is still connecting, the other side is not told, and its room keeps the spinner until its user deletes it.
 

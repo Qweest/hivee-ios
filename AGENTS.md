@@ -1,6 +1,6 @@
 # Hivee guidelines
 
-Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title, its one-time invite link (QR code and share button), a connecting spinner and a menu that deletes the room. A creator's invite is created on its first open; opening a `hivee://invite` link creates a fresh room that joins in the background. Each room saves its connection stage (invited, connecting, ready), follows engine events and catches up on every activation; deleting a room deletes its engine invitation or contact and reverts the deletion if the engine refuses. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
+Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title, its one-time invite link (QR code and share button), a connecting spinner, a composer that sends nothing yet and a menu that deletes the room. A creator's invite is created on its first open; opening a `hivee://invite` link creates a fresh room that joins in the background. Each room saves its connection stage (invited, connecting, ready), follows engine events and catches up on every activation; deleting a room deletes its engine invitation or contact and reverts the deletion if the engine refuses. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
 
 Use native SwiftUI navigation, controls, toolbar items, system fonts, accessibility and Liquid Glass. Group related glass surfaces in GlassEffectContainer; keep room bubbles nonglass. Preserve Reduce Motion, Dynamic Type, dark appearance and touch cancellation. Do not add custom replicas of system controls.
 
@@ -35,11 +35,12 @@ hivee-ios/                         # Repository root
 │   │   ├── ChatRoom/
 │   │   │   ├── ChatRoomView.swift # Room screen: glass title, invite panel, room menu and delete confirmation
 │   │   │   ├── Models/           # Connection state, problems and rooms to open (ChatRoomStore)
-│   │   │   ├── Components/       # Room background, invite QR card
+│   │   │   ├── Components/       # Room background, invite QR card, message composer, glass grouping
 │   │   │   ├── Layout/           # Pure emoji scatter for the background
 │   │   │   └── Support/          # QR code image generation
 │   ├── Shared/
-│   │   └── Components/           # Reusable components, such as RoomAvatar and GlassActivityIndicator
+│   │   ├── Components/           # Reusable components, such as RoomAvatar and GlassActivityIndicator
+│   │   └── Support/              # Shared Motion springs and the Reduce Motion fallback
 │   ├── Resources/               # Icon Composer AppIcon.icon and standalone app resources
 │   └── Assets.xcassets/          # App-owned assets
 ├── Config/                       # Info.plist
@@ -68,3 +69,4 @@ Startup presentation stays blank until first engine readiness and never returns 
 2. **Xcode previews.** Every screen and UI component has Debug-only `#Preview`s covering its meaningful states (empty, populated, loading/failure where applicable, dark appearance, large Dynamic Type). Previews use fixture or demo data and never start the engine.
 3. **Native components.** Use system components wherever they fit: SwiftUI `Button`, `alert`/`confirmationDialog`, menus, toolbars, sheets, `sensoryFeedback`, system materials and Liquid Glass. Build a custom component only when no system component can do the job, and never build a lookalike of a system control.
 4. **Document everything.** Every change ships with its documentation in the same commit: the owning product specification for user-visible or behind-the-scenes behavior, and README for setup, previews, engineering notes and validation. When existing behavior turns out to be undocumented, document it too.
+5. **Shared motion.** New animations use the shared springs in `Shared/Support/Motion.swift` (`Motion.spring` for movement, `Motion.gentle` for fades and subtle changes, each with its Reduce Motion variant), so motion stays consistent. Home's honeycomb keeps its own tuned springs.

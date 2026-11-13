@@ -11,12 +11,26 @@ struct ChatRoomView: View {
     let prepareInvite: () async -> Void
     let deleteRoom: () -> Void
     @State private var confirmsDeletion = false
+    /// Set just after the screen appears, so the composer slides in even when the room opens
+    /// already ready.
+    @State private var hasAppeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             RoomBackground(room: room)
             ConnectionPanel(state: state)
         }
+        .bottomBar {
+            if state == .ready && hasAppeared {
+                MessageComposer()
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Motion.spring(reduceMotion: reduceMotion), value: state == .ready && hasAppeared)
+        .onAppear { hasAppeared = true }
         .navigationTitle(room.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -52,13 +66,14 @@ struct ChatRoomView: View {
 }
 
 /// A spinner while the invite is created or someone is connecting; the QR card and share button
-/// while the invite waits; nothing once the room is ready. Each change is a plain cross-fade.
+/// while the invite waits; nothing once the room is ready. Each change is a cross-fade on the
+/// shared no-bounce spring.
 private struct ConnectionPanel: View {
     let state: RoomConnectionState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Metrics {
         static let spacing: CGFloat = 20
-        static let fade = Animation.easeInOut(duration: 0.3)
     }
 
     var body: some View {
@@ -83,7 +98,7 @@ private struct ConnectionPanel: View {
                 EmptyView()
             }
         }
-        .animation(Metrics.fade, value: state)
+        .animation(Motion.gentle(reduceMotion: reduceMotion), value: state)
     }
 }
 
@@ -97,21 +112,18 @@ private extension ConnectionPanel {
     }
 }
 
-/// Groups related glass into one system container on iOS 26.
-private struct GlassGroup<Content: View>: View {
-    let spacing: CGFloat
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
+private extension View {
+    /// A bar pinned to the bottom edge that insets the content above it: with the system's scroll
+    /// edge effect on iOS 26, a plain inset on older versions.
+    @ViewBuilder
+    func bottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         if #available(iOS 26, *) {
-            GlassEffectContainer(spacing: spacing, content: content)
+            safeAreaBar(edge: .bottom, content: bar)
         } else {
-            content()
+            safeAreaInset(edge: .bottom, content: bar)
         }
     }
-}
 
-private extension View {
     @ViewBuilder
     func shareButtonStyle() -> some View {
         // Prominent styles fill with the app's accent color and draw a white label.
