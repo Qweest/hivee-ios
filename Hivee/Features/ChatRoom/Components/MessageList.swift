@@ -51,16 +51,18 @@ struct MessageList<Placeholder: View>: View {
         .scrollPosition($position)
         // Dragging the messages down pulls the keyboard down with the finger, as in Messages.
         .scrollDismissesKeyboard(.interactively)
-        // Content that fits sits centered when it is the placeholder and at the bottom when it is
-        // a short conversation; the list always opens at its end.
-        .defaultScrollAnchor(messages.isEmpty ? .center : .bottom, for: .alignment)
+        // A short conversation starts at the top, under the header, so a new message appears below
+        // the last one and nothing above it moves. The placeholder sits centered. The list always
+        // opens at its end.
+        .defaultScrollAnchor(messages.isEmpty ? .center : .top, for: .alignment)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
-        // Messages load after the room opens, and a long lazy list refines its height as rows are
-        // measured: keep the end in place through both, so the room opens at the newest message.
-        // Only messages are pinned to the bottom; the placeholder stays centered.
+        // At the very end, keep the end in view when the room or the content changes size: the
+        // composer growing with a longer message, a reload adding messages, the keyboard opening
+        // or closing. Anywhere else this changes nothing. The placeholder stays centered.
         .defaultScrollAnchor(messages.isEmpty ? .center : .bottom, for: .sizeChanges)
-        // Content that fits, such as the invite or a short conversation, stays still.
-        .scrollBounceBehavior(.basedOnSize)
+        // Messages always bounce, even when they fit, and can be dragged to pull the keyboard down;
+        // the invite and the spinner stay still unless they do not fit.
+        .scrollBounceBehavior(messages.isEmpty ? .basedOnSize : .always)
         .softEdges()
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.visibleRect.maxY >= geometry.contentSize.height - Metrics.nearBottom
