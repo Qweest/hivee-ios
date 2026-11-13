@@ -15,6 +15,10 @@ struct MessageList<Placeholder: View>: View {
     @ViewBuilder var placeholder: Placeholder
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var isNearBottom = true
+    @State private var contentOffsetY: CGFloat = 0
+    @State private var isAtEnd = true
+    /// How much of the room the keyboard covers now, above the home indicator area.
+    @State private var keyboardOverlap: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private typealias Metrics = MessageListMetrics
@@ -63,6 +67,26 @@ struct MessageList<Placeholder: View>: View {
         } action: { _, near in
             isNearBottom = near
         }
+        // Where the list is: its offset from the top of the content, as `scrollTo(y:)` takes it (the
+        // raw offset also counts the space under the header), and whether the bottom of the visible
+        // messages reaches the end of the content. The end check holds while the keyboard resizes
+        // the room too, since the bottom anchor keeps the end in place through it.
+        .onScrollGeometryChange(for: ListPosition.self) { geometry in
+            let y = geometry.contentOffset.y + geometry.contentInsets.top
+            return ListPosition(y: y, isAtEnd: y + geometry.containerSize.height >= geometry.contentSize.height - 1)
+        } action: { _, position in
+            contentOffsetY = position.y
+            isAtEnd = position.isAtEnd
+        }
+        // The keyboard moves the conversation with it, wherever it is scrolled to: what sat just
+        // above the composer stays just above it, as in Messages. Started from the keyboard's own
+        // notification so it moves together with the keyboard, not after the room has resized.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) {
+            followKeyboard(overlap: KeyboardOverlap.height(in: $0))
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            followKeyboard(overlap: 0)
+        }
         // Open at the newest message, without animation, whether the messages are there when the
         // room appears or arrive just after. Done on the next layout pass, once the room has its
         // final size; the bottom anchor keeps it there afterwards. Without this, a list that
@@ -79,6 +103,20 @@ struct MessageList<Placeholder: View>: View {
                     position.scrollTo(edge: .bottom)
                 }
             }
+        }
+    }
+
+    private func followKeyboard(overlap: CGFloat) {
+        let delta = overlap - keyboardOverlap
+        keyboardOverlap = overlap
+        // At the end the bottom anchor already keeps the end in view as the room resizes with the
+        // keyboard, both ways; scrolling as well would run a second motion against it.
+        guard delta != 0, !messages.isEmpty, !isAtEnd else { return }
+        let target = contentOffsetY + delta
+        // The room resizes in the same update as this notification, and a scroll started there
+        // jumps instead of animating; a turn later it animates.
+        DispatchQueue.main.async {
+            withAnimation(Metrics.keyboard) { position.scrollTo(y: target) }
         }
     }
 
@@ -109,12 +147,33 @@ private extension View {
     }
 }
 
+/// Where the list is scrolled to; see `MessageList`.
+private struct ListPosition: Equatable {
+    var y: CGFloat
+    var isAtEnd: Bool
+}
+
 private enum MessageListMetrics {
     static let sameSenderSpacing: CGFloat = 4
     static let newSenderSpacing: CGFloat = 12
     static let margin: CGFloat = 12
     /// How close to the bottom still counts as being at the latest messages.
     static let nearBottom: CGFloat = 80
+    /// Close to the keyboard's own curve, which SwiftUI cannot use directly.
+    static let keyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
+}
+
+/// How far the keyboard in a will-show notification reaches into the key window, not counting the
+/// bottom safe area it replaces.
+private enum KeyboardOverlap {
+    static func height(in notification: Notification) -> CGFloat {
+        guard let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+              let window = UIApplication.shared.connectedScenes
+                .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first,
+              let screen = window.windowScene?.screen else { return 0 }
+        let keyboard = window.convert(frame, from: screen.coordinateSpace)
+        return max(0, window.bounds.maxY - window.safeAreaInsets.bottom - keyboard.minY)
+    }
 }
 
 #if DEBUG

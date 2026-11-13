@@ -42,6 +42,8 @@ Opening a room shows its latest messages, starting at the newest one at the bott
 
 A short conversation sits at the bottom, just above the composer.
 
+Opening the keyboard moves the conversation up with it, wherever you are reading: whatever sat just above the composer stays just above it, as in Messages. Closing it moves the conversation back down the same way. At the newest message, the newest message simply stays just above the composer as the keyboard opens and closes, and a short conversation that fits stays where it is. Closing the keyboard less than a keyboard's height above the newest message ends at the newest message, since the conversation cannot move down further than its end.
+
 New messages simply appear in the list, without an entrance animation.
 
 ## When the other person leaves
