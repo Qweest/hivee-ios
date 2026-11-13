@@ -24,7 +24,9 @@ These depend on saving succeeding and the local data still being available.
 
 Room names, emojis, photos and colors exist only on this device. There is no cloud service that synchronizes rooms across devices. A local room name such as “Quiet Garden” is separate from the messaging profile.
 
-There is currently no messaging. Creating a room's invite link and joining with one contact public relay servers through the messaging engine, and the link is only given to other people when the user shares it or shows its QR code. Joining shares the joining device's random messaging nickname with the creator; room names, emojis and colors are not shared.
+Creating a room's invite link and joining with one contact public relay servers through the messaging engine, and the link is only given to other people when the user shares it or shows its QR code. Joining shares the joining device's random messaging nickname with the creator; room names, emojis and colors are not shared.
+
+Messages are stored by the messaging engine in its encrypted database on the device and are sent to the other person through the relay servers; Hivee keeps no separate copy. Deleting a message removes it from this device only; the other person keeps theirs.
 
 ## Behind the scenes: local storage
 

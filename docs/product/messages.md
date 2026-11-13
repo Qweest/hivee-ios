@@ -1,0 +1,65 @@
+# Messages
+
+Messages are the conversation inside a connected [chat room](chat-room.md): plain text sent with the composer and received from the other person. They show over the room background, between the header and the composer.
+
+## Appearance
+
+Each message is a solid rounded bubble, not glass, with no tail.
+
+- **Your messages** sit on the right, in the app's accent color (currently system blue) with white text.
+- **The other person's messages** sit on the left, white with dark text in light appearance, and dark gray with light text in dark appearance.
+
+Short messages are as wide as their text. Long ones wrap, keeping some space on the other side so each person's messages still line up on their own side, and on wide screens such as iPad they stop growing at a comfortable reading width. Messages from the same person sit close together; a larger gap separates them when the sender changes. There are no avatars, names, timestamps, date dividers or delivery marks.
+
+An empty conversation shows just the room background and the composer, with no hint text.
+
+## Sending
+
+Typing a message and tapping **Send** puts it at the bottom of the conversation at once and clears the field. The message is sent in the background. Spaces and new lines around the text are left out.
+
+A message that is still on its way looks the same as any other: the messaging engine keeps trying while the device is offline and sends it when it can. A message only changes when the engine gives up on it.
+
+### A message that failed
+
+A failed message stays where it is, washed with red from its bottom edge upward. The wash also covers the text, but lightly enough that the text stays readable. On the accent-colored bubble the red and blue blend into a purple tone.
+
+## Long-press menu
+
+Pressing and holding a message lifts it and opens the native menu:
+
+- **Copy** puts the message's text on the clipboard.
+- **Retry**, only on a failed message, removes it and sends its text again as a new message at the bottom.
+- **Delete**, in red, removes the message at once, without asking first. It is removed from this device only: the other person keeps their copy. If the engine cannot delete it, the message comes back in its place.
+
+Both your own and the other person's messages have Copy and Delete.
+
+## Reading and scrolling
+
+Opening a room shows its latest messages, starting at the newest one at the bottom, without scrolling through the conversation. The list scrolls natively, and messages pass softly under the composer and the header.
+
+- **A new message from the other person** comes into view if you are at or near the bottom; if you have scrolled up to read, the list stays where you are.
+- **A message you send** always scrolls the list to the bottom.
+
+New messages simply appear in the list, without an entrance animation.
+
+## When the other person leaves
+
+When the other person deletes the room, its conversation stays readable above the [empty-room footer](chat-room.md#empty-room-footer), until you delete the room too.
+
+## Behind the scenes
+
+The messaging engine stores each conversation; Hivee does not keep its own copy. When a connected room opens, Hivee loads its latest 200 messages from the engine. While a room is open, new messages and changes to sent messages arrive as live updates. Whenever Hivee becomes active again, every room opened since launch reloads its latest messages, so nothing sent while the app was in the background is missed. A message never appears twice, and one you just sent keeps its place when the engine confirms it.
+
+Sending hands the text to the engine, which delivers it through the relay servers. Deleting asks the engine to delete the message on this device only. Messages only move while Hivee is open on both devices: there is no background delivery or notifications yet.
+
+## Appearance and accessibility variations
+
+- **Dark appearance:** the other person's bubbles turn dark gray with light text; yours keep the accent color with white text.
+- **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
+- **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
+- **Reduce Motion:** there is no message animation to reduce; scrolling follows the system setting.
+- **Older iOS:** the same solid bubbles and native scrolling, without the soft fade under the header and composer.
+
+## Current limits
+
+Messages are text only. There are no read receipts or delivery marks, no unread counts on Home, no reactions, replies, editing or deleting for both people, no attachments, timestamps or links that open, and no loading of messages older than the latest 200. A message that is still sending cannot be cancelled. Retrying a failed message the engine never stored sends it again as a new message, and the failed one is removed.

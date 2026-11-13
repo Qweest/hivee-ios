@@ -13,6 +13,7 @@ The documents describe the current product, including its limitations. New ideas
 | [Appearance and accessibility](appearance-and-accessibility.md) | Shared visual rules, light/dark appearance, larger text, motion, VoiceOver, native interaction, and older-iOS surfaces |
 | [Home](home.md) | Room bubbles, creating rooms, panning, and the floating Add control |
 | [Chat room](chat-room.md) | Opening a room with the zoom transition, the room background and header, the invite link with its QR code and sharing, joining from a link, connecting, the message composer, the empty-room footer when the other person deletes the room, and deleting a room; a proposal for a Notes room |
+| [Messages](messages.md) | The conversation in a connected room: bubbles, sending, failed messages, the long-press menu (Copy, Retry, Delete), reading and scrolling, and loading history |
 
 Shared documents describe behavior across the app. Feature documents describe how those rules apply to individual screens and components. Extend this set as the product grows, keeping proposed features separate from the current experience.
 
@@ -29,7 +30,7 @@ Describe background work in product terms. For example: “The app saves the new
 
 ## Shared expectations
 
-Hivee is a standalone app. Room appearance belongs to the local user. Tapping a room on Home opens its chat room. There is no messaging yet: a chat room shows the room's one-time invite link as a QR code with a share button; opening someone's link joins their room, and both rooms wait while they connect. The user can delete a room at any time.
+Hivee is a standalone app. Room appearance belongs to the local user. Tapping a room on Home opens its chat room. A new room shows its one-time invite link as a QR code with a share button; opening someone's link joins their room, and both rooms wait while they connect. Once connected, the two people exchange text messages. The user can delete a room at any time.
 
 Hivee is optimistic. A user action shows its result immediately while related background work finishes. When background work with the messaging engine fails, the app reverts what it showed and explains with an alert. Other failures are handled quietly in the background unless a feature document says otherwise.
 

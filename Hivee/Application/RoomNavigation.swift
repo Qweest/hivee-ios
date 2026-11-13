@@ -10,6 +10,8 @@ struct RoomNavigation: View {
     let prepareInvite: (UUID) async -> Void
     /// Removes the room's data and saves; called the moment deletion is confirmed.
     let deleteRoom: (UUID) -> Void
+    /// Loading, sending and deleting a room's messages.
+    let messageActions: (UUID) -> MessageActions
     /// The path holds copies of the open rooms, so a room screen keeps its content after the
     /// room's data is deleted, through the zoom back to Home.
     @State private var path: [Room] = []
@@ -67,6 +69,8 @@ struct RoomNavigation: View {
     @ViewBuilder
     private func destination(for room: Room) -> some View {
         let chat = ChatRoomView(room: room, state: chatRooms.state(for: room.id),
+                                messages: chatRooms.messages(for: room.id),
+                                actions: messageActions(room.id),
                                 prepareInvite: { await prepareInvite(room.id) },
                                 deleteRoom: { delete(room.id) })
             .onDisappear { screenGone(room) }

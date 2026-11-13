@@ -16,6 +16,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Chat room name | Room name on a glass pill in the center of the header |
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
+| Message bubbles | Solid rounded bubbles, not glass: your own on the right in the accent color, the other person's on the left in white (dark gray in dark appearance); a failed message is washed with red from the bottom |
 | Empty-room footer | “No one else is in this room” on a glass capsule above a red Delete Room button, in the composer's place once the other person has deleted the room |
 
 ## Light and dark appearance

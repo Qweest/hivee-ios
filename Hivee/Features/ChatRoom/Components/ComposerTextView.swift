@@ -13,6 +13,8 @@ struct ComposerTextView: UIViewRepresentable {
     let insets: EdgeInsets
     let minHeight: CGFloat
     let maxLines: CGFloat
+    /// Read so a text size change re-measures the field, not only its font.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -35,6 +37,10 @@ struct ComposerTextView: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
         if view.text != text { view.text = text }
+        if context.coordinator.dynamicTypeSize != dynamicTypeSize {
+            context.coordinator.dynamicTypeSize = dynamicTypeSize
+            view.invalidateIntrinsicContentSize()
+        }
     }
 
     /// The text's height with its insets, from one line up to `maxLines`; beyond that the view
@@ -53,6 +59,7 @@ struct ComposerTextView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: ComposerTextView
+        var dynamicTypeSize: DynamicTypeSize?
 
         init(parent: ComposerTextView) { self.parent = parent }
 

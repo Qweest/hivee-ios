@@ -235,6 +235,19 @@ final class RoomService: ObservableObject {
         }
     }
 
+    // MARK: Contacts for messaging
+
+    /// The engine contact behind a ready room, or one the other person left.
+    func contact(for id: UUID) -> (userID: Int64, contactID: Int64)? {
+        guard let connection = records.first(where: { $0.room.id == id })?.connection,
+              [.ready, .left].contains(connection.stage), let contactID = connection.contactID else { return nil }
+        return (connection.userID, contactID)
+    }
+
+    func room(forContact contactID: Int64, userID: Int64) -> UUID? {
+        records.first { $0.connection?.userID == userID && $0.connection?.contactID == contactID }?.room.id
+    }
+
     // MARK: Support
 
     /// Changes a saved room, publishes its new state and saves, if the room still exists.

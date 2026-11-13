@@ -1,0 +1,67 @@
+import XCTest
+@testable import ChatRoomCore
+
+final class ConversationTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_000)
+
+    private func stored(_ id: Int64, outgoing: Bool = false, at seconds: Double = 0, failed: Bool = false) -> ChatMessage {
+        .stored(itemID: id, isOutgoing: outgoing, text: "m\(id)", date: t0.addingTimeInterval(seconds), isFailed: failed)
+    }
+
+    func testSendKeepsItsPlaceAndIdentityOnceStored() {
+        var conversation = Conversation(messages: [stored(1)])
+        let local = ChatMessage.local(text: "hi", date: t0.addingTimeInterval(5))
+        conversation.append(local)
+        conversation.resolve(local.id, with: stored(2, outgoing: true, at: 5))
+        XCTAssertEqual(conversation.messages.map(\.id), ["item-1", local.id])
+        XCTAssertEqual(conversation.messages.last?.itemID, 2)
+    }
+
+    func testResolveDropsACopyThatArrivedFirst() {
+        let local = ChatMessage.local(text: "hi")
+        var conversation = Conversation(messages: [local])
+        conversation.apply([stored(2, outgoing: true)])
+        conversation.resolve(local.id, with: stored(2, outgoing: true))
+        XCTAssertEqual(conversation.messages.map(\.id), [local.id])
+    }
+
+    func testUpdatesChangeKnownMessagesInPlaceAndAppendNewOnes() {
+        var conversation = Conversation(messages: [stored(1, outgoing: true), stored(2)])
+        conversation.apply([stored(1, outgoing: true, failed: true), stored(3)])
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1, 2, 3])
+        XCTAssertTrue(conversation.messages[0].isFailed)
+        conversation.apply([stored(3)])
+        XCTAssertEqual(conversation.messages.count, 3)
+    }
+
+    func testLoadKeepsIdentitiesAndMessagesNotYetInHistory() {
+        let local = ChatMessage.local(text: "sending", date: t0.addingTimeInterval(9))
+        let sentEarlier = ChatMessage.local(text: "sent", date: t0.addingTimeInterval(1))
+        var conversation = Conversation(messages: [sentEarlier, local])
+        conversation.resolve(sentEarlier.id, with: stored(1, outgoing: true, at: 1))
+        // A message stored while the history was loading is newer than it, and stays.
+        conversation.apply([stored(5, at: 10)])
+        conversation.load([stored(1, outgoing: true, at: 1), stored(2, at: 2)])
+        XCTAssertEqual(conversation.messages.map(\.id), [sentEarlier.id, "item-2", local.id, "item-5"])
+    }
+
+    func testLoadDropsStoredMessagesGoneFromHistory() {
+        var conversation = Conversation(messages: [stored(1), stored(2, at: 2)])
+        conversation.load([stored(2, at: 2)])
+        XCTAssertEqual(conversation.messages.map(\.itemID), [2])
+    }
+
+    func testFailureAndUndoableRemoval() {
+        let local = ChatMessage.local(text: "hi")
+        var conversation = Conversation(messages: [stored(1), local, stored(2)])
+        conversation.markFailed(local.id)
+        XCTAssertTrue(conversation.messages[1].isFailed)
+        let removed = conversation.remove(local.id)
+        XCTAssertEqual(removed?.index, 1)
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1, 2])
+        conversation.restore(removed!.message, at: removed!.index)
+        conversation.restore(removed!.message, at: removed!.index)
+        XCTAssertEqual(conversation.messages.map(\.id), ["item-1", local.id, "item-2"])
+        XCTAssertNil(conversation.remove("missing"))
+    }
+}

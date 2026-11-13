@@ -5,18 +5,21 @@ struct HiveeApp: App {
 #if os(iOS)
     @StateObject private var engine: EngineRuntime
     @StateObject private var rooms: RoomService
+    @StateObject private var conversations: ConversationService
 
     init() {
         let runtime = EngineRuntime()
+        let rooms = RoomService(runtime: runtime)
         _engine = StateObject(wrappedValue: runtime)
-        _rooms = StateObject(wrappedValue: RoomService(runtime: runtime))
+        _rooms = StateObject(wrappedValue: rooms)
+        _conversations = StateObject(wrappedValue: ConversationService(runtime: runtime, rooms: rooms))
     }
     @Environment(\.scenePhase) private var scenePhase
 #endif
     var body: some Scene {
         WindowGroup {
 #if os(iOS)
-            AppRootView(rooms: rooms)
+            AppRootView(rooms: rooms, conversations: conversations)
                 .task {
                     guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
                     engine.setActive(true)

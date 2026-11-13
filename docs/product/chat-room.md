@@ -1,6 +1,6 @@
 # Chat room
 
-The chat room is the screen a room opens into from Home. It gives each room its own space, dressed in the room's color and emoji. There is no messaging yet: the room shows its invite link, as a QR code and a share button, until someone joins; then both people wait for the connection, and the room is ready. The user can delete the room at any time.
+The chat room is the screen a room opens into from Home. It gives each room its own space, dressed in the room's color and emoji. The room shows its invite link, as a QR code and a share button, until someone joins; then both people wait for the connection, and once the room is ready they exchange [messages](messages.md). The user can delete the room at any time.
 
 ## Opening a room
 
@@ -76,7 +76,7 @@ The room remembers its stage, so reopening it later shows the spinner or the rea
 
 ## Composer
 
-A ready room has a composer pinned to the bottom of the screen, just above the home indicator, or above the keyboard while typing. On iOS 26 the room's content can scroll softly under it, the way it does under the header.
+A ready room shows its [messages](messages.md) over the background, with a composer pinned to the bottom of the screen, just above the home indicator, or above the keyboard while typing. On iOS 26 the messages scroll softly under it, the way they do under the header.
 
 The composer is a native text field with the placeholder “Message”, on a rounded Liquid Glass shape that spans the width of the screen. There is nothing to its left. The placeholder disappears the moment the first character is typed. Return adds a new line rather than sending. The field grows with the text up to about five lines, then scrolls; long text scrolls right up to the field's rounded edge rather than stopping short of it, and it follows new text as it is typed. Tapping anywhere on the field, including its padding, starts typing. Selecting text works as in any system text field: the selection handles stay inside the field, and a handle whose text has scrolled out of view is hidden until it scrolls back.
 
@@ -84,7 +84,7 @@ The composer is a native text field with the placeholder “Message”, on a rou
 
 As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. On iOS 26 the button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way.
 
-There is no messaging yet: tapping **Send** only clears the field, which removes the button. Nothing is sent and nothing is saved, and the field is empty again whenever the room is reopened.
+Tapping **Send** sends the message, clears the field and removes the button; see [Messages](messages.md). Unsent text is not saved: the field is empty again whenever the room is reopened.
 
 ### Animation
 
@@ -98,7 +98,7 @@ When the other person deletes a ready room, this room is marked as having no one
 
 The composer gives way to an empty-room footer at the bottom of the screen: a short line, “No one else is in this room”, on a glass capsule like the room name in the header, centered above a red **Delete Room** button with a trash icon, like the room menu's. The capsule keeps the line readable on any room color and over the background emojis. The button follows the normal delete flow: the same confirmation alert, the zoom back to Home and the bubble shrinking away.
 
-The room remembers this, so it opens with the footer from then on, including after Hivee restarts. There is no way back to the composer: the room cannot be rejoined.
+The conversation stays readable above the footer. The room remembers this, so it opens with the footer from then on, including after Hivee restarts. There is no way back to the composer: the room cannot be rejoined.
 
 ### Animation
 
@@ -156,13 +156,13 @@ Deleting is immediate. The room and its connection are removed from the saved ro
 
 ## Current limits
 
-There are no messages, members or room details yet; a ready room shows its background and the composer, which sends nothing. The joiner's room does not take the creator's name, emoji or color. There is no way to cancel a join that is waiting, other than deleting the room, and no failure state once a join has been sent. Connections only progress while Hivee is open on both devices. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.
+There are no members or room details yet; messages have their own limits, listed in [Messages](messages.md#current-limits). The joiner's room does not take the creator's name, emoji or color. There is no way to cancel a join that is waiting, other than deleting the room, and no failure state once a join has been sent. Connections only progress while Hivee is open on both devices. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.
 
 A room cannot be rejoined after either side deletes it. If a room is deleted while it is still connecting, the other side is not told, and its room keeps the spinner until its user deletes it. The other person deleting a room only reaches this device while Hivee is open, or at the next catch-up when it becomes active.
 
 ## Proposed changes
 
-These are agreed directions, not current behavior. Messaging itself (sending, receiving and showing messages) comes first.
+These are agreed directions, not current behavior.
 
 ### Notes room
 

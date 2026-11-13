@@ -3,10 +3,12 @@ import SwiftUI
 
 struct AppRootView: View {
     @ObservedObject var rooms: RoomService
+    let conversations: ConversationService
 
     var body: some View {
         RoomNavigation(rooms: rooms.rooms, chatRooms: rooms.chatRooms, addRoom: rooms.addRoom,
-                       prepareInvite: rooms.prepareInvite(for:), deleteRoom: rooms.deleteRoom)
+                       prepareInvite: rooms.prepareInvite(for:), deleteRoom: rooms.deleteRoom,
+                       messageActions: conversations.actions(for:))
             .overlay {
                 if !rooms.hasStarted { StartupCoverView() }
             }

@@ -30,6 +30,18 @@ struct RoomProblem: Identifiable, Equatable {
     let kind: Kind
 }
 
+/// What the room screen can do with its messages; the running app and the demo previews each
+/// provide their own.
+struct MessageActions {
+    /// Loads the room's latest messages; called when a ready room appears.
+    var load: () async -> Void = {}
+    var send: (String) -> Void = { _ in }
+    /// Removes a failed message and sends its text again.
+    var retry: (ChatMessage) -> Void = { _ in }
+    /// Deletes a message from this device only.
+    var delete: (ChatMessage) -> Void = { _ in }
+}
+
 /// Presentation state shared by the chat room screens. The running app's room service and the
 /// demo previews write it; navigation and the room screen read it.
 final class ChatRoomStore: ObservableObject {
@@ -38,6 +50,8 @@ final class ChatRoomStore: ObservableObject {
     @Published var problem: RoomProblem?
     /// A room to open without a tap, such as one just created from an invite link.
     @Published var roomToOpen: UUID?
+    /// Messages of the rooms opened since launch; a room without an entry has not loaded yet.
+    @Published private(set) var conversations: [UUID: Conversation] = [:]
 
     func state(for id: UUID) -> RoomConnectionState {
         states[id] ?? .creatingInvite
@@ -49,6 +63,22 @@ final class ChatRoomStore: ObservableObject {
 
     func clear(_ id: UUID) {
         states[id] = nil
+        conversations[id] = nil
+    }
+
+    func messages(for id: UUID) -> [ChatMessage] {
+        conversations[id]?.messages ?? []
+    }
+
+    func hasConversation(_ id: UUID) -> Bool {
+        conversations[id] != nil
+    }
+
+    /// Changes a room's messages, starting an empty conversation if it has none.
+    func updateConversation(_ id: UUID, _ change: (inout Conversation) -> Void) {
+        var conversation = conversations[id] ?? Conversation()
+        change(&conversation)
+        if conversations[id] != conversation { conversations[id] = conversation }
     }
 
     func report(_ kind: RoomProblem.Kind, for room: Room) {

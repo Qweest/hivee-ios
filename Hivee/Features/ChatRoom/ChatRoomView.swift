@@ -1,13 +1,15 @@
 #if os(iOS)
 import SwiftUI
 
-/// A room opened from Home. There is no messaging yet: the screen shows the room's invite as a
-/// QR code with a share button, a spinner while the invite is created or someone is connecting,
-/// and the composer once the room is ready, or the empty-room footer once the other person has
-/// deleted it. The room menu deletes the room.
+/// A room opened from Home: its invite as a QR code with a share button, a spinner while the
+/// invite is created or someone is connecting, and once connected its messages with the
+/// composer, or with the empty-room footer once the other person has deleted the room. The room
+/// menu deletes the room.
 struct ChatRoomView: View {
     let room: Room
     let state: RoomConnectionState
+    var messages: [ChatMessage] = []
+    var actions = MessageActions()
     /// Creates the room's invite link if it has none; failures are handled by the screen's owner.
     let prepareInvite: () async -> Void
     let deleteRoom: () -> Void
@@ -20,6 +22,9 @@ struct ChatRoomView: View {
     var body: some View {
         ZStack {
             RoomBackground(room: room)
+            if isConnected {
+                MessageList(messages: messages, retry: actions.retry, delete: actions.delete)
+            }
             ConnectionPanel(state: state)
         }
         .bottomBar {
@@ -27,7 +32,7 @@ struct ChatRoomView: View {
             // and switching slides one out while the other slides in.
             switch bottomBar {
             case .composer:
-                MessageComposer()
+                MessageComposer(send: actions.send)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
                     .transition(barTransition)
@@ -68,8 +73,14 @@ struct ChatRoomView: View {
         .task(id: state == .creatingInvite) {
             if state == .creatingInvite { await prepareInvite() }
         }
+        .task(id: isConnected) {
+            if isConnected { await actions.load() }
+        }
         .accessibilityIdentifier("chat-room")
     }
+
+    /// Connected now, or connected until the other person left: the room has messages.
+    private var isConnected: Bool { state == .ready || state == .left }
 
     private enum BottomBar { case none, composer, emptyRoomFooter }
 
@@ -199,9 +210,21 @@ private func previewRoom(_ index: Int = 0, name: String? = nil) -> Room {
                 emoji: fixture.emoji, paletteIndex: fixture.paletteIndex)
 }
 
-private func previewRoomScreen(_ state: RoomConnectionState, room: Room = previewRoom()) -> some View {
+private let previewMessages: [ChatMessage] = {
+    let start = Date(timeIntervalSince1970: 1_794_564_000)
+    let lines: [(Bool, String)] = [(false, "Hey! Is this the room?"), (true, "Yes, welcome 👋"),
+                                   (true, "It's just us two in here"), (false, "Nice and quiet"),
+                                   (true, "This one didn't go through")]
+    return lines.enumerated().map { index, line in
+        .stored(itemID: Int64(index), isOutgoing: line.0, text: line.1,
+                date: start.addingTimeInterval(Double(index) * 60), isFailed: index == lines.count - 1)
+    }
+}()
+
+private func previewRoomScreen(_ state: RoomConnectionState, room: Room = previewRoom(),
+                               messages: [ChatMessage] = []) -> some View {
     NavigationStack {
-        ChatRoomView(room: room, state: state, prepareInvite: {}, deleteRoom: {})
+        ChatRoomView(room: room, state: state, messages: messages, prepareInvite: {}, deleteRoom: {})
     }
 }
 
@@ -227,8 +250,14 @@ private struct ConnectionStatesPreview: View {
 #Preview("Creating link") { previewRoomScreen(.creatingInvite) }
 #Preview("Invite") { previewRoomScreen(.invite(previewInvite)) }
 #Preview("Connecting") { previewRoomScreen(.connecting) }
-#Preview("Ready") { previewRoomScreen(.ready) }
-#Preview("Other person left") { previewRoomScreen(.left) }
+#Preview("Ready, empty") { previewRoomScreen(.ready) }
+#Preview("Conversation") { previewRoomScreen(.ready, messages: previewMessages) }
+#Preview("Conversation, dark / large text") {
+    previewRoomScreen(.ready, room: previewRoom(2), messages: previewMessages)
+        .preferredColorScheme(.dark)
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+#Preview("Other person left") { previewRoomScreen(.left, messages: previewMessages) }
 #Preview("Other person left, dark") { previewRoomScreen(.left, room: previewRoom(2)).preferredColorScheme(.dark) }
 #Preview("All states, cycling") { ConnectionStatesPreview() }
 #Preview("Dark") { previewRoomScreen(.invite(previewInvite), room: previewRoom(2)).preferredColorScheme(.dark) }

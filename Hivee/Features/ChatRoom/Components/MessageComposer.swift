@@ -2,9 +2,10 @@
 import SwiftUI
 
 /// The message field and, once there is something to send, a round send button beside it. On
-/// iOS 26 the button's glass morphs out of the field's glass. Nothing is sent yet: sending only
-/// clears the field.
+/// iOS 26 the button's glass morphs out of the field's glass. Sending hands over the text,
+/// without surrounding spaces and new lines, and clears the field.
 struct MessageComposer: View {
+    var send: (String) -> Void = { _ in }
     @State private var text = ""
     @Namespace private var glass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -63,7 +64,9 @@ struct MessageComposer: View {
 
     private var sendButton: some View {
         Button {
+            let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
             text = ""
+            send(message)
         } label: {
             Image(systemName: "arrow.up")
                 .font(.body.weight(.semibold))
