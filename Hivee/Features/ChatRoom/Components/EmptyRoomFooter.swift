@@ -1,29 +1,48 @@
 #if os(iOS)
 import SwiftUI
 
-/// Takes the composer's place once the other person has deleted the room: a short note and a
-/// red button that starts the usual deletion, with its confirmation.
+/// Takes the composer's place once the other person has deleted the room: a short note on a
+/// glass pill, like the room name in the header, and a red button that starts the usual
+/// deletion, with its confirmation.
 struct EmptyRoomFooter: View {
     let deleteRoom: () -> Void
+    /// The button's least width, so it reads as wide whatever the label; it scales with the
+    /// text size, and a longer label can still widen it.
+    @ScaledMetric(relativeTo: .body) private var buttonWidth: CGFloat = 220
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("No one else is in this room")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button(role: .destructive, action: deleteRoom) {
-                // Extra side padding widens the button; it grows with the text size.
-                Text("Delete Room").padding(.horizontal, 20)
-            }
-            .deleteButtonStyle()
+        // Zero blend spacing: the pill and the button stay separate glass.
+        GlassGroup(spacing: 0) {
+            VStack(spacing: 12) {
+                Text("No one else is in this room")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .pillSurface()
+                Button(role: .destructive, action: deleteRoom) {
+                    Label("Delete Room", systemImage: "trash")
+                        .frame(minWidth: buttonWidth)
+                }
+                .deleteButtonStyle()
                 .controlSize(.large)
+            }
         }
         .frame(maxWidth: .infinity)
     }
 }
 
 private extension View {
+    /// A glass capsule on iOS 26, a frosted one before, so the text reads on any room color.
+    @ViewBuilder
+    func pillSurface() -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: .capsule)
+        } else {
+            background(.regularMaterial, in: Capsule())
+        }
+    }
+
     /// A filled red button: tinted glass on iOS 26, a standard prominent button before.
     @ViewBuilder
     func deleteButtonStyle() -> some View {

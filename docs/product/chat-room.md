@@ -96,13 +96,13 @@ When the other person deletes a ready room, this room is marked as having no one
 
 ### Empty-room footer
 
-The composer gives way to an empty-room footer at the bottom of the screen: a short line of secondary text, “No one else is in this room”, centered above a red **Delete Room** button. The button follows the normal delete flow: the same confirmation alert, the zoom back to Home and the bubble shrinking away.
+The composer gives way to an empty-room footer at the bottom of the screen: a short line, “No one else is in this room”, on a glass capsule like the room name in the header, centered above a red **Delete Room** button with a trash icon, like the room menu's. The capsule keeps the line readable on any room color and over the background emojis. The button follows the normal delete flow: the same confirmation alert, the zoom back to Home and the bubble shrinking away.
 
 The room remembers this, so it opens with the footer from then on, including after Hivee restarts. There is no way back to the composer: the room cannot be rejoined.
 
 ### Animation
 
-The footer slides up from the bottom edge with the same spring as the composer whenever such a room is opened. If the room is open when the other person deletes it, the composer slides down and out while the footer slides up in its place. With Reduce Motion both fade instead.
+The footer slides up from the bottom edge with the same spring as the composer whenever such a room is opened. If the room is open when the other person deletes it, the composer slides down and out while the footer slides up in its place; anything typed in the field is discarded with it, and the keyboard goes away. With Reduce Motion both fade instead.
 
 ### Behind the scenes
 
@@ -152,7 +152,7 @@ Deleting is immediate. The room and its connection are removed from the saved ro
 - **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes. The composer's text grows with the system text size, and so does its five-line limit. The empty-room footer's text and button grow with it too.
 - **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” or “Connecting”, and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read. The composer is a text field announced with its “Message” placeholder, and the send button as “Send”. The empty-room footer's line is read as text, and its button as “Delete Room”.
 - **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged. The composer, its send button and the empty-room footer fade in and out instead of sliding and springing.
-- **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass. The composer uses a frosted material in place of Liquid Glass, and the send button is a solid accent-colored circle that springs in beside the field rather than flowing out of it. The footer's **Delete Room** button is a standard filled red button instead of red-tinted glass.
+- **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass. The composer uses a frosted material in place of Liquid Glass, and the send button is a solid accent-colored circle that springs in beside the field rather than flowing out of it. The footer's line sits on a frosted capsule, and its **Delete Room** button is a standard filled red button instead of red-tinted glass.
 
 ## Current limits
 

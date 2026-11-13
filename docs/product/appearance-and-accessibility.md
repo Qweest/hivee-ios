@@ -16,7 +16,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Chat room name | Room name on a glass pill in the center of the header |
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
-| Empty-room footer | “No one else is in this room” above a red Delete Room button, in the composer's place once the other person has deleted the room |
+| Empty-room footer | “No one else is in this room” on a glass capsule above a red Delete Room button, in the composer's place once the other person has deleted the room |
 
 ## Light and dark appearance
 
@@ -66,7 +66,7 @@ Starting to pan Home on top of a room or Add cancels the tap, so scrolling never
 
 ## Older iOS versions
 
-On iOS 26 and later, Add, the chat room's name pill, the invite card, the share button, the composer, its send button and the empty-room footer's Delete Room button use Liquid Glass. On older supported versions, a material surface replaces them in the same shape. Room bubbles and chat room backgrounds are nonglass on both.
+On iOS 26 and later, Add, the chat room's name pill, the invite card, the share button, the composer, its send button and the empty-room footer's capsule and Delete Room button use Liquid Glass. On older supported versions, a material surface replaces them in the same shape. Room bubbles and chat room backgrounds are nonglass on both.
 
 ## Behind the scenes
 
