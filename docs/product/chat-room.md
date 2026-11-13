@@ -34,14 +34,14 @@ Each room has its own one-time invite link. One person can join the room with it
 
 ### Creating the link
 
-The first time a room is opened, the app asks the messaging engine to create the invitation. While it does, a small Liquid Glass card in the middle of the screen shows a system spinner, with no text. VoiceOver announces it as “Creating invite link”.
+The first time a room is opened, the app asks the messaging engine to create the invitation. While it does, a small round Liquid Glass bubble in the middle of the screen shows a system spinner, with no text. VoiceOver announces it as “Creating invite link”.
 
 When the link is ready:
 
-1. The spinner fades out, and the QR code grows in its place with a gentle spring. The glass card grows smoothly around it.
-2. A moment later a **Share invitation** button fades in right under the card.
+- The spinner bubble fades out.
+- At the same time, the QR code in its own glass card fades in, with the **Share invitation** button right under it as a separate glass button.
 
-With Reduce Motion, the spinner, QR code and button use simple fades and the card resizes without the spring.
+Nothing grows or moves: the card and button fade in already at their final size and place, centered on the screen. Reduce Motion uses the same short fades.
 
 Creating the link usually takes a moment, so the spinner is often only visible during the zoom into the room.
 
@@ -83,8 +83,8 @@ Deleting is immediate. The room and its invite link are removed from the saved r
 - **Dark appearance:** the room color becomes darker, matching its bubble on Home; the emojis keep their own colors.
 - **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes.
 - **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read.
-- **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble, and the invite card uses fades instead of the spring.
-- **Older iOS:** the invite card uses a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass.
+- **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged.
+- **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass.
 
 ## Current limits
 

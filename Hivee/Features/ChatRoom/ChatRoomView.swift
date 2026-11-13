@@ -71,38 +71,47 @@ struct ChatRoomView: View {
     }
 }
 
-/// The QR card, and the share button that fades in under it once the link exists.
+/// A spinner while the link is being created; then the QR card and the share button fade in
+/// together as the spinner fades out.
 private struct InvitePanel: View {
     let url: URL?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Metrics {
         static let spacing: CGFloat = 20
-        static let shareDelay = 0.25
+        static let fade = Animation.easeInOut(duration: 0.3)
     }
 
     var body: some View {
-        GlassGroup(spacing: Metrics.spacing) {
-            VStack(spacing: Metrics.spacing) {
-                GlassLoadingCard(isLoading: url == nil, loadingLabel: "Creating invite link") {
-                    if let url { InviteQRCode(url: url) }
-                }
-                if let url {
-                    ShareLink(item: url) {
-                        Label("Share invitation", systemImage: "square.and.arrow.up")
+        ZStack {
+            if let url {
+                // Zero blend spacing: the card and the button stay separate glass.
+                GlassGroup(spacing: 0) {
+                    VStack(spacing: Metrics.spacing) {
+                        InviteQRCode(url: url)
+                        shareButton(url)
                     }
-                    .shareButtonStyle()
-                    .controlSize(.large)
-                    .transition(.opacity.animation(reduceMotion ? .easeOut(duration: 0.2)
-                                                   : .easeOut(duration: 0.3).delay(Metrics.shareDelay)))
                 }
+                .transition(.opacity)
+            } else {
+                GlassActivityIndicator(label: "Creating invite link")
+                    .transition(.opacity)
             }
         }
-        .animation(reduceMotion ? GlassLoadingCardStyle.reducedMotion : GlassLoadingCardStyle.appearance, value: url)
+        .animation(Metrics.fade, value: url)
     }
 }
 
-/// Groups nearby glass so it renders and morphs as one system surface on iOS 26.
+private extension InvitePanel {
+    func shareButton(_ url: URL) -> some View {
+        ShareLink(item: url) {
+            Label("Share invitation", systemImage: "square.and.arrow.up")
+        }
+        .shareButtonStyle()
+        .controlSize(.large)
+    }
+}
+
+/// Groups related glass into one system container on iOS 26.
 private struct GlassGroup<Content: View>: View {
     let spacing: CGFloat
     @ViewBuilder let content: () -> Content

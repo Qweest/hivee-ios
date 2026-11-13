@@ -14,7 +14,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Add | Circular glass control with a plus symbol |
 | Chat room background | The room's color filling the screen, with its emoji scattered at random sizes, softly blurred |
 | Chat room name | Room name on a glass pill in the center of the header |
-| Invite card | Glass card holding a spinner, then the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
+| Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 
 ## Light and dark appearance
 
@@ -35,7 +35,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Creating a room | Bubble grows and springs from Add while nearby rooms make space | New bubble appears without that travel or growth; layout changes use a brief, gentler transition |
 | Bringing a new room into view | Home pans automatically to the room | Home changes its position immediately |
 | Opening and closing a room | The room zooms out of its bubble and back into it | Standard system navigation, without the zoom |
-| Invite link appearing | The spinner fades, the QR code grows in with a spring, and the share button fades in under it | Fades, without the spring |
+| Invite link appearing | The spinner bubble fades out as the QR card and share button fade in together, at their final size and place | The same fades |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.

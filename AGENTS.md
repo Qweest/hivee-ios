@@ -34,11 +34,11 @@ hivee-ios/                         # Repository root
 │   │   │   └── Support/          # Geometry, appearance and animation tuning
 │   │   ├── ChatRoom/
 │   │   │   ├── ChatRoomView.swift # Room screen: glass title, invite panel, room menu and delete confirmation
-│   │   │   ├── Components/       # Room background, glass loading card, invite QR code
+│   │   │   ├── Components/       # Room background, invite QR card
 │   │   │   ├── Layout/           # Pure emoji scatter for the background
 │   │   │   └── Support/          # QR code image generation
 │   ├── Shared/
-│   │   └── Components/           # Components reused across features, such as RoomAvatar
+│   │   └── Components/           # Reusable components, such as RoomAvatar and GlassActivityIndicator
 │   ├── Resources/               # Icon Composer AppIcon.icon and standalone app resources
 │   └── Assets.xcassets/          # App-owned assets
 ├── Config/                       # Info.plist
