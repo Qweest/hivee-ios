@@ -123,3 +123,32 @@ Deleting is immediate. The room and its connection are removed from the saved ro
 ## Current limits
 
 There are no messages, composer, members or room details yet; a ready room shows only its background. The joiner's room does not take the creator's name, emoji or color. There is no way to cancel a join that is waiting, other than deleting the room, and no failure state once a join has been sent. Connections only progress while Hivee is open on both devices. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.
+
+When the other person deletes a connected room, nothing reaches this device: the room stays ready, with no message or change, until the user deletes it too. A room cannot be rejoined after either side deletes it.
+
+## Proposed changes
+
+These are agreed directions, not current behavior.
+
+### Bottom bar: composer or “No one else is in this room”
+
+A ready room will gain a bottom bar pinned above the home indicator, in the system's native style for chat footers: on iOS 26 the room's content scrolls softly under it, as it does under the header; on iOS 18 it sits on the same plain inset without that effect. The bar holds one of two things:
+
+- **The composer**, which slides in once the connection is ready.
+- **An empty-room footer**, when the other person has deleted the room: a short line of text, “No one else is in this room”, with a red **Delete Room** button under it. The button follows the normal delete flow: confirmation, zoom back to Home, the bubble shrinking away.
+
+Switching between them is a plain slide: the composer slides out and the footer slides in, live if the room is open when it happens.
+
+### When the other person deletes a room
+
+Deleting a connected room will tell the other person's device. Their room is marked as having no one else in it as soon as their app hears about it, whether from the live update or the catch-up when Hivee becomes active, but nothing changes on Home: there is no marker or alert. The change only shows when they open that room, which then has the empty-room footer instead of the composer. Earlier messages stay readable until they delete the room.
+
+If a room is deleted while it is still connecting, the other side is not told, and its room keeps the spinner until its user deletes it.
+
+### Notes room
+
+A dedicated Notes room for notes to oneself: it never shows an invite and opens straight into the composer. Its notes stay on the device only and are never sent anywhere. There is one Notes room per device. How it is created and how it looks on Home is still open.
+
+### Later
+
+Inviting someone again into a room after the other person left, and group rooms, are for the future.
