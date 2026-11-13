@@ -1,12 +1,12 @@
 # Hivee guidelines
 
-Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title, its one-time invite link (QR code and share button) and a menu that deletes the room. A room's invite is created on its first open and saved with the room; deleting a room deletes its engine invitation and reverts the deletion if the engine refuses. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
+Hivee is a standalone app. Do not describe it as a redesign or import code through another checkout. The running app uses its own RoomService over the unchanged engine. Room bubbles open a chat room with the native zoom transition; the chat room has no messaging yet, only its background, glass title, its one-time invite link (QR code and share button), a connecting spinner and a menu that deletes the room. A creator's invite is created on its first open; opening a `hivee://invite` link creates a fresh room that joins in the background. Each room saves its connection stage (invited, connecting, ready), follows engine events and catches up on every activation; deleting a room deletes its engine invitation or contact and reverts the deletion if the engine refuses. Persist room appearance locally; the engine persists the profile. Keep preview data in DemoHomePreview only.
 
 Use native SwiftUI navigation, controls, toolbar items, system fonts, accessibility and Liquid Glass. Group related glass surfaces in GlassEffectContainer; keep room bubbles nonglass. Preserve Reduce Motion, Dynamic Type, dark appearance and touch cancellation. Do not add custom replicas of system controls.
 
 Keep Application for composition and navigation, Features/Home and Features/ChatRoom for feature-owned code, and Shared for concretely reused components. Keep pure layout independent of views. Tests live outside the app source root; previews remain Debug-only.
 
-Commit directly on `main`; do not create separate branches. Run the isolated tests described in README and build affected iOS configurations. Report visual/device verification separately. Preserve template deployment and platform settings unless asked to change them.
+Commit directly on `main`; do not create separate branches. Hivee is pre-release: breaking changes, including to saved data formats, are fine and need no migration. Run the isolated tests described in README and build affected iOS configurations. Report visual/device verification separately. Preserve template deployment and platform settings unless asked to change them.
 
 Product behavior is documented by feature in `docs/product/index.md`. Keep these specifications product-manager oriented: explain what the screen/component looks like, its states and interactions, how it animates, expected behavior, and what happens behind the scenes in plain language. Leave out class/API names, source-file inventories, layout formulas, exact engineering tuning, test catalogs, and development history. Update the owning specification in the same change whenever user-visible behavior changes, including copy, persistence, OS differences, or accessibility. Keep existing behavior, proposals, and known mismatches distinct. Add new feature specifications to the index as coverage grows. README remains the setup/build entry point; do not duplicate full behavior specifications there.
 
@@ -21,9 +21,9 @@ hivee-ios/                         # Repository root
 ├── Hivee/                        # App source root
 │   ├── Application/              # Entry point, dependency ownership, room navigation, isolated demo root
 │   ├── Engine/
-│   │   ├── Bridge/               # C bindings, command/response decoding, invite wire and links, room archive decoding
+│   │   ├── Bridge/               # C bindings, command/response decoding, invite and connection wire, links, room archive decoding
 │   │   ├── Runtime/              # Haskell lifecycle, serial worker, database storage and Keychain
-│   │   └── Services/             # Saved rooms, their invites and the protected archive they use
+│   │   └── Services/             # Saved rooms, their connections and the protected archive they use
 │   ├── Features/
 │   │   ├── Home/
 │   │   │   ├── HomeView.swift    # Home composition
@@ -34,6 +34,7 @@ hivee-ios/                         # Repository root
 │   │   │   └── Support/          # Geometry, appearance and animation tuning
 │   │   ├── ChatRoom/
 │   │   │   ├── ChatRoomView.swift # Room screen: glass title, invite panel, room menu and delete confirmation
+│   │   │   ├── Models/           # Connection state, problems and rooms to open (ChatRoomStore)
 │   │   │   ├── Components/       # Room background, invite QR card
 │   │   │   ├── Layout/           # Pure emoji scatter for the background
 │   │   │   └── Support/          # QR code image generation
@@ -45,7 +46,7 @@ hivee-ios/                         # Repository root
 ├── Tests/
 │   ├── HomeGeometryTests/        # Pure layout and viewport calculations
 │   ├── ChatRoomTests/            # Room background emoji scatter and QR codes
-│   └── EngineWireTests/          # Engine response decoding, commands, invite links and room archives
+│   └── EngineWireTests/          # Engine response decoding, commands, invites, connections, links and room archives
 ├── scripts/                      # Checksum-pinned engine library setup
 ├── docs/product/                 # Product appearance, behavior and background work
 ├── Libraries/                    # Generated/downloaded engine archives; Git-ignored

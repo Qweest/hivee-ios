@@ -4,11 +4,10 @@ import SwiftUI
 /// Home and the rooms it opens, shared by the running app and the demo previews.
 struct RoomNavigation: View {
     @ObservedObject var rooms: RoomBubbleStore
+    @ObservedObject var chatRooms: ChatRoomStore
     let addRoom: () -> Void
-    /// The room's saved invite link, shown immediately when the room opens.
-    let inviteURL: (UUID) -> URL?
-    /// Creates the room's invite link; throws when it cannot be made.
-    let createInvite: (UUID) async throws -> URL
+    /// Asks for the room's invite link if it has none; failures arrive as problems.
+    let prepareInvite: (UUID) async -> Void
     /// Removes the room's data and saves; called the moment deletion is confirmed.
     let deleteRoom: (UUID) -> Void
     /// The path holds copies of the open rooms, so a room screen keeps its content after the
@@ -17,11 +16,14 @@ struct RoomNavigation: View {
     @State private var transitionRoomID: UUID?
     /// A deleted room whose bubble waits for the zoom back before shrinking away.
     @State private var pendingVanish: UUID?
-    /// A room whose link failed; the alert appears once its screen has gone.
-    @State private var pendingInviteFailure: Room?
-    @State private var inviteFailure: Room?
+    /// A problem for an open room; the alert appears once its screen has gone.
+    @State private var pendingProblem: RoomProblem?
+    @State private var shownProblem: RoomProblem?
     @Namespace private var roomTransition
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Lets a new room's bubble emerge from Add, and Home settle on it, before it zooms open.
+    private static let openDelay: Duration = .milliseconds(700)
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -31,20 +33,41 @@ struct RoomNavigation: View {
                     destination(for: room)
                 }
         }
-        .alert("Couldn’t Create Invite Link", isPresented: Binding(
-            get: { inviteFailure != nil }, set: { if !$0 { inviteFailure = nil } }
-        )) {
+        .onChange(of: chatRooms.roomToOpen) { _, id in
+            guard let id else { return }
+            chatRooms.roomToOpen = nil
+            // Already open: stay. Popping and re-pushing the same room leaves a blank screen.
+            guard path.last?.id != id else { return }
+            Task {
+                try? await Task.sleep(for: Self.openDelay)
+                guard path.last?.id != id, let room = rooms.rooms.first(where: { $0.id == id }) else { return }
+                if path.isEmpty {
+                    open(room)
+                } else {
+                    // Another room is open: replace it in one step rather than pop then push.
+                    transitionRoomID = room.id
+                    path = [room]
+                }
+            }
+        }
+        .onChange(of: chatRooms.problem) { _, problem in
+            guard let problem else { return }
+            chatRooms.problem = nil
+            handle(problem)
+        }
+        .alert(alertTitle, isPresented: Binding(
+            get: { shownProblem != nil }, set: { if !$0 { shownProblem = nil } }
+        ), presenting: shownProblem) { _ in
             Button("OK", role: .cancel) {}
-        } message: {
-            Text("Check your internet connection, then open “\(inviteFailure?.name ?? "the room")” again to try again.")
+        } message: { problem in
+            Text(alertMessage(problem))
         }
     }
 
     @ViewBuilder
     private func destination(for room: Room) -> some View {
-        let chat = ChatRoomView(room: room, inviteURL: inviteURL(room.id),
-                                loadInvite: { try await createInvite(room.id) },
-                                inviteFailed: { failInvite(room) },
+        let chat = ChatRoomView(room: room, state: chatRooms.state(for: room.id),
+                                prepareInvite: { await prepareInvite(room.id) },
                                 deleteRoom: { delete(room.id) })
             .onDisappear { screenGone(room) }
         if reduceMotion {
@@ -69,13 +92,6 @@ struct RoomNavigation: View {
         path = [room]
     }
 
-    /// The link could not be made: return to Home, then explain once the room has closed.
-    private func failInvite(_ room: Room) {
-        guard path.last?.id == room.id else { return }
-        pendingInviteFailure = room
-        path.removeAll()
-    }
-
     /// Optimistic: the data is deleted and saved immediately. The bubble stays as the zoom's
     /// landing spot and shrinks away once the room screen has gone.
     private func delete(_ id: UUID) {
@@ -89,11 +105,31 @@ struct RoomNavigation: View {
         }
     }
 
+    /// An open room closes before its alert; a failed join's bubble then shrinks away.
+    private func handle(_ problem: RoomProblem) {
+        let isOpen = path.last?.id == problem.room.id
+        switch problem.kind {
+        case .invite:
+            // Leaving the room before its link was ready is not worth an alert.
+            guard isOpen else { return }
+        case .join:
+            if isOpen { pendingVanish = problem.room.id } else { rooms.vanishRoom(problem.room.id) }
+        case .delete:
+            break
+        }
+        if isOpen {
+            pendingProblem = problem
+            path.removeAll()
+        } else {
+            shownProblem = problem
+        }
+    }
+
     private func screenGone(_ room: Room) {
         vanish(room.id)
-        if pendingInviteFailure?.id == room.id {
-            pendingInviteFailure = nil
-            inviteFailure = room
+        if pendingProblem?.room.id == room.id {
+            shownProblem = pendingProblem
+            pendingProblem = nil
         }
     }
 
@@ -102,6 +138,23 @@ struct RoomNavigation: View {
         pendingVanish = nil
         if transitionRoomID == id { transitionRoomID = nil }
         rooms.vanishRoom(id)
+    }
+
+    private var alertTitle: String {
+        switch shownProblem?.kind {
+        case .invite: "Couldn’t Create Invite Link"
+        case .join: "Couldn’t Join Room"
+        case .delete: "Couldn’t Delete Room"
+        case nil: ""
+        }
+    }
+
+    private func alertMessage(_ problem: RoomProblem) -> String {
+        switch problem.kind {
+        case .invite: "Check your internet connection, then open “\(problem.room.name)” again to try again."
+        case .join: "The invitation may already have been used or deleted. Check your internet connection and ask for a new link."
+        case .delete: "“\(problem.room.name)” is back on Home. Try deleting it again."
+        }
     }
 }
 #endif

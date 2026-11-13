@@ -36,6 +36,8 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Bringing a new room into view | Home pans automatically to the room | Home changes its position immediately |
 | Opening and closing a room | The room zooms out of its bubble and back into it | Standard system navigation, without the zoom |
 | Invite link appearing | The spinner bubble fades out as the QR card and share button fade in together, at their final size and place | The same fades |
+| Someone joining, and the connection completing | The QR card and share button fade out as the spinner bubble fades in; later the spinner fades out | The same fades |
+| Joining from a link | A new bubble pops out of Add, then the room zooms open out of it | The bubble appears without travel; the room opens with standard navigation |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.

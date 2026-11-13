@@ -22,7 +22,7 @@ When Hivee goes into the background, it asks the engine to suspend and closes it
 
 ## Returning to the foreground
 
-The current screen stays visible; the blank startup cover is only used until the first successful startup of the session. Behind the scenes, the app reopens storage, reactivates the engine, and retries saving any room changes that could not be saved earlier. Home stays usable while this happens. There is no “Back online” toast or connection banner.
+The current screen stays visible; the blank startup cover is only used until the first successful startup of the session. Behind the scenes, the app reopens storage, reactivates the engine, and retries saving any room changes that could not be saved earlier, and re-reads the state of any room connection that is still in progress. Home stays usable while this happens. There is no “Back online” toast or connection banner.
 
 ## Failures and recovery
 
@@ -35,7 +35,7 @@ The current screen stays visible; the blank startup cover is only used until the
 
 ## Opening links
 
-Hivee registers its own `hivee://` link type, but it does not act on any link yet. Opening such a link launches or brings Hivee forward on its current screen, with no message and no change to rooms. Hivee does not claim SimpleX links.
+Hivee registers its own `hivee://` link type for room invitations. Opening an invite link launches Hivee or brings it forward and joins the room, as described in [Joining from a link](chat-room.md#joining-from-a-link); on a cold launch the new room appears once the app has started. Hivee links that are not invitations are ignored, and the app stays on its current screen. Hivee does not claim SimpleX links.
 
 ## Appearance, motion, and current limits
 

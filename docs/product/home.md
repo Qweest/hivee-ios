@@ -53,6 +53,10 @@ Panning back toward the field's center lets Add return smoothly to its ordinary 
 
 Tapping a room opens its [chat room](chat-room.md), which zooms out of the tapped bubble. Returning to Home zooms the room back into the same bubble, which stays in place while the room is open. Opening a room has no haptic; only Add has a soft haptic on supported devices. Cancelling a tap on a room or Add by scrolling does nothing.
 
+## Rooms from invite links
+
+Opening an invite link adds a room the same way Add does: a new bubble with a fresh random name, emoji and color pops out of Add and Home settles on it. A moment later the room zooms open out of the new bubble. If joining fails, the room zooms back and its bubble shrinks away like a deleted room. See [Joining from a link](chat-room.md#joining-from-a-link).
+
 ## Deleting a room
 
 Rooms are deleted from their chat room's menu, after a confirmation. The room is deleted and saved the moment the user confirms; its bubble stays on Home only as the landing spot of the zoom back. Deletion then plays in two beats once Home reappears. First the deleted bubble shrinks into its own center and fades out, in place, while the rest of the field stays still. Then one chain of neighboring rooms slides one step inward to close the gap; the rest of the field stays in place. If no room lies further out than the deleted one, the gap stays open until the next new room fills it. With Reduce Motion, the bubble fades out without shrinking and the neighbors move with a brief, gentler transition instead of springs.

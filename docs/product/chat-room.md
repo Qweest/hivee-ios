@@ -1,6 +1,6 @@
 # Chat room
 
-The chat room is the screen a room opens into from Home. It gives each room its own space, dressed in the room's color and emoji. There is no messaging yet: the room shows its invite link, as a QR code and a share button, and lets the user delete the room.
+The chat room is the screen a room opens into from Home. It gives each room its own space, dressed in the room's color and emoji. There is no messaging yet: the room shows its invite link, as a QR code and a share button, until someone joins; then both people wait for the connection, and the room is ready. The user can delete the room at any time.
 
 ## Opening a room
 
@@ -30,7 +30,7 @@ On iOS 26 and later the buttons and the name pill use Liquid Glass. On older sup
 
 ## Invite link
 
-Each room has its own one-time invite link. One person can join the room with it; joining from a link is not available yet.
+Each room has its own one-time invite link. One person can join the room with it, as described in [Joining from a link](#joining-from-a-link).
 
 ### Creating the link
 
@@ -59,11 +59,45 @@ Nothing is saved for a failed attempt, so the next open tries again with the spi
 
 The QR code is black on a white rounded plate inside the glass card, so it scans well over any room color and in dark appearance. It encodes the same link the share button shares.
 
-**Share invitation** is the system share button: a capsule with a share icon and a white label, filled with the app's accent color (currently the system blue, until Hivee has its own accent color). It opens the system share sheet with the link. The link is a Hivee link that carries the messaging engine's invitation inside it. It opens Hivee when tapped on a device with Hivee installed; Hivee does not act on it yet.
+**Share invitation** is the system share button: a capsule with a share icon and a white label, filled with the app's accent color (currently the system blue, until Hivee has its own accent color). It opens the system share sheet with the link. The link is a Hivee link that carries the messaging engine's invitation inside it. It opens Hivee when tapped on a device with Hivee installed, and joins the room there.
 
 ### Behind the scenes
 
 The messaging engine creates the one-time invitation with the device's messaging profile, using a public relay server, and returns its short link. Hivee wraps that link in its own link and saves it with the room on the device, so it survives restarts.
+
+## Someone joins
+
+When the other person opens the link, the creator's room changes on its own, whether it is open or not:
+
+1. **Connecting:** the QR card and share button fade out and the same round glass spinner fades in, with no text. VoiceOver announces it as “Connecting”. The link is used up at this point.
+2. **Ready:** once the connection is complete, the spinner fades out and nothing replaces it yet; the room is ready for messaging, which is not available yet.
+
+These changes are the same plain fades. The room remembers its stage, so reopening it later shows the spinner or the ready room, not the old QR code.
+
+## Joining from a link
+
+Tapping a Hivee invite link on a device with Hivee installed opens Hivee, after the system's own “Open in Hivee?” confirmation when the link comes from another app.
+
+1. A new room bubble with a fresh random name, emoji and color pops out of Add on Home, and Home settles on it. Its appearance is independent of the creator's room.
+2. A moment later the room zooms open out of that bubble, as if it had been tapped.
+3. The room shows the round glass spinner, with no text, while the two devices connect. VoiceOver announces it as “Connecting”.
+4. Once the connection is complete, the spinner fades out and the room is ready.
+
+This works whether Hivee was already running or the link launched it; on a cold launch the room appears once the app has started.
+
+Opening a link that this device already has a room for (its own invite, or a link it already joined with) opens that room instead of creating a second one; if that room is already open, it stays as it is.
+
+### When joining fails
+
+If the link cannot be used (it was already used or deleted, it is not a room invitation, there is no internet connection, or the messaging engine is not ready within about ten seconds), the room closes, zooming back into its bubble, the bubble shrinks away, and an alert appears: “Couldn’t Join Room” with the message “The invitation may already have been used or deleted. Check your internet connection and ask for a new link.” and an **OK** button. The room is removed from this device only.
+
+Once the request has reached the creator's relay, there is no failure state: the spinner stays until the creator's app receives it, however long that takes.
+
+### Behind the scenes
+
+The joining device asks the messaging engine to resolve the short link and checks whether it is its own or already known, then sends its half of the connection to the creator's relay. The creator's app accepts it automatically when it receives it, which changes the creator's room to connecting; both rooms become ready when the engine reports the connection complete. Each room remembers its stage on the device.
+
+Messages only move while Hivee is open on both devices: there is no background delivery or notifications yet. Whenever Hivee becomes active again, it re-reads the state of every unfinished connection, so a room never stays stuck on the spinner because an update arrived while it was in the background.
 
 ## Room menu and deleting a room
 
@@ -76,16 +110,16 @@ Choosing it shows a confirmation alert: “Delete “Room name”?” with the m
 
 ### Behind the scenes
 
-Deleting is immediate. The room and its invite link are removed from the saved room list as soon as the user confirms, and saving finishes in the background; the room screen keeps showing the room while it zooms back, and the bubble's shrink and the gap closing on Home are only the visual follow-up. In the background the app also asks the messaging engine to delete the room's invitation, so its link stops working; if the link is still being created, it is deleted once it exists. If the engine cannot delete it, the deletion is reverted: the room returns to Home, keeping its link, and an alert says “Couldn’t Delete Room” with the message ““Room name” is back on Home. Try deleting it again.” There is no undo otherwise. If saving fails, the room stays deleted for the current session and the app tries saving again later; if the app ends before a later save succeeds, the room may return on the next launch.
+Deleting is immediate. The room and its connection are removed from the saved room list as soon as the user confirms, and saving finishes in the background; the room screen keeps showing the room while it zooms back, and the bubble's shrink and the gap closing on Home are only the visual follow-up. In the background the app also asks the messaging engine to delete the room's connection: its unused invitation, so its link stops working, or the contact once someone has joined, without notifying the other person. If the link is still being created, or a join is still being sent, it is deleted once it exists. If the engine cannot delete it, the deletion is reverted: the room returns to Home, keeping its link, and an alert says “Couldn’t Delete Room” with the message ““Room name” is back on Home. Try deleting it again.” There is no undo otherwise. If saving fails, the room stays deleted for the current session and the app tries saving again later; if the app ends before a later save succeeds, the room may return on the next launch.
 
 ## Appearance and accessibility variations
 
 - **Dark appearance:** the room color becomes darker, matching its bubble on Home; the emojis keep their own colors.
 - **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes.
-- **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read.
+- **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” or “Connecting”, and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read.
 - **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged.
 - **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass.
 
 ## Current limits
 
-There are no messages, composer, members or room details yet. Opening an invite link does not join a room yet, and the room does not change when someone uses its link. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.
+There are no messages, composer, members or room details yet; a ready room shows only its background. The joiner's room does not take the creator's name, emoji or color. There is no way to cancel a join that is waiting, other than deleting the room, and no failure state once a join has been sent. Connections only progress while Hivee is open on both devices. The link is one-time: it cannot be regenerated or revoked from the room, other than by deleting the room. The room menu has no rename, appearance or photo options. A deleted room cannot be restored.

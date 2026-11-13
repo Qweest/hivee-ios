@@ -11,7 +11,7 @@ Saving happens without a separate screen. There is no save button, “Saved” i
 | Messaging profile | The app reuses the saved profile instead of creating a new identity on every launch |
 | Rooms | Saved rooms return to Home |
 | Local room appearance | Each room's name, emoji, color, and photo, when present, are saved locally |
-| Invite links | Each room's invite link, once created, is saved with the room and shown again on every open |
+| Room connections | Each room's invite link, once created, or the link it was joined with, and how far its connection has got (invited, connecting or ready), are saved with the room |
 
 These depend on saving succeeding and the local data still being available.
 
@@ -24,7 +24,7 @@ These depend on saving succeeding and the local data still being available.
 
 Room names, emojis, photos and colors exist only on this device. There is no cloud service that synchronizes rooms across devices. A local room name such as “Quiet Garden” is separate from the messaging profile.
 
-There is currently no messaging. Creating a room's invite link contacts a public relay server through the messaging engine, and the link is only given to other people when the user shares it or shows its QR code.
+There is currently no messaging. Creating a room's invite link and joining with one contact public relay servers through the messaging engine, and the link is only given to other people when the user shares it or shows its QR code. Joining shares the joining device's random messaging nickname with the creator; room names, emojis and colors are not shared.
 
 ## Behind the scenes: local storage
 

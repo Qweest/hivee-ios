@@ -23,7 +23,7 @@ nonisolated struct EngineReply: Equatable, Sendable {
 }
 
 nonisolated enum EngineFailure: Error, LocalizedError, Equatable {
-    case unavailable, invalidJSON, unsupportedResponse, rejected, initialization, storage, keychain
+    case unavailable, invalidJSON, unsupportedResponse, rejected, initialization, storage, keychain, invalidLink
     var errorDescription: String? {
         switch self {
         case .unavailable: "Messaging engine is not available."
@@ -32,6 +32,7 @@ nonisolated enum EngineFailure: Error, LocalizedError, Equatable {
         case .initialization: "Messaging database could not be initialized. Existing data was preserved."
         case .storage: "Messaging storage could not be opened."
         case .keychain: "Messaging database key could not be accessed."
+        case .invalidLink: "The link is not a room invitation."
         }
     }
 }

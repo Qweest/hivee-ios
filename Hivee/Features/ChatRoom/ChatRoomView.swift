@@ -1,32 +1,21 @@
 #if os(iOS)
 import SwiftUI
 
-/// A room opened from Home. There is no messaging yet: the screen shows the room's invite link
-/// as a QR code with a share button, over the room background, plus the room menu.
+/// A room opened from Home. There is no messaging yet: the screen shows the room's invite as a
+/// QR code with a share button, a spinner while the invite is created or someone is connecting,
+/// and nothing over the background once the room is ready. The room menu deletes the room.
 struct ChatRoomView: View {
     let room: Room
-    /// Returns the room's invite link, creating it if needed; throws when it cannot be made.
-    let loadInvite: () async throws -> URL
-    /// Creating the link failed; the screen's owner returns to Home and explains.
-    let inviteFailed: () -> Void
+    let state: RoomConnectionState
+    /// Creates the room's invite link if it has none; failures are handled by the screen's owner.
+    let prepareInvite: () async -> Void
     let deleteRoom: () -> Void
-    @State private var inviteURL: URL?
     @State private var confirmsDeletion = false
-
-    /// `inviteURL` is the saved link, shown at once; nil shows the spinner until it is created.
-    init(room: Room, inviteURL: URL?, loadInvite: @escaping () async throws -> URL,
-         inviteFailed: @escaping () -> Void, deleteRoom: @escaping () -> Void) {
-        self.room = room
-        self.loadInvite = loadInvite
-        self.inviteFailed = inviteFailed
-        self.deleteRoom = deleteRoom
-        _inviteURL = State(initialValue: inviteURL)
-    }
 
     var body: some View {
         ZStack {
             RoomBackground(room: room)
-            InvitePanel(url: inviteURL)
+            ConnectionPanel(state: state)
         }
         .navigationTitle(room.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -51,17 +40,8 @@ struct ChatRoomView: View {
         } message: {
             Text("This room will be removed from this device.")
         }
-        .task {
-            guard inviteURL == nil else { return }
-            do {
-                let url = try await loadInvite()
-                guard !Task.isCancelled else { return }
-                inviteURL = url
-            } catch {
-                // Leaving the room before the link is ready is not a failure.
-                guard !Task.isCancelled else { return }
-                inviteFailed()
-            }
+        .task(id: state == .creatingInvite) {
+            if state == .creatingInvite { await prepareInvite() }
         }
         .accessibilityIdentifier("chat-room")
     }
@@ -71,10 +51,10 @@ struct ChatRoomView: View {
     }
 }
 
-/// A spinner while the link is being created; then the QR card and the share button fade in
-/// together as the spinner fades out.
-private struct InvitePanel: View {
-    let url: URL?
+/// A spinner while the invite is created or someone is connecting; the QR card and share button
+/// while the invite waits; nothing once the room is ready. Each change is a plain cross-fade.
+private struct ConnectionPanel: View {
+    let state: RoomConnectionState
 
     private enum Metrics {
         static let spacing: CGFloat = 20
@@ -83,7 +63,11 @@ private struct InvitePanel: View {
 
     var body: some View {
         ZStack {
-            if let url {
+            switch state {
+            case .creatingInvite:
+                GlassActivityIndicator(label: "Creating invite link")
+                    .transition(.opacity)
+            case .invite(let url):
                 // Zero blend spacing: the card and the button stay separate glass.
                 GlassGroup(spacing: 0) {
                     VStack(spacing: Metrics.spacing) {
@@ -92,16 +76,18 @@ private struct InvitePanel: View {
                     }
                 }
                 .transition(.opacity)
-            } else {
-                GlassActivityIndicator(label: "Creating invite link")
+            case .connecting:
+                GlassActivityIndicator(label: "Connecting")
                     .transition(.opacity)
+            case .ready:
+                EmptyView()
             }
         }
-        .animation(Metrics.fade, value: url)
+        .animation(Metrics.fade, value: state)
     }
 }
 
-private extension InvitePanel {
+private extension ConnectionPanel {
     func shareButton(_ url: URL) -> some View {
         ShareLink(item: url) {
             Label("Share invitation", systemImage: "square.and.arrow.up")
@@ -175,43 +161,39 @@ private func previewRoom(_ index: Int = 0, name: String? = nil) -> Room {
                 emoji: fixture.emoji, paletteIndex: fixture.paletteIndex)
 }
 
-#Preview("Creating link") {
+private func previewRoomScreen(_ state: RoomConnectionState, room: Room = previewRoom()) -> some View {
     NavigationStack {
-        ChatRoomView(room: previewRoom(), inviteURL: nil,
-                     loadInvite: { try await Task.sleep(for: .seconds(3600)); return previewInvite },
-                     inviteFailed: {}, deleteRoom: {})
+        ChatRoomView(room: room, state: state, prepareInvite: {}, deleteRoom: {})
     }
 }
 
-#Preview("Link appears") {
-    NavigationStack {
-        ChatRoomView(room: previewRoom(1), inviteURL: nil,
-                     loadInvite: { try await Task.sleep(for: .seconds(1.5)); return previewInvite },
-                     inviteFailed: {}, deleteRoom: {})
+/// Walks through the creator's states: creating the link, the link, someone joining, ready.
+private struct ConnectionStatesPreview: View {
+    @State private var state = RoomConnectionState.creatingInvite
+
+    var body: some View {
+        previewRoomScreen(state, room: previewRoom(1))
+            .task {
+                let steps: [RoomConnectionState] = [.invite(previewInvite), .connecting, .ready, .creatingInvite]
+                while !Task.isCancelled {
+                    for step in steps {
+                        try? await Task.sleep(for: .seconds(2))
+                        state = step
+                    }
+                }
+            }
     }
 }
 
-#Preview("Saved link") {
-    NavigationStack {
-        ChatRoomView(room: previewRoom(), inviteURL: previewInvite,
-                     loadInvite: { previewInvite }, inviteFailed: {}, deleteRoom: {})
-    }
-}
-
-#Preview("Dark") {
-    NavigationStack {
-        ChatRoomView(room: previewRoom(2), inviteURL: previewInvite,
-                     loadInvite: { previewInvite }, inviteFailed: {}, deleteRoom: {})
-    }
-    .preferredColorScheme(.dark)
-}
-
+#Preview("Creating link") { previewRoomScreen(.creatingInvite) }
+#Preview("Invite") { previewRoomScreen(.invite(previewInvite)) }
+#Preview("Connecting") { previewRoomScreen(.connecting) }
+#Preview("Ready") { previewRoomScreen(.ready) }
+#Preview("All states, cycling") { ConnectionStatesPreview() }
+#Preview("Dark") { previewRoomScreen(.invite(previewInvite), room: previewRoom(2)).preferredColorScheme(.dark) }
 #Preview("Long name / large text") {
-    NavigationStack {
-        ChatRoomView(room: previewRoom(name: "Holographic White House"), inviteURL: previewInvite,
-                     loadInvite: { previewInvite }, inviteFailed: {}, deleteRoom: {})
-    }
-    .environment(\.dynamicTypeSize, .accessibility3)
+    previewRoomScreen(.invite(previewInvite), room: previewRoom(name: "Holographic White House"))
+        .environment(\.dynamicTypeSize, .accessibility3)
 }
 #endif
 
