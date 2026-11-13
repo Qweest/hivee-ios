@@ -31,7 +31,11 @@ struct MessageList<Placeholder: View>: View {
                     placeholder
                 }
             } else {
-                LazyVStack(spacing: 0) {
+                // A plain stack, not a lazy one: a lazy stack estimates the heights of rows it
+                // has not measured, so a history arriving all at once was pinned to a wrong
+                // bottom and opened with extra space under the last message. Every row is
+                // measured here, which is cheap at the 200-message history limit.
+                VStack(spacing: 0) {
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                         MessageBubble(message: message, retry: { retry(message) }, delete: { delete(message) })
                             .padding(.top, spacing(before: index))
@@ -59,6 +63,12 @@ struct MessageList<Placeholder: View>: View {
         } action: { _, near in
             isNearBottom = near
         }
+        // Open at the newest message, without animation, whether the messages are there when the
+        // room appears or arrive just after. Done on the next layout pass, once the room has its
+        // final size; the bottom anchor keeps it there afterwards. Without this, a list that
+        // filled after appearing empty, or one created during the zoom, could stop short.
+        .onAppear { if !messages.isEmpty { settleAtBottom() } }
+        .onChange(of: messages.isEmpty) { _, isEmpty in if !isEmpty { settleAtBottom() } }
         .onChange(of: newMessageCount) { _, _ in
             // History loads never get here: the bottom anchor shows their end at once, without a
             // scroll animation, both on the first fill and on a reload that adds messages.
@@ -69,6 +79,14 @@ struct MessageList<Placeholder: View>: View {
                     position.scrollTo(edge: .bottom)
                 }
             }
+        }
+    }
+
+    private func settleAtBottom() {
+        DispatchQueue.main.async {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { position.scrollTo(edge: .bottom) }
         }
     }
 
