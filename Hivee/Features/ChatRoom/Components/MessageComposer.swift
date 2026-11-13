@@ -26,11 +26,18 @@ struct MessageComposer: View {
                 field
                 if canSend {
                     sendButton
-                        .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+                        .transition(sendTransition)
                 }
             }
         }
         .animation(Motion.spring(reduceMotion: reduceMotion), value: canSend)
+    }
+
+    /// On iOS 26 the glass container morphs the button's glass out of the field's on its own; a
+    /// scale on top of it made the button grow from its bottom-trailing corner instead.
+    private var sendTransition: AnyTransition {
+        if #available(iOS 26, *) { return .identity }
+        return reduceMotion ? .opacity : .scale.combined(with: .opacity)
     }
 
     /// The system text view with its insets inside its scrolling area, so long text scrolls to
@@ -39,13 +46,14 @@ struct MessageComposer: View {
         ComposerTextView(text: $text, placeholder: Self.placeholder, insets: Metrics.textInsets,
                          minHeight: Metrics.minHeight, maxLines: Metrics.maxLines)
             .overlay(alignment: .topLeading) {
-                if text.isEmpty {
-                    Text(Self.placeholder)
-                        .foregroundStyle(Color(uiColor: .placeholderText))
-                        .padding(Metrics.textInsets)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                // Hides with the first character, without joining the send button's spring.
+                Text(Self.placeholder)
+                    .foregroundStyle(Color(uiColor: .placeholderText))
+                    .padding(Metrics.textInsets)
+                    .opacity(text.isEmpty ? 1 : 0)
+                    .animation(nil, value: text.isEmpty)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
             .glassShape(id: "field", in: glass, tint: nil)
     }
