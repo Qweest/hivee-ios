@@ -91,6 +91,7 @@ final class ConversationService: ObservableObject {
             do {
                 try MessageWire.validateDeletion(try await runtime.command(
                     MessageWire.deleteCommand(contactID: contact.contactID, itemIDs: [itemID])))
+                store.updateConversation(id) { $0.finishDeleting(itemID) }
             } catch {
                 store.updateConversation(id) { $0.restore(removed.message, at: removed.index) }
             }

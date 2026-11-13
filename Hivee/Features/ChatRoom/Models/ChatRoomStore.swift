@@ -70,6 +70,10 @@ final class ChatRoomStore: ObservableObject {
         conversations[id]?.messages ?? []
     }
 
+    func newMessageCount(for id: UUID) -> Int {
+        conversations[id]?.newMessageCount ?? 0
+    }
+
     func hasConversation(_ id: UUID) -> Bool {
         conversations[id] != nil
     }

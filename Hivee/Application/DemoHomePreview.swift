@@ -31,7 +31,12 @@ struct DemoHomePreview: View {
                            chatRooms.updateConversation(id) { $0.remove(message.id) }
                            send(message.text, in: id)
                        },
-                       delete: { message in chatRooms.updateConversation(id) { $0.remove(message.id) } })
+                       delete: { message in
+                           chatRooms.updateConversation(id) {
+                               $0.remove(message.id)
+                               if let itemID = message.itemID { $0.finishDeleting(itemID) }
+                           }
+                       })
     }
 
     private func send(_ text: String, in id: UUID) {

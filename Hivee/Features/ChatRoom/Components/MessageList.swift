@@ -8,6 +8,8 @@ import SwiftUI
 /// anyone reading further up stays where they are.
 struct MessageList<Placeholder: View>: View {
     let messages: [ChatMessage]
+    /// Goes up only for messages sent here or arriving live, not for history loads.
+    var newMessageCount = 0
     var retry: (ChatMessage) -> Void = { _ in }
     var delete: (ChatMessage) -> Void = { _ in }
     @ViewBuilder var placeholder: Placeholder
@@ -55,10 +57,10 @@ struct MessageList<Placeholder: View>: View {
         } action: { _, near in
             isNearBottom = near
         }
-        .onChange(of: messages.last?.id) { previous, _ in
-            // The first fill (history arriving after the room opens) is not a new message: the
-            // bottom anchor shows its end at once, without a scroll animation.
-            guard previous != nil, let last = messages.last else { return }
+        .onChange(of: newMessageCount) { _, _ in
+            // History loads never get here: the bottom anchor shows their end at once, without a
+            // scroll animation, both on the first fill and on a reload that adds messages.
+            guard let last = messages.last else { return }
             // A message written here and not stored yet is one the user just sent.
             if (last.isOutgoing && last.itemID == nil) || isNearBottom {
                 withAnimation(Motion.gentle(reduceMotion: reduceMotion)) {

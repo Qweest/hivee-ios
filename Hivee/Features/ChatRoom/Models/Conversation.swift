@@ -26,6 +26,12 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
 /// here. Each message appears once, keeps its identity on screen, and keeps its place.
 struct Conversation: Equatable, Sendable {
     private(set) var messages: [ChatMessage] = []
+    /// Goes up for each message sent here or arriving live, never for a history load, so the
+    /// room can bring genuinely new messages into view without reacting to reloads.
+    private(set) var newMessageCount = 0
+    /// Stored messages deleted here whose deletion the engine has not confirmed yet. Reloads and
+    /// updates leave them out, so a deleted message never comes back while the engine catches up.
+    private(set) var deletingItemIDs: Set<Int64> = []
 
     init(messages: [ChatMessage] = []) {
         self.messages = messages
@@ -35,6 +41,7 @@ struct Conversation: Equatable, Sendable {
     /// sent, or failed before the engine stored them), and any newer than the history, which
     /// arrived while it loaded, stay at the end.
     mutating func load(_ history: [ChatMessage]) {
+        let history = history.filter { !isBeingDeleted($0) }
         let existing = Dictionary(messages.compactMap { m in m.itemID.map { ($0, m.id) } }, uniquingKeysWith: { a, _ in a })
         let stored = history.map { message in
             message.itemID.flatMap { existing[$0] }.map(message.withID) ?? message
@@ -49,17 +56,20 @@ struct Conversation: Equatable, Sendable {
 
     /// New messages are added at the end; known ones take the new state in place.
     mutating func apply(_ updates: [ChatMessage]) {
-        for update in updates {
+        for update in updates where !isBeingDeleted(update) {
             if let index = messages.firstIndex(where: { $0.itemID != nil && $0.itemID == update.itemID }) {
                 messages[index] = update.withID(messages[index].id)
             } else {
                 messages.append(update)
+                newMessageCount += 1
             }
         }
     }
 
+    /// A message just written here.
     mutating func append(_ message: ChatMessage) {
         messages.append(message)
+        newMessageCount += 1
     }
 
     /// The engine stored a message written here: it keeps its place and identity. If the stored
@@ -75,16 +85,30 @@ struct Conversation: Equatable, Sendable {
         messages[index].isFailed = true
     }
 
-    /// Removes a message and returns it with its position, so the removal can be undone.
+    /// Removes a message and returns it with its position, so the removal can be undone. A stored
+    /// message stays out of reloads and updates until `finishDeleting` or `restore`.
     @discardableResult
     mutating func remove(_ id: String) -> (message: ChatMessage, index: Int)? {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return nil }
-        return (messages.remove(at: index), index)
+        let message = messages.remove(at: index)
+        if let itemID = message.itemID { deletingItemIDs.insert(itemID) }
+        return (message, index)
     }
 
+    /// The engine confirmed the deletion: its history no longer has the message.
+    mutating func finishDeleting(_ itemID: Int64) {
+        deletingItemIDs.remove(itemID)
+    }
+
+    /// The engine refused the deletion: the message returns to its place.
     mutating func restore(_ message: ChatMessage, at index: Int) {
+        if let itemID = message.itemID { deletingItemIDs.remove(itemID) }
         guard !messages.contains(where: { $0.id == message.id }) else { return }
         messages.insert(message, at: min(index, messages.count))
+    }
+
+    private func isBeingDeleted(_ message: ChatMessage) -> Bool {
+        message.itemID.map(deletingItemIDs.contains) ?? false
     }
 }
 

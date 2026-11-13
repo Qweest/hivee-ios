@@ -9,6 +9,7 @@ struct ChatRoomView: View {
     let room: Room
     let state: RoomConnectionState
     var messages: [ChatMessage] = []
+    var newMessageCount = 0
     var actions = MessageActions()
     /// Creates the room's invite link if it has none; failures are handled by the screen's owner.
     let prepareInvite: () async -> Void
@@ -21,7 +22,7 @@ struct ChatRoomView: View {
         // messages once connected. The bottom bar sits on it, so on iOS 26 content blurs softly
         // under the composer or footer, as it does under the header, and an invite that does not
         // fit (landscape, large text) scrolls instead of being cut off.
-        MessageList(messages: isConnected ? messages : [], retry: actions.retry, delete: actions.delete) {
+        MessageList(messages: isConnected ? messages : [], newMessageCount: newMessageCount, retry: actions.retry, delete: actions.delete) {
             ConnectionPanel(state: state)
         }
         .bottomBar {

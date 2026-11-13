@@ -64,4 +64,36 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(conversation.messages.map(\.id), ["item-1", local.id, "item-2"])
         XCTAssertNil(conversation.remove("missing"))
     }
+
+    func testOnlySendsAndLiveMessagesCountAsNew() {
+        var conversation = Conversation()
+        conversation.load([stored(1), stored(2, at: 2)])
+        XCTAssertEqual(conversation.newMessageCount, 0)
+        conversation.load([stored(1), stored(2, at: 2), stored(3, at: 3)])
+        XCTAssertEqual(conversation.newMessageCount, 0, "a reload that adds messages is not new")
+        conversation.apply([stored(4, at: 4)])
+        conversation.apply([stored(4, at: 4, failed: true)])
+        XCTAssertEqual(conversation.newMessageCount, 1, "a live message counts once; its updates do not")
+        conversation.append(.local(text: "hi"))
+        XCTAssertEqual(conversation.newMessageCount, 2)
+    }
+
+    func testDeletedMessageStaysGoneUntilTheEngineAnswers() throws {
+        var conversation = Conversation(messages: [stored(1), stored(2, at: 2)])
+        let removed = try XCTUnwrap(conversation.remove("item-2"))
+        // A reload or an update arriving before the engine confirms still has the message.
+        conversation.load([stored(1), stored(2, at: 2)])
+        conversation.apply([stored(2, at: 2)])
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1])
+        // Refused: it comes back in its place.
+        conversation.restore(removed.message, at: removed.index)
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1, 2])
+        XCTAssertTrue(conversation.deletingItemIDs.isEmpty)
+        // Confirmed: later history without it changes nothing, and the set is clear.
+        conversation.remove("item-2")
+        conversation.finishDeleting(2)
+        conversation.load([stored(1)])
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1])
+        XCTAssertTrue(conversation.deletingItemIDs.isEmpty)
+    }
 }

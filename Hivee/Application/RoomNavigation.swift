@@ -70,6 +70,7 @@ struct RoomNavigation: View {
     private func destination(for room: Room) -> some View {
         let chat = ChatRoomView(room: room, state: chatRooms.state(for: room.id),
                                 messages: chatRooms.messages(for: room.id),
+                                newMessageCount: chatRooms.newMessageCount(for: room.id),
                                 actions: messageActions(room.id),
                                 prepareInvite: { await prepareInvite(room.id) },
                                 deleteRoom: { delete(room.id) })
