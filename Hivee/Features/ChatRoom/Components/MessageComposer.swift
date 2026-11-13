@@ -6,11 +6,7 @@ import SwiftUI
 /// clears the field.
 struct MessageComposer: View {
     @State private var text = ""
-    /// The height of the text with its insets; the field grows to it, up to five lines.
-    @State private var contentHeight = Metrics.minHeight
-    @FocusState private var isFocused: Bool
     @Namespace private var glass
-    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 22
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Metrics {
@@ -18,10 +14,6 @@ struct MessageComposer: View {
         static let spacing: CGFloat = 8
         static let textInsets = EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16)
         static let maxLines: CGFloat = 5
-    }
-
-    private var maxHeight: CGFloat {
-        lineHeight * Metrics.maxLines + Metrics.textInsets.top + Metrics.textInsets.bottom
     }
 
     private var canSend: Bool {
@@ -41,33 +33,24 @@ struct MessageComposer: View {
         .animation(Motion.spring(reduceMotion: reduceMotion), value: canSend)
     }
 
-    /// A native scroll view fills the glass shape edge to edge and holds the field with its
-    /// insets, so long text scrolls right up to the shape's edge instead of being cut at an
-    /// inner line. SwiftUI's field has no inner content inset of its own: padding around it
-    /// would leave its scrolling clipped inside the padding. It grows with the text up to five
-    /// lines, then scrolls, following new text at the end.
+    /// The system text view with its insets inside its scrolling area, so long text scrolls to
+    /// the glass edge; the placeholder sits where the first line starts.
     private var field: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                TextField("Message", text: $text, axis: .vertical)
-                    .focused($isFocused)
-                    .padding(Metrics.textInsets)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minHeight, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-                    .id(Self.contentID)
+        ComposerTextView(text: $text, placeholder: Self.placeholder, insets: Metrics.textInsets,
+                         minHeight: Metrics.minHeight, maxLines: Metrics.maxLines)
+            .overlay(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text(Self.placeholder)
+                        .foregroundStyle(Color(uiColor: .placeholderText))
+                        .padding(Metrics.textInsets)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(contentHeight, maxHeight))
-            .onChange(of: text) { proxy.scrollTo(Self.contentID, anchor: .bottom) }
-        }
-        // The insets are part of the field: tapping them focuses it too.
-        .contentShape(Rectangle())
-        .onTapGesture { isFocused = true }
-        .glassShape(id: "field", in: glass, tint: nil)
+            .glassShape(id: "field", in: glass, tint: nil)
     }
 
-    private static let contentID = "composer-text"
+    private static let placeholder = "Message"
 
     private var sendButton: some View {
         Button {

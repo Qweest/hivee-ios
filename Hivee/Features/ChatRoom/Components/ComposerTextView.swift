@@ -1,0 +1,64 @@
+#if os(iOS)
+import SwiftUI
+import UIKit
+
+/// The system text view, for the composer's field. SwiftUI's text field has no inner content
+/// inset, so its own scrolling is clipped inside any padding; the text view's container inset
+/// keeps the padding inside the scrolling area, so text scrolls to the field's edge, and it
+/// hides selection handles whose text has scrolled out. It grows with its text up to
+/// `maxLines` lines, then scrolls.
+struct ComposerTextView: UIViewRepresentable {
+    @Binding var text: String
+    let placeholder: String
+    let insets: EdgeInsets
+    let minHeight: CGFloat
+    let maxLines: CGFloat
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.delegate = context.coordinator
+        view.font = .preferredFont(forTextStyle: .body)
+        view.adjustsFontForContentSizeCategory = true
+        view.textColor = .label
+        view.backgroundColor = .clear
+        view.textContainer.lineFragmentPadding = 0
+        view.textContainerInset = UIEdgeInsets(top: insets.top, left: insets.leading,
+                                               bottom: insets.bottom, right: insets.trailing)
+        view.showsVerticalScrollIndicator = false
+        view.isScrollEnabled = false
+        view.accessibilityLabel = placeholder
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.parent = self
+        if view.text != text { view.text = text }
+    }
+
+    /// The text's height with its insets, from one line up to `maxLines`; beyond that the view
+    /// keeps that height and scrolls.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: UITextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0 else { return nil }
+        let fitting = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        let lineHeight = view.font?.lineHeight ?? UIFont.preferredFont(forTextStyle: .body).lineHeight
+        let maxHeight = (lineHeight * maxLines + insets.top + insets.bottom).rounded(.up)
+        let scrolls = fitting > maxHeight
+        if view.isScrollEnabled != scrolls { view.isScrollEnabled = scrolls }
+        return CGSize(width: width, height: min(max(fitting, minHeight), maxHeight))
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: ComposerTextView
+
+        init(parent: ComposerTextView) { self.parent = parent }
+
+        func textViewDidChange(_ view: UITextView) {
+            parent.text = view.text
+        }
+    }
+}
+#endif

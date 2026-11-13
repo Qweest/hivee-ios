@@ -78,7 +78,7 @@ The room remembers its stage, so reopening it later shows the spinner or the rea
 
 A ready room has a composer pinned to the bottom of the screen, just above the home indicator, or above the keyboard while typing. On iOS 26 the room's content can scroll softly under it, the way it does under the header.
 
-The composer is a native text field with the placeholder “Message”, on a rounded Liquid Glass shape that spans the width of the screen. There is nothing to its left. Return adds a new line rather than sending. The field grows with the text up to about five lines, then scrolls; long text scrolls right up to the field's rounded edge rather than stopping short of it, and it follows new text as it is typed. Tapping anywhere on the field, including its padding, starts typing.
+The composer is a native text field with the placeholder “Message”, on a rounded Liquid Glass shape that spans the width of the screen. There is nothing to its left. Return adds a new line rather than sending. The field grows with the text up to about five lines, then scrolls; long text scrolls right up to the field's rounded edge rather than stopping short of it, and it follows new text as it is typed. Tapping anywhere on the field, including its padding, starts typing. Selecting text works as in any system text field: the selection handles stay inside the field, and a handle whose text has scrolled out of view is hidden until it scrolls back.
 
 ### Send button
 
