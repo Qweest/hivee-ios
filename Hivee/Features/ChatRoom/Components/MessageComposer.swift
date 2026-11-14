@@ -73,6 +73,9 @@ struct MessageComposer: View {
     private var sendButton: some View {
         Button {
             let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // The button stays tappable while it fades out after a send; a second tap then finds
+            // the field empty and must not send an empty message.
+            guard !message.isEmpty else { return }
             // The whole bottom bar shrinks back to one line together, so the field's top lowers
             // while its bottom stays put, instead of jumping.
             withAnimation(Motion.spring(reduceMotion: reduceMotion)) { text = "" }
