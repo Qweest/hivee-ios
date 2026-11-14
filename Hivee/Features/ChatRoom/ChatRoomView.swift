@@ -35,12 +35,14 @@ struct ChatRoomView: View {
             case .composer:
                 MessageComposer(send: actions.send, isFocused: $isComposerFocused)
                     .padding(.horizontal, 12)
+                    .padding(.top, 16)
                     .padding(.bottom, 8)
                     .slidesUpOnAppear()
                     .transition(barRemoval)
             case .emptyRoomFooter:
                 EmptyRoomFooter { confirmsDeletion = true }
                     .padding(.horizontal, 12)
+                    .padding(.top, 16)
                     .padding(.bottom, 8)
                     .slidesUpOnAppear()
                     .transition(barRemoval)

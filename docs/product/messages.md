@@ -35,7 +35,7 @@ Both your own and the other person's messages have Copy and Delete.
 
 ## Reading and scrolling
 
-Opening a room shows its latest messages, starting at the newest one at the bottom, without scrolling through the conversation: when the history arrives a moment after the room opens, the list fills in already at its end, with no scroll animation. The list scrolls natively, and messages pass softly under the composer and the header.
+Opening a room shows its latest messages, starting at the newest one at the bottom, without scrolling through the conversation: when the history arrives a moment after the room opens, the list fills in already at its end, with no scroll animation. The list scrolls natively, and messages pass softly under the header and the composer.
 
 - **A new message from the other person** scrolls smoothly into view if you are at or near the bottom; if you have scrolled up to read, the list stays where you are.
 - **A message you send** always scrolls the list smoothly to the bottom.

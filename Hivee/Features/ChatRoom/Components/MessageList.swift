@@ -63,7 +63,7 @@ struct MessageList<Placeholder: View>: View {
         // Messages always bounce, even when they fit, and can be dragged to pull the keyboard down;
         // the invite and the spinner stay still unless they do not fit.
         .scrollBounceBehavior(messages.isEmpty ? .basedOnSize : .always)
-        .softEdges()
+        .scrollEdges()
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.visibleRect.maxY >= geometry.contentSize.height - Metrics.nearBottom
         } action: { _, near in
@@ -140,7 +140,7 @@ struct MessageList<Placeholder: View>: View {
 private extension View {
     /// Content blurs softly under the header and under the composer or footer on iOS 26.
     @ViewBuilder
-    func softEdges() -> some View {
+    func scrollEdges() -> some View {
         if #available(iOS 26, *) {
             scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
         } else {
