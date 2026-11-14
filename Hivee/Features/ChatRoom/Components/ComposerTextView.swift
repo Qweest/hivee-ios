@@ -51,13 +51,22 @@ struct ComposerTextView: UIViewRepresentable {
 
     /// The text's height with its insets, from one line up to `maxLines`; beyond that the view
     /// keeps that height and scrolls.
+    ///
+    /// Only a real width decides whether it scrolls. SwiftUI also asks for the size at an
+    /// unlimited width, where one long word fits on a single line; switching scrolling off for
+    /// that question and back on for the next reset the scroll position each time, so a long word
+    /// never scrolled into view.
     func sizeThatFits(_ proposal: ProposedViewSize, uiView view: UITextView, context: Context) -> CGSize? {
-        guard let width = proposal.width, width > 0 else { return nil }
+        guard let width = proposal.width, width > 0, width.isFinite else { return nil }
         let fitting = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         let lineHeight = view.font?.lineHeight ?? UIFont.preferredFont(forTextStyle: .body).lineHeight
         let maxHeight = (lineHeight * maxLines + insets.top + insets.bottom).rounded(.up)
         let scrolls = fitting > maxHeight
-        if view.isScrollEnabled != scrolls { view.isScrollEnabled = scrolls }
+        if view.isScrollEnabled != scrolls {
+            view.isScrollEnabled = scrolls
+            // Once it starts scrolling, keep the line being typed in view.
+            if scrolls { DispatchQueue.main.async { view.scrollRangeToVisible(view.selectedRange) } }
+        }
         return CGSize(width: width, height: min(max(fitting, minHeight), maxHeight))
     }
 
