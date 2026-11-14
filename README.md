@@ -10,7 +10,7 @@ The [product specification](docs/product/index.md) describes startup/recovery, s
 
 ## Development
 
-Open `hivee-ios.xcodeproj`, select the hivee-ios scheme and an ARM64 iOS simulator. Minimum iOS version is 18.0; other supported platforms remain as in the template; the UIKit UI is iOS-only, with a placeholder on other platforms.
+Open `hivee-ios.xcodeproj`, select the hivee-ios scheme and an ARM64 iOS simulator. Minimum iOS version is 27.0; other supported platforms remain as in the template; the UIKit UI is iOS-only, with a placeholder on other platforms.
 
 Command-line simulator builds must target a specific simulator or pass `ARCHS=arm64`; the engine has no x86_64 slice, so a generic simulator destination fails to link.
 
@@ -37,6 +37,8 @@ Build/test evidence does not prove visual correctness. Check panning, sticky Add
 2026-11-14 (long message start height): on iPhone 18 Pro (iOS 27.2), a 272-character message that filled the field past its five-line limit was sent and recorded frame by frame: the blue shape started at the field's top-left already as tall as the text, its lower part behind the composer, and no text showed outside it while it rose and narrowed into place. The visible lines switch from the end of the text (where the field was scrolled) to its start at take-off. Not checked: the largest text sizes, iPad.
 
 2026-11-14 (field look from the composer): the send animation reads the field's corner radius and text insets from what `MessageComposer` reports instead of copies in `MessageBubble`. On iPhone 18 Pro (iOS 27.2) a recorded send behaved as before: the bubble appeared on the field, then rose and narrowed into place. The field's font is still assumed to be body text, like the bubble's.
+
+2026-11-14 (TestFlight script): a copy of `scripts/testflight.sh` changed to export instead of upload archived Hivee and exported a signed `.ipa` with the team's App Store provisioning profile, through the Apple ID signed in to Xcode; Xcode set the build number to 4 on its own. Not checked: the actual upload and TestFlight processing.
 
 2026-11-14 (settled send start, sliding incoming): on iPhone 18 Pro (iOS 27.2) in Neon Shell with the keyboard open, a send recorded frame by frame showed the blue bubble first appearing on the field itself (before the fix it appeared about 42 points lower), then rising and narrowing into place. A message from the iPhone Duo recorded on the iPhone 18 Pro entered from the left edge at small size, grew and slid into place in about 0.2 s, without a fade, after the list had made room. Not checked: Reduce Motion, dark appearance, iPad, multi-line text.
 
@@ -119,6 +121,15 @@ Room metadata lives in protected `Application Support/Hivee/rooms.json`; records
 Debug launch argument `--engine-probe` checks idempotent profile startup and database suspend/reopen. Never print database keys.
 
 App Intents metadata extraction is disabled (`LM_SKIP_METADATA_EXTRACTION=YES`) because Hivee currently defines no Siri/Shortcuts intents. Remove this setting when introducing App Intents.
+
+## TestFlight
+
+`scripts/testflight.sh` does what Product → Archive and Distribute App → TestFlight & App Store do in Xcode: it archives the Release build for iOS devices and uploads it to App Store Connect, and the build appears in TestFlight once Apple finishes processing it.
+
+- Signing is automatic (`-allowProvisioningUpdates`) with the Apple ID signed in to Xcode → Settings → Accounts; there is no API key or other setup.
+- The export options `xcodebuild` requires are written to a temporary file. They let Xcode manage the build number, as the Organizer does: it raises it on upload when the current one is already taken, so the project's `CURRENT_PROJECT_VERSION` stays as it is. The version is `MARKETING_VERSION`; raise it in the project for a new release.
+- It runs `scripts/setup-engine.sh` first, which does nothing when the pinned libraries are already installed. Archives are saved where Xcode's Organizer lists them.
+- The export compliance question does not come up per build because of the declaration below.
 
 ## App Store encryption declaration
 
