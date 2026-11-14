@@ -14,7 +14,7 @@ Rooms that are too small and faded at the edge of Home cannot be tapped until th
 
 ### Background
 
-The whole screen is filled with the room's color, the same color as its bubble on Home. The room's emoji is scattered across it at different sizes and slight tilts, sparsely enough to leave open color between them, so that the pattern looks hand-placed rather than lined up. The emoji layer is softly blurred and partly transparent so it reads as a backdrop.
+The whole screen is filled with the room's color, the same color as its bubble on Home. The room's emoji is scattered across it in three sizes, mostly small, some medium and a few large, each tilted at a random angle either way. The emojis are spread evenly and sparsely, with plenty of open color between them, no overlaps and no clumps or empty patches, yet in no rows or columns, so the pattern looks hand-placed rather than lined up. The emoji layer is softly blurred and partly transparent so it reads as a backdrop.
 
 Each room has its own scatter. It stays the same every time that room is opened at the same screen size; rotating the device or resizing the window rearranges it to fit. The background continues under the status bar and home indicator.
 

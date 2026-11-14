@@ -14,26 +14,39 @@ final class EmojiScatterTests: XCTestCase {
                           EmojiScatter.stamps(in: phone, seed: EmojiScatter.seed(for: other)))
     }
 
-    func testStampsCoverTheCanvasWithVariedSizesAndSpacing() {
-        let stamps = EmojiScatter.stamps(in: phone, seed: 42)
-        XCTAssertGreaterThan(stamps.count, 25)
+    func testStampsUseTheSizeTiersAndGentleTilts() {
+        let tiers = Set(EmojiScatter.sizeTiers.map(\.size))
         let bleed = EmojiScatter.maximumSize / 2
-        for stamp in stamps {
-            XCTAssertTrue((EmojiScatter.minimumSize...EmojiScatter.maximumSize).contains(stamp.size))
-            XCTAssertLessThanOrEqual(abs(stamp.rotationDegrees), EmojiScatter.maximumRotationDegrees)
-            XCTAssertTrue(CGRect(origin: .zero, size: phone).insetBy(dx: -bleed, dy: -bleed).contains(stamp.center))
-        }
-        XCTAssertGreaterThan((stamps.map(\.size).max() ?? 0) - (stamps.map(\.size).min() ?? 0), 25)
-        for (index, a) in stamps.enumerated() {
-            for b in stamps[(index + 1)...] {
-                let distance = hypot(a.center.x - b.center.x, a.center.y - b.center.y)
-                XCTAssertGreaterThanOrEqual(distance, (a.size + b.size) / 2 * EmojiScatter.spacingFactor - 0.001)
+        for seed in UInt64(0)..<20 {
+            let stamps = EmojiScatter.stamps(in: phone, seed: seed)
+            XCTAssertGreaterThan(stamps.count, 15)
+            for stamp in stamps {
+                XCTAssertTrue(tiers.contains(stamp.size))
+                XCTAssertLessThanOrEqual(abs(stamp.rotationDegrees), EmojiScatter.maximumRotationDegrees)
+                XCTAssertTrue(CGRect(origin: .zero, size: phone).insetBy(dx: -bleed, dy: -bleed).contains(stamp.center))
             }
+            XCTAssertGreaterThan(Set(stamps.map(\.size)).count, 1)
         }
-        // Every quadrant gets some emoji: no large empty regions.
-        for quadrant in [CGRect(x: 0, y: 0, width: 201, height: 437), CGRect(x: 201, y: 0, width: 201, height: 437),
-                         CGRect(x: 0, y: 437, width: 201, height: 437), CGRect(x: 201, y: 437, width: 201, height: 437)] {
-            XCTAssertTrue(stamps.contains { quadrant.contains($0.center) })
+    }
+
+    func testStampsAreSpreadEvenlyWithoutOverlap() {
+        for seed in UInt64(0)..<20 {
+            let stamps = EmojiScatter.stamps(in: phone, seed: seed)
+            // No two emojis overlap.
+            for (index, a) in stamps.enumerated() {
+                for b in stamps[(index + 1)...] {
+                    XCTAssertGreaterThan(hypot(a.center.x - b.center.x, a.center.y - b.center.y), (a.size + b.size) / 2)
+                }
+            }
+            // No large empty patches: every point on the screen is near some emoji's edge.
+            var widestGap: CGFloat = 0
+            for x in stride(from: CGFloat(0), through: phone.width, by: 8) {
+                for y in stride(from: CGFloat(0), through: phone.height, by: 8) {
+                    let gap = stamps.map { hypot($0.center.x - x, $0.center.y - y) - $0.size / 2 }.min() ?? .infinity
+                    widestGap = max(widestGap, gap)
+                }
+            }
+            XCTAssertLessThanOrEqual(widestGap, 130, "seed \(seed)")
         }
     }
 
