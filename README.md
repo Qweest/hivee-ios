@@ -10,7 +10,7 @@ The [product specification](docs/product/index.md) describes startup/recovery, s
 
 ## Development
 
-Open `hivee-ios.xcodeproj`, select the hivee-ios scheme and an ARM64 iOS simulator. Minimum iOS version is 27.0; other supported platforms remain as in the template; the UIKit UI is iOS-only, with a placeholder on other platforms.
+Open `Hivee.xcodeproj`, select the Hivee scheme and an ARM64 iOS simulator. Minimum iOS version is 27.0; other supported platforms remain as in the template; the UIKit UI is iOS-only, with a placeholder on other platforms.
 
 Command-line simulator builds must target a specific simulator or pass `ARCHS=arm64`; the engine has no x86_64 slice, so a generic simulator destination fails to link.
 
