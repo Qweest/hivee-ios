@@ -1,0 +1,508 @@
+#if os(iOS)
+import SwiftUI
+import UIKit
+
+/// A message just sent from the composer: its text, and the field as it was at that moment.
+struct SendLaunch: Equatable {
+    let text: String
+    let field: ComposerField
+}
+
+/// A connected room's conversation: a UIKit collection view with the bottom bar (composer or
+/// footer) pinned to the keyboard, so the list, the bar and the keyboard move together, including
+/// while the keyboard is dragged away. Each row hosts the SwiftUI `MessageBubble`. Rows are
+/// measured once and stacked at exact positions, so the content size changes only when messages
+/// do; scrolling to the end, following the bar and closing a deleted message's gap are all done
+/// in the layout pass, where nothing can lag a frame behind.
+struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
+    let messages: [ChatMessage]
+    let newMessageCount: Int
+    var retry: (ChatMessage) -> Void = { _ in }
+    var delete: (ChatMessage) -> Void = { _ in }
+    var launch: SendLaunch?
+    let bar: Bar
+
+    func makeUIViewController(context: Context) -> MessageCollectionController {
+        MessageCollectionController()
+    }
+
+    func updateUIViewController(_ controller: MessageCollectionController, context: Context) {
+        controller.update(messages: messages, newMessageCount: newMessageCount, launch: launch,
+                          retry: retry, delete: delete, bar: AnyView(bar),
+                          reduceMotion: context.environment.accessibilityReduceMotion)
+    }
+}
+
+final class MessageCollectionController: UIViewController, UICollectionViewDelegate {
+    private var collection: UICollectionView!
+    private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
+    private let barHost = UIHostingController(rootView: AnyView(EmptyView()))
+    private var messages: [String: ChatMessage] = [:]
+    private var order: [String] = []
+    private var newMessageCount = 0
+    private var launch: SendLaunch?
+    private var retry: (ChatMessage) -> Void = { _ in }
+    private var delete: (ChatMessage) -> Void = { _ in }
+    private var reduceMotion = false
+    /// Messages the list has shown. A message from the other person pops in the first time it is
+    /// shown if it arrived live; rows recreated while scrolling do not pop in again, and
+    /// everything present when the room opens counts as shown.
+    private var shown: Set<String> = []
+    private var hasOpened = false
+    private var pending: (messages: [ChatMessage], newMessageCount: Int)?
+    /// Whether the list has landed on its end yet, which it does once it first has messages.
+    private var hasLanded = false
+    private var lastWidth: CGFloat = 0
+    /// Whether the list keeps its end in view when the bar or keyboard moves. Scrolling by hand
+    /// turns it on or off depending on where it stops.
+    private var followsEnd = true
+    /// The keyboard is being dragged down with the list: the finger, not the bar, decides where
+    /// the conversation is, until the keyboard has finished moving.
+    private var dragsKeyboard = false
+    private var dragStartedAtEnd = false
+    /// An animated scroll to the end is running (after a send or an arrival).
+    private var scrollsToEnd = false
+    private let stack = MessageStackLayout()
+    /// Measured row heights by message, its text and the space above it, at one width. Rows are
+    /// measured once and placed exactly, so the content size never changes under the list on its
+    /// own: self-sizing cells re-estimated rows during updates and the list jumped.
+    private var heights: [String: CGFloat] = [:]
+    private var heightsWidth: CGFloat = 0
+    private var heightsTextSize: UIContentSizeCategory?
+    private let sizer = UIHostingController(rootView: AnyView(EmptyView()))
+
+    private enum Metrics {
+        static let margin: CGFloat = 12
+        static let sameSenderSpacing: CGFloat = 4
+        static let newSenderSpacing: CGFloat = 12
+        static let nearEnd: CGFloat = 80
+        static let removalScale: CGFloat = 0.4
+        /// How long the long-press menu takes to close.
+        static let menuClose: TimeInterval = 0.35
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+
+        stack.height = { [unowned self] index, width in height(at: index, width: width) }
+        collection = UICollectionView(frame: view.bounds, collectionViewLayout: stack)
+        collection.backgroundColor = .clear
+        collection.contentInsetAdjustmentBehavior = .never
+        // The insets set below already include the header and the bar; letting the scroll view add
+        // the safe area to its indicator as well shortened the scroll bar's track at both ends.
+        collection.automaticallyAdjustsScrollIndicatorInsets = false
+        collection.keyboardDismissMode = .interactive
+        collection.alwaysBounceVertical = true
+        collection.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardSettled),
+                                               name: UIResponder.keyboardDidHideNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardSettled),
+                                               name: UIResponder.keyboardDidShowNotification, object: nil)
+        collection.topEdgeEffect.style = .soft
+        collection.bottomEdgeEffect.style = .soft
+        let tap = UITapGestureRecognizer(target: self, action: #selector(closeKeyboard))
+        tap.cancelsTouchesInView = false
+        collection.addGestureRecognizer(tap)
+        view.addSubview(collection)
+
+        let cell = UICollectionView.CellRegistration<MessageCell, String> { [unowned self] cell, indexPath, id in
+            guard let message = messages[id] else { return }
+            let popsIn = message.arrivedLive && !shown.contains(id)
+            shown.insert(id)
+            cell.show(AnyView(row(message, at: indexPath.item, popsIn: popsIn)), in: self)
+            cell.clipsToBounds = false
+            cell.contentView.transform = .identity
+            cell.contentView.isHidden = false
+        }
+        dataSource = UICollectionViewDiffableDataSource(collectionView: collection) { collection, indexPath, id in
+            collection.dequeueConfiguredReusableCell(using: cell, for: indexPath, item: id)
+        }
+
+        barHost.view.backgroundColor = .clear
+        barHost.sizingOptions = .intrinsicContentSize
+        barHost.safeAreaRegions = []
+        addChild(barHost)
+        view.addSubview(barHost.view)
+        barHost.didMove(toParent: self)
+        barHost.view.translatesAutoresizingMaskIntoConstraints = false
+        view.keyboardLayoutGuide.followsUndockedKeyboard = true
+        NSLayoutConstraint.activate([
+            barHost.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            barHost.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            barHost.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+        ])
+        let edge = UIScrollEdgeElementContainerInteraction()
+        edge.scrollView = collection
+        edge.edge = .bottom
+        barHost.view.addInteraction(edge)
+
+        let first = pending ?? ([], 0)
+        pending = nil
+        apply(first.messages, newMessageCount: first.newMessageCount)
+    }
+
+    private func row(_ message: ChatMessage, at index: Int, popsIn: Bool) -> some View {
+        MessageBubble(message: message, retry: { [weak self] in self?.retry(message) },
+                      delete: { [weak self] in self?.beginDelete(message) },
+                      popsIn: popsIn, launchFrom: launchSource(for: message))
+            .id(message.id)
+            .padding(.top, spacing(before: index))
+            .padding(.horizontal, Metrics.margin)
+    }
+
+    private func height(at index: Int, width: CGFloat) -> CGFloat {
+        let category = traitCollection.preferredContentSizeCategory
+        if width != heightsWidth || category != heightsTextSize {
+            heights = [:]
+            heightsWidth = width
+            heightsTextSize = category
+        }
+        guard order.indices.contains(index), let message = messages[order[index]] else { return 0 }
+        let key = "\(message.id)|\(message.text.hashValue)|\(spacing(before: index))"
+        if let cached = heights[key] { return cached }
+        sizer.rootView = AnyView(MessageBubble(message: message).padding(.top, spacing(before: index))
+            .padding(.horizontal, Metrics.margin))
+        let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        heights[key] = measured
+        return measured
+    }
+
+    private func spacing(before index: Int) -> CGFloat {
+        guard index > 0, index < order.count, let previous = messages[order[index - 1]],
+              let current = messages[order[index]] else { return 0 }
+        return previous.isOutgoing == current.isOutgoing ? Metrics.sameSenderSpacing : Metrics.newSenderSpacing
+    }
+
+    private func launchSource(for message: ChatMessage) -> ComposerField? {
+        guard let launch, message.id == order.last, message.isOutgoing, message.itemID == nil,
+              message.text == launch.text else { return nil }
+        return launch.field
+    }
+
+    @objc private func closeKeyboard() { view.endEditing(true) }
+
+    /// Once a keyboard dragged away has gone, a conversation that was at its end when the drag
+    /// began settles back there, so the newest message sits just above the composer again rather
+    /// than half behind it.
+    @objc private func keyboardSettled() {
+        guard dragsKeyboard else { return }
+        dragsKeyboard = false
+        if dragStartedAtEnd && !collection.isTracking {
+            followsEnd = true
+            collection.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: !reduceMotion)
+        }
+    }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        dragStartedAtEnd = isAtEnd
+        if view.keyboardLayoutGuide.layoutFrame.height > view.safeAreaInsets.bottom { dragsKeyboard = true }
+    }
+
+    // MARK: Updates
+
+    func update(messages list: [ChatMessage], newMessageCount: Int, launch: SendLaunch?,
+                retry: @escaping (ChatMessage) -> Void, delete: @escaping (ChatMessage) -> Void,
+                bar: AnyView, reduceMotion: Bool) {
+        self.launch = launch
+        self.retry = retry
+        self.delete = delete
+        self.reduceMotion = reduceMotion
+        barHost.rootView = bar
+        // The first update can come before the view has loaded; it is applied then, so the
+        // messages present when the room opens are the ones taken as already shown.
+        guard isViewLoaded else {
+            pending = (list, newMessageCount)
+            return
+        }
+        apply(list, newMessageCount: newMessageCount)
+    }
+
+    private func apply(_ list: [ChatMessage], newMessageCount: Int) {
+
+        let oldOrder = order
+        let oldMessages = messages
+        let wasNearEnd = isNearEnd
+        let wasAtEnd = isAtEnd
+        let isNewMessage = newMessageCount != self.newMessageCount
+        self.newMessageCount = newMessageCount
+        messages = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        order = list.map(\.id)
+        // The room has opened once the list first gets its messages, even none: whatever is there
+        // counts as shown, and anything arriving later is new.
+        if !hasOpened {
+            hasOpened = true
+            shown.formUnion(order)
+        }
+        guard order != oldOrder || messages != oldMessages else { return }
+
+        let oldIndex = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
+        let removed = !Set(oldOrder).isSubset(of: order)
+        let added = order.contains { oldIndex[$0] == nil }
+        // Rows whose message changed, or whose neighbor above changed (their spacing depends on it).
+        let reconfigure = order.enumerated().compactMap { index, id -> String? in
+            guard let old = oldIndex[id] else { return nil }
+            let neighborChanged = (index > 0 ? order[index - 1] : nil) != (old > 0 ? oldOrder[old - 1] : nil)
+            return messages[id] != oldMessages[id] || neighborChanged ? id : nil
+        }
+        var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
+        snapshot.appendSections([0])
+        snapshot.appendItems(order)
+        snapshot.reconfigureItems(reconfigure)
+
+        // Removals animate: the collection view closes the gap and moves the offset together.
+        // Everything else applies at once; new bubbles animate themselves.
+        let animates = hasLanded && removed && !added && !reduceMotion
+        dataSource.apply(snapshot, animatingDifferences: animates)
+        collection.layoutIfNeeded()
+
+        if !hasLanded {
+            guard !order.isEmpty else { return }
+            hasLanded = true
+            scrollToEnd(animated: false)
+        } else if isNewMessage, let last = list.last,
+                  (last.isOutgoing && last.itemID == nil) || wasNearEnd {
+            scrollToEnd(animated: true)
+        } else if !animates, wasAtEnd {
+            scrollToEnd(animated: false)
+        }
+    }
+
+    // MARK: Deleting
+
+    /// The pop-in in reverse: a picture of the row slides to its own side's edge while shrinking
+    /// into its bottom corner, and at the same time the row is deleted, so the rows around it
+    /// close the gap. The row itself is gone at once; only the picture moves.
+    private func beginDelete(_ message: ChatMessage) {
+        // The menu runs this while its preview of the row is still on screen; a slide started now
+        // plays hidden under that preview, which then just fades. Starting once the menu has
+        // closed (about the length of its own closing animation) keeps the slide visible.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.menuClose) { self.slideOut(message) }
+    }
+
+    private func slideOut(_ message: ChatMessage) {
+        guard !reduceMotion, let index = order.firstIndex(of: message.id),
+              let cell = collection.cellForItem(at: IndexPath(item: index, section: 0)),
+              let picture = cell.contentView.snapshotView(afterScreenUpdates: true) else {
+            delete(message)
+            return
+        }
+        picture.frame = collection.convert(cell.contentView.frame, from: cell)
+        collection.addSubview(picture)
+        // Scale about the row's bottom corner on the bubble's side: the bubble sits against that
+        // side, so it shrinks into its own corner.
+        let size = picture.bounds.size
+        let anchor = CGPoint(x: message.isOutgoing ? 1 : 0, y: 1)
+        let frame = picture.frame
+        picture.layer.anchorPoint = anchor
+        picture.frame = frame
+        let slide = message.isOutgoing ? size.width : -size.width
+        // The row itself leaves unseen: otherwise the collection view's own removal fades it in
+        // place under the picture.
+        cell.contentView.isHidden = true
+        delete(message)
+        UIView.animate(springDuration: 0.4, bounce: 0) {
+            picture.transform = CGAffineTransform(translationX: slide, y: 0)
+                .scaledBy(x: Metrics.removalScale, y: Metrics.removalScale)
+        } completion: { _ in
+            picture.removeFromSuperview()
+        }
+    }
+
+    // MARK: Scrolling
+
+    private var maxOffset: CGFloat {
+        max(-collection.contentInset.top,
+            collection.contentSize.height + collection.contentInset.bottom - collection.bounds.height)
+    }
+
+    private var isAtEnd: Bool { collection != nil && collection.contentOffset.y >= maxOffset - 1 }
+    private var isNearEnd: Bool { collection != nil && collection.contentOffset.y >= maxOffset - Metrics.nearEnd }
+
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        scrollsToEnd = false
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if scrollView.isTracking || scrollView.isDecelerating { followsEnd = isAtEnd }
+    }
+
+    private func scrollToEnd(animated: Bool) {
+        followsEnd = true
+        collection.layoutIfNeeded()
+        let target = CGPoint(x: 0, y: maxOffset)
+        if animated && !reduceMotion {
+            scrollsToEnd = true
+            collection.setContentOffset(target, animated: true)
+        } else {
+            collection.contentOffset = target
+        }
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        collection?.collectionViewLayout.invalidateLayout()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let wasAtEnd = followsEnd || isAtEnd
+        if collection.frame != view.bounds { collection.frame = view.bounds }
+        let bottom = view.bounds.maxY - barHost.view.frame.minY + Metrics.margin
+        let top = view.safeAreaInsets.top + Metrics.margin
+        let old = collection.contentInset
+        if old.top != top || old.bottom != bottom {
+            collection.contentInset = UIEdgeInsets(top: top, left: 0, bottom: bottom, right: 0)
+            collection.verticalScrollIndicatorInsets = collection.contentInset
+            // The bar (composer, footer, keyboard) moved: the conversation moves with it, so what
+            // sat just above it stays there; at the end, the end stays in view. While the finger
+            // drags the keyboard down, the finger owns the scroll position.
+            if dragsKeyboard || collection.isTracking {
+                collection.contentOffset.y = min(collection.contentOffset.y, maxOffset)
+            } else if scrollsToEnd {
+                // A send that shrinks the composer back to one line changes the bar while the
+                // list is scrolling to the new message; setting the offset here stopped that
+                // scroll and the list jumped. Aim the running scroll at the new end instead.
+                collection.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: true)
+            } else {
+                let y = wasAtEnd ? maxOffset : collection.contentOffset.y + (bottom - old.bottom) + (old.top - top)
+                collection.contentOffset.y = min(max(y, -top), maxOffset)
+            }
+        }
+        if view.bounds.width != lastWidth {
+            lastWidth = view.bounds.width
+            if wasAtEnd && hasLanded { scrollToEnd(animated: false) }
+        }
+    }
+}
+#endif
+
+#if os(iOS)
+/// The conversation's rows stacked top to bottom at heights the controller measured, so the
+/// content size is always exact. Rows that leave do so in place (their picture animates
+/// separately); rows that arrive appear in place (their bubbles animate themselves).
+final class MessageStackLayout: UICollectionViewLayout {
+    var height: (Int, CGFloat) -> CGFloat = { _, _ in 0 }
+    private var frames: [CGRect] = []
+    private var contentHeight: CGFloat = 0
+
+    override func prepare() {
+        super.prepare()
+        guard let collectionView else { return }
+        // Rows stay inside the side safe areas (the Dynamic Island and rounded corners in
+        // landscape); the list itself still scrolls edge to edge.
+        let safe = collectionView.safeAreaInsets
+        let width = collectionView.bounds.width - safe.left - safe.right
+        let count = collectionView.numberOfSections > 0 ? collectionView.numberOfItems(inSection: 0) : 0
+        var y: CGFloat = 0
+        frames = (0..<count).map { index in
+            let h = height(index, width)
+            defer { y += h }
+            return CGRect(x: safe.left, y: y, width: width, height: h)
+        }
+        contentHeight = y
+    }
+
+    override var collectionViewContentSize: CGSize {
+        CGSize(width: collectionView?.bounds.width ?? 0, height: contentHeight)
+    }
+
+    override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
+        frames.indices.filter { frames[$0].intersects(rect) }.map { attributes(at: $0) }
+    }
+
+    override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        frames.indices.contains(indexPath.item) ? attributes(at: indexPath.item) : nil
+    }
+
+    private func attributes(at index: Int) -> UICollectionViewLayoutAttributes {
+        let attributes = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: index, section: 0))
+        attributes.frame = frames[index]
+        return attributes
+    }
+
+    override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
+        newBounds.width != collectionView?.bounds.width
+    }
+
+    override func initialLayoutAttributesForAppearingItem(at itemIndexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        layoutAttributesForItem(at: itemIndexPath)
+    }
+
+    override func finalLayoutAttributesForDisappearingItem(at itemIndexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        let attributes = super.finalLayoutAttributesForDisappearingItem(at: itemIndexPath)?.copy() as? UICollectionViewLayoutAttributes
+        attributes?.alpha = 0
+        return attributes
+    }
+}
+#endif
+
+#if os(iOS)
+/// A row that hosts its SwiftUI bubble in a view that always fills the row exactly. The system's
+/// hosting configuration sized the bubble on its own and could keep a reused row's previous height,
+/// so a two-line message came into view cut to one line.
+final class MessageCell: UICollectionViewCell {
+    private var host: UIHostingController<AnyView>?
+
+    func show(_ row: AnyView, in parent: UIViewController) {
+        if let host {
+            host.rootView = row
+        } else {
+            let host = UIHostingController(rootView: row)
+            host.view.backgroundColor = .clear
+            host.sizingOptions = []
+            host.safeAreaRegions = []
+            parent.addChild(host)
+            contentView.addSubview(host.view)
+            host.didMove(toParent: parent)
+            self.host = host
+        }
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        host?.view.frame = contentView.bounds
+    }
+}
+#endif
+
+#if DEBUG
+private struct MessageCollectionPreview: View {
+    let count: Int
+
+    var body: some View {
+        MessageCollection(messages: DemoMessages.conversation(count: count), newMessageCount: 0, bar: EmptyView())
+            .ignoresSafeArea()
+            .background(BubbleAppearance.color(index: 2, dark: false).ignoresSafeArea())
+    }
+}
+
+#Preview("Conversation") { MessageCollectionPreview(count: 40) }
+#Preview("Empty") { MessageCollectionPreview(count: 0) }
+#Preview("Dark") { MessageCollectionPreview(count: 40).preferredColorScheme(.dark) }
+#Preview("Large text") { MessageCollectionPreview(count: 40).environment(\.dynamicTypeSize, .accessibility3) }
+
+/// A short conversation that keeps receiving: five messages from the other person arrive one by
+/// one, each popping in, the way live messages do.
+private struct ReceivingPreview: View {
+    @State private var conversation = Conversation(messages: Array(DemoMessages.conversation(count: 4).dropLast()))
+    private static let incoming = ["Are you there?", "Just landed 🛬", "The queue at passport control is endless",
+                                   "Grabbing a coffee first", "See you in 20!"]
+
+    var body: some View {
+        MessageCollection(messages: conversation.messages, newMessageCount: conversation.newMessageCount,
+                          bar: EmptyView())
+            .ignoresSafeArea()
+            .background(BubbleAppearance.color(index: 2, dark: false).ignoresSafeArea())
+            .task {
+                for (index, text) in Self.incoming.enumerated() {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    conversation.apply([.stored(itemID: Int64(100 + index), isOutgoing: false, text: text, date: .now)])
+                }
+            }
+    }
+}
+
+#Preview("Receiving") { ReceivingPreview() }
+#endif

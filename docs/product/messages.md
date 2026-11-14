@@ -29,7 +29,7 @@ Pressing and holding a message lifts it and opens the native menu:
 
 - **Copy** puts the message's text on the clipboard.
 - **Retry**, only on a failed message, removes it and sends its text again as a new message at the bottom.
-- **Delete**, in red, removes the message at once, without asking first. It is removed from this device only: the other person keeps their copy. If the engine cannot delete it, the message comes back in its place.
+- **Delete**, in red, removes the message without asking first. Once the menu has closed, the message slides out to its own side's edge while shrinking into its bottom corner, the reverse of a message popping in, and the messages around it close the gap; at the end of a long conversation the messages below stay where they are and the ones above slide down. It is removed from this device only: the other person keeps their copy. If the engine cannot delete it, the message comes back in its place.
 
 Both your own and the other person's messages have Copy and Delete.
 
@@ -42,7 +42,7 @@ Opening a room shows its latest messages, starting at the newest one at the bott
 
 A short conversation starts at the top, under the header, and grows downward: a new message appears below the last one and nothing above it moves. Once the conversation reaches the composer, new messages scroll into view as described above. The list bounces when dragged even when the conversation fits, so it can always be pulled to close the keyboard.
 
-Opening the keyboard moves the conversation up with it, wherever you are reading: whatever sat just above the composer stays just above it, as in Messages. Closing it moves the conversation back down the same way. At the newest message, the newest message simply stays just above the composer as the keyboard opens and closes, and a short conversation that fits stays where it is. Closing the keyboard less than a keyboard's height above the newest message ends at the newest message, since the conversation cannot move down further than its end.
+Opening the keyboard moves the conversation up with it, wherever you are reading: whatever sat just above the composer stays just above it, as in Messages. Closing it moves the conversation back down the same way. At the newest message, the newest message simply stays just above the composer as the keyboard opens and closes, and a short conversation that fits stays where it is. Closing the keyboard less than a keyboard's height above the newest message ends at the newest message, since the conversation cannot move down further than its end. Dragging the conversation down pulls the keyboard down with the finger, and the composer and the conversation follow it the whole way; letting go at the newest message leaves it just above the composer.
 
 A new message from the other person pops into view: it slides in from the left, starting one bubble-width away at less than half its size, and grows out of its bottom-left corner into place with a slight springy overshoot. It does not fade. Only messages that arrive while the room is open do this; messages already there when a room opens, or brought in by a reload, simply appear. Your own messages start from the field instead, as described under Sending; a retried message appears in place. The message takes its place right away, so nothing around it moves while it pops in.
 
@@ -61,7 +61,7 @@ Sending hands the text to the engine, which delivers it through the relay server
 - **Dark appearance:** the other person's bubbles turn dark gray with light text; yours keep the accent color with white text.
 - **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
 - **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
-- **Reduce Motion:** a sent message appears in place without starting from the field, a new message from the other person fades in without growing or sliding, and the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
+- **Reduce Motion:** a sent message appears in place without starting from the field, a new message from the other person fades in without growing or sliding, a deleted message disappears at once, and the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
 
 ## Current limits
 

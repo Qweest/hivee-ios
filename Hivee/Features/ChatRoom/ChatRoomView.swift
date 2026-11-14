@@ -21,37 +21,27 @@ struct ChatRoomView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // The whole room is one scroll view: the invite or spinner while connecting, the
-        // messages once connected. The bottom bar sits on it, so content blurs softly
-        // under the composer or footer, as it does under the header, and an invite that does not
-        // fit (landscape, large text) scrolls instead of being cut off.
-        MessageList(messages: isConnected ? messages : [], newMessageCount: newMessageCount, retry: actions.retry,
-                    delete: actions.delete, launch: sendLaunch) {
-            ConnectionPanel(state: state)
-        }
-        // A tap anywhere on the room, messages included, closes the keyboard. It runs alongside
-        // other gestures, so scrolling, long-press menus and buttons work as before; the bar
-        // below is outside it, so tapping the composer keeps typing.
-        .simultaneousGesture(TapGesture().onEnded { isComposerFocused = false })
-        .bottomBar {
-            switch bottomBar {
-            case .composer:
-                MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 16)
-                    .padding(.bottom, 8)
-                    .slidesUpOnAppear()
-                    .transition(barRemoval)
-            case .emptyRoomFooter:
-                EmptyRoomFooter { confirmsDeletion = true }
-                    .padding(.horizontal, 12)
-                    .padding(.top, 16)
-                    .padding(.bottom, 8)
-                    .slidesUpOnAppear()
-                    .transition(barRemoval)
-            case .none:
-                EmptyView()
+        ZStack {
+            // Once connected: the messages, with the composer or footer pinned to the keyboard.
+            if isConnected {
+                MessageCollection(messages: messages, newMessageCount: newMessageCount, retry: actions.retry,
+                                  delete: actions.delete, launch: sendLaunch,
+                                  bar: barContent.animation(Motion.spring(reduceMotion: reduceMotion), value: bottomBar))
+                    .ignoresSafeArea()
             }
+            // The invite or spinner while connecting, centered, and scrolling only when it does
+            // not fit (landscape, large text). It stays in place once connected so it can fade
+            // out, but no longer takes touches.
+            ScrollView {
+                ZStack {
+                    Color.clear.containerRelativeFrame([.horizontal, .vertical])
+                    ConnectionPanel(state: state)
+                }
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+            .allowsHitTesting(!isConnected)
         }
         .background { RoomBackground(room: room) }
         .animation(Motion.spring(reduceMotion: reduceMotion), value: bottomBar)
@@ -90,6 +80,28 @@ struct ChatRoomView: View {
             if state == .left { isComposerFocused = false }
         }
         .accessibilityIdentifier("chat-room")
+    }
+
+    @ViewBuilder
+    private var barContent: some View {
+        switch bottomBar {
+        case .composer:
+            MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
+                .padding(.horizontal, 12)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+                .slidesUpOnAppear()
+                .transition(barRemoval)
+        case .emptyRoomFooter:
+            EmptyRoomFooter { confirmsDeletion = true }
+                .padding(.horizontal, 12)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
+                .slidesUpOnAppear()
+                .transition(barRemoval)
+        case .none:
+            EmptyView()
+        }
     }
 
     /// Sends, and has the new bubble start from the field, unless Reduce Motion is on. The bubble
@@ -197,12 +209,6 @@ private struct SlideUpOnAppear: ViewModifier {
 
 private extension View {
     func slidesUpOnAppear() -> some View { modifier(SlideUpOnAppear()) }
-
-    /// A bar pinned to the bottom edge that insets the content above it, with the system's scroll
-    /// edge effect.
-    func bottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        safeAreaBar(edge: .bottom, content: bar)
-    }
 
     func shareButtonStyle() -> some View {
         // Prominent styles fill with the app's accent color and draw a white label.
