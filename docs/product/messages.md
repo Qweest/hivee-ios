@@ -15,7 +15,7 @@ An empty conversation shows just the room background and the composer, with no h
 
 ## Sending
 
-Typing a message and tapping **Send** puts it at the bottom of the conversation at once and clears the field. The new message starts where the field is, at the field's size and already blue, just behind it, then rises into its place: upward with a slight spring, sideways without overshoot, while its shape eases to the bubble's size. The text keeps its final line breaks the whole way, so it never rewraps. The message's space in the conversation is there from the start, so nothing else moves apart from the usual scroll to the end. The message is sent in the background. Spaces and new lines around the text are left out.
+Typing a message and tapping **Send** puts it at the bottom of the conversation at once and clears the field. The new message starts where the field is, at the field's size and already blue, just behind it (a long message starts at least as tall as its own text, so the text never sticks out; the extra height hangs below the field, behind the composer or keyboard), then rises into its place: upward with a slight spring, sideways without overshoot, while its shape eases to the bubble's size. The text keeps its final line breaks the whole way, so it never rewraps. The message's space in the conversation is there from the start, so nothing else moves apart from the usual scroll to the end. The message is sent in the background. Spaces and new lines around the text are left out.
 
 A message that is still on its way looks the same as any other: the messaging engine keeps trying while the device is offline and sends it when it can. A message only changes when the engine gives up on it.
 

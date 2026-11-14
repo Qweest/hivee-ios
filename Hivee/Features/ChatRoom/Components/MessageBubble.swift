@@ -15,7 +15,7 @@ struct MessageBubble: View {
     var retry: () -> Void = {}
     var delete: () -> Void = {}
     /// The composer field's frame on screen, while waiting to start from it.
-    @State private var launchSource: CGRect?
+    @State private var launchSource: ComposerField?
     /// How far the bubble starts from its place, and how much bigger its shape starts.
     @State private var launch: Launch?
     /// Shown once its place has settled, at the field.
@@ -28,7 +28,7 @@ struct MessageBubble: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
-         popsIn: Bool = false, launchFrom field: CGRect? = nil) {
+         popsIn: Bool = false, launchFrom field: ComposerField? = nil) {
         self.message = message
         self.retry = retry
         self.delete = delete
@@ -36,9 +36,13 @@ struct MessageBubble: View {
         _isPopped = State(initialValue: !popsIn)
     }
 
+    /// Where the bubble starts relative to its place: how far away, how much bigger, and the
+    /// field's corner radius and text position, all taken from the field as the composer reported it.
     private struct Launch: Equatable {
         var offset: CGSize
         var grow: CGSize
+        var cornerRadius: CGFloat
+        var textShift: CGSize
     }
 
     private enum Metrics {
@@ -49,9 +53,6 @@ struct MessageBubble: View {
         static let maxWidth: CGFloat = 520
         static let failedWash = 0.55
         static let insets = EdgeInsets(top: 9, leading: 14, bottom: 9, trailing: 14)
-        /// The composer field's corner radius and text position, where a sent message starts.
-        static let fieldCornerRadius: CGFloat = 22
-        static let fieldTextShift = CGSize(width: 2, height: 2)
         /// How long a just-sent row gets to settle in the list before it starts from the field.
         static let settleDelay: TimeInterval = 0.05
         /// How small a message from the other person starts when it pops in.
@@ -74,11 +75,11 @@ struct MessageBubble: View {
         let atField = launch != nil
         return Text(message.text)
             .foregroundStyle(message.isOutgoing ? Color.white : Color.primary)
-            .offset(atField && !isResized ? Metrics.fieldTextShift : .zero)
+            .offset(atField && !isResized ? launch!.textShift : .zero)
             .padding(Metrics.insets)
             .background {
                 BubbleShape(grow: atField && !isResized ? launch!.grow : .zero,
-                            cornerRadius: atField && !isResized ? Metrics.fieldCornerRadius : Metrics.cornerRadius)
+                            cornerRadius: atField && !isResized ? launch!.cornerRadius : Metrics.cornerRadius)
                     .fill(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
             }
             .overlay {
@@ -135,8 +136,14 @@ struct MessageBubble: View {
         // The measured frame includes the offset already applied; take it out, or each
         // correction would move what is measured next and never settle.
         let frame = frame.offsetBy(dx: -(launch?.offset.width ?? 0), dy: -(launch?.offset.height ?? 0))
-        let next = Launch(offset: CGSize(width: field.minX - frame.minX, height: field.minY - frame.minY),
-                          grow: CGSize(width: field.width - frame.width, height: field.height - frame.height))
+        let next = Launch(offset: CGSize(width: field.frame.minX - frame.minX, height: field.frame.minY - frame.minY),
+                          // Never shorter than the bubble: a long message is taller than the field (which
+                          // stops growing and scrolls), and its text would stick out of the shape.
+                          // The extra height hangs below the field, behind the composer or keyboard.
+                          grow: CGSize(width: field.frame.width - frame.width, height: max(0, field.frame.height - frame.height)),
+                          cornerRadius: field.cornerRadius,
+                          textShift: CGSize(width: field.textInsets.leading - Metrics.insets.leading,
+                                            height: field.textInsets.top - Metrics.insets.top))
         // Rounding leaves tiny differences; reacting to them would update forever.
         if let launch, abs(launch.offset.width - next.offset.width) < 0.5,
            abs(launch.offset.height - next.offset.height) < 0.5 { return }

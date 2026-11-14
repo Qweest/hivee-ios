@@ -132,7 +132,7 @@ struct MessageList<Placeholder: View>: View {
     }
 
     /// The field a new bubble starts from: only for the message just sent from the composer.
-    private func launchSource(for message: ChatMessage) -> CGRect? {
+    private func launchSource(for message: ChatMessage) -> ComposerField? {
         guard let launch, message.id == messages.last?.id, message.isOutgoing, message.itemID == nil,
               message.text == launch.text else { return nil }
         return launch.field
@@ -160,10 +160,10 @@ private extension View {
     }
 }
 
-/// A message just sent from the composer: its text, and the field's frame on screen at that moment.
+/// A message just sent from the composer: its text, and the field as it was at that moment.
 struct SendLaunch: Equatable {
     let text: String
-    let field: CGRect
+    let field: ComposerField
 }
 
 /// Where the list is scrolled to; see `MessageList`.

@@ -16,7 +16,7 @@ struct ChatRoomView: View {
     let deleteRoom: () -> Void
     @State private var confirmsDeletion = false
     @State private var isComposerFocused = false
-    @State private var composerFieldFrame = CGRect.zero
+    @State private var composerField: ComposerField?
     @State private var sendLaunch: SendLaunch?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -36,7 +36,7 @@ struct ChatRoomView: View {
         .bottomBar {
             switch bottomBar {
             case .composer:
-                MessageComposer(send: send, fieldFrame: { composerFieldFrame = $0 }, isFocused: $isComposerFocused)
+                MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
                     .padding(.horizontal, 12)
                     .padding(.top, 16)
                     .padding(.bottom, 8)
@@ -90,8 +90,8 @@ struct ChatRoomView: View {
     /// Sends, and has the new bubble start from the field, unless Reduce Motion is on. The bubble
     /// takes the field's frame when it first appears; shortly after, the room lets go of it.
     private func send(_ text: String) {
-        if !reduceMotion, !composerFieldFrame.isEmpty {
-            sendLaunch = SendLaunch(text: text, field: composerFieldFrame)
+        if !reduceMotion, let composerField, !composerField.frame.isEmpty {
+            sendLaunch = SendLaunch(text: text, field: composerField)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sendLaunch = nil }
         }
         actions.send(text)

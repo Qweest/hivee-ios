@@ -6,8 +6,8 @@ import SwiftUI
 /// without surrounding spaces and new lines, and clears the field.
 struct MessageComposer: View {
     var send: (String) -> Void = { _ in }
-    /// Where the field is on screen, so a sent message can start from it.
-    var fieldFrame: (CGRect) -> Void = { _ in }
+    /// Where the field is on screen and how it looks, so a sent message can start from it.
+    var fieldChanged: (ComposerField) -> Void = { _ in }
     /// Whether the field is being edited; the room sets it to false to close the keyboard.
     @Binding var isFocused: Bool
     @State private var text = ""
@@ -18,6 +18,8 @@ struct MessageComposer: View {
         static let minHeight: CGFloat = 44
         static let spacing: CGFloat = 8
         static let textInsets = EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16)
+        /// Half the minimum height: a capsule at one line.
+        static let cornerRadius: CGFloat = 22
         static let maxLines: CGFloat = 5
     }
 
@@ -60,8 +62,10 @@ struct MessageComposer: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            .glassShape(id: "field", in: glass, tint: nil)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fieldFrame($0) }
+            .glassShape(id: "field", in: glass, tint: nil, radius: Metrics.cornerRadius)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                fieldChanged(ComposerField(frame: frame, cornerRadius: Metrics.cornerRadius, textInsets: Metrics.textInsets))
+            }
     }
 
     private static let placeholder = "Message"
@@ -79,7 +83,7 @@ struct MessageComposer: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .glassShape(id: "send", in: glass, tint: .accentColor, circular: true)
+        .glassShape(id: "send", in: glass, tint: .accentColor, radius: Metrics.minHeight / 2, circular: true)
         .accessibilityLabel("Send")
     }
 }
@@ -87,14 +91,22 @@ struct MessageComposer: View {
 private extension View {
     /// Native glass, identified so the container can morph between shapes.
     @ViewBuilder
-    func glassShape(id: String, in namespace: Namespace.ID, tint: Color?, circular: Bool = false) -> some View {
-        let radius: CGFloat = 22 // Half the minimum height: a capsule at one line.
+    func glassShape(id: String, in namespace: Namespace.ID, tint: Color?, radius: CGFloat, circular: Bool = false) -> some View {
         if circular {
             glassEffect(.regular.tint(tint).interactive(), in: .circle).glassEffectID(id, in: namespace)
         } else {
             glassEffect(.regular.interactive(), in: .rect(cornerRadius: radius)).glassEffectID(id, in: namespace)
         }
     }
+}
+
+/// The composer's field as a sent message starts from it: where it is on screen, its corner
+/// radius and where its text sits inside it. Reported by the composer from its own metrics, so a
+/// change to the field's look carries over to the message.
+struct ComposerField: Equatable {
+    var frame: CGRect
+    var cornerRadius: CGFloat
+    var textInsets: EdgeInsets
 }
 
 #if DEBUG
