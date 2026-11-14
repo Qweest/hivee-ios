@@ -38,7 +38,19 @@ struct ComposerTextView: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.parent = self
-        if view.text != text { view.text = text }
+        if view.text != text {
+            view.text = text
+            // Setting the text first delivers keystrokes still on their way, such as typing that
+            // carries on right after Send clears the field. They land inside this view update,
+            // where their change to the binding is lost, which left typed text under the
+            // placeholder with no send button. Keep them, with the caret after them, and hand
+            // them to the binding once the update is over.
+            if view.text != text {
+                view.selectedRange = NSRange(location: (view.text as NSString).length, length: 0)
+                let coordinator = context.coordinator
+                DispatchQueue.main.async { coordinator.parent.text = view.text }
+            }
+        }
         if !isFocused && view.isFirstResponder {
             // Outside the view update, where UIKit can end editing safely.
             DispatchQueue.main.async { view.resignFirstResponder() }
