@@ -23,7 +23,7 @@ Shared documents describe behavior across the app. Feature documents describe ho
 - **Interactions and states:** what a user can do, the response, and what changes during loading, success, and failure.
 - **Animation:** what moves, fades, grows, or changes shape, and how the transition should feel.
 - **Behind the scenes:** the work that makes the interaction happen, such as saving a room.
-- **Variations:** differences for dark appearance, larger text, Reduce Motion, and older iOS versions.
+- **Variations:** differences for dark appearance, larger text and Reduce Motion.
 - **Current limits:** behavior that is not available yet, or a known mismatch that needs a separate fix.
 
 Describe background work in product terms. For example: “The app saves the new room's name, emoji and color on the device.” Code structure, API names, layout formulas, and test inventories belong in engineering documentation.

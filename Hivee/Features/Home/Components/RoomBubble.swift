@@ -35,13 +35,8 @@ struct RoomBubble: View {
         }
     }
 
-    @ViewBuilder
     private var addLabel: some View {
-        if #available(iOS 26, *) {
-            plusLabel.glassEffect(.regular.interactive(), in: .circle)
-        } else {
-            plusLabel.background(.regularMaterial, in: Circle())
-        }
+        plusLabel.glassEffect(.regular.interactive(), in: .circle)
     }
 
     private var plusLabel: some View {

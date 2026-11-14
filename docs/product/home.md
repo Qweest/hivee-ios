@@ -77,7 +77,6 @@ If individual saved room records are damaged or duplicated, the app keeps the va
 - **Larger text:** room circles, emojis, and the plus symbol keep their sizes. There are no visible room-name labels to enlarge on Home.
 - **VoiceOver:** each room is a button identified by its name and emoji, with the hint “Opens the room”; Add is identified as “Add room.” Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
 - **Reduce Motion:** new rooms appear without travelling or springing out of Add; automatic panning is immediate; rooms open with the standard navigation instead of zooming out of their bubble. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
-- **Older iOS:** Add uses a material surface in place of Liquid Glass; the room field and native scrolling remain available.
 
 ## Current limits
 

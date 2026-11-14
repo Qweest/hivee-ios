@@ -1,6 +1,6 @@
 # Hivee guidelines
 
-Hivee is a standalone iOS app (iOS 18+) on the unchanged SimpleX engine. What the app does is specified in `docs/product`; setup, previews and validation are in README.
+Hivee is a standalone iOS app (iOS 27+) on the unchanged SimpleX engine. What the app does is specified in `docs/product`; setup, previews and validation are in README.
 
 ## Workflow
 
@@ -16,7 +16,7 @@ Hivee is a standalone iOS app (iOS 18+) on the unchanged SimpleX engine. What th
 2. **Previews.** Every screen and component has Debug-only `#Preview`s for its states, dark mode and large text, with fixture or demo data and never the engine. Demo data lives in DemoHomePreview.
 3. **Native first.** System controls, navigation, fonts, alerts, menus and haptics; no lookalikes of system controls. Keep accessibility labels, Dynamic Type, dark mode, Reduce Motion and touch cancellation working. Review UI with the swiftui-review skill when it is available.
 4. **Any screen size.** Lay out by available space, never by device model. Check UI changes on a small and a large iPhone, the iPhone Duo and an iPad, in portrait and landscape, at the largest text size.
-5. **Liquid Glass.** Group related glass in one GlassEffectContainer. iOS 18 uses frosted materials in the same shapes.
+5. **Liquid Glass.** Group related glass in one GlassEffectContainer.
 6. **Shared motion.** Animations use `Motion.spring` (movement) and `Motion.gentle` (fades) from `Shared/Support/Motion.swift`, with their Reduce Motion variants. Home's honeycomb keeps its own springs. Prefer visual animations (offset, opacity, scale) over animating layout: give a view its space from the first frame and move only its drawing, so nothing around it shifts.
 7. **Document every change** in the same commit: the owning spec in `docs/product` for anything user-visible or behind the scenes, and README for engineering notes, previews and validation. Specs are written for a product manager (looks, states, interactions, animation, behavior), without class names, file lists or tuning numbers. Keep current behavior, proposals and known gaps apart.
 

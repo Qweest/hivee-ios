@@ -26,7 +26,7 @@ The header floats over the background:
 - **Center:** the room's name on a Liquid Glass pill. Long names are shortened with an ellipsis rather than wrapping.
 - **Right:** an options button showing three dots, which opens the room menu.
 
-On iOS 26 and later the buttons and the name pill use Liquid Glass. On older supported versions the pill uses a frosted material, and the system's standard header buttons are used.
+The buttons and the name pill use Liquid Glass.
 
 ## Invite link
 
@@ -78,13 +78,13 @@ The room remembers its stage, so reopening it later shows the spinner or the rea
 
 ## Composer
 
-A ready room shows its [messages](messages.md) over the background, with a composer pinned to the bottom of the screen, just above the home indicator, or above the keyboard while typing. On iOS 26 the messages scroll softly under it, the way they do under the header; the fade starts a little above the field, leaving more space above it than below it.
+A ready room shows its [messages](messages.md) over the background, with a composer pinned to the bottom of the screen, just above the home indicator, or above the keyboard while typing. The messages scroll softly under it, the way they do under the header; the fade starts a little above the field, leaving more space above it than below it.
 
 The composer is a native text field with the placeholder “Message”, on a rounded Liquid Glass shape that spans the width of the screen. There is nothing to its left. The placeholder disappears the moment the first character is typed. Return adds a new line rather than sending. The field grows with the text up to about five lines, then scrolls; long text scrolls right up to the field's rounded edge rather than stopping short of it, and it follows new text as it is typed. Tapping anywhere on the field, including its padding, starts typing. The keyboard stays open after sending. To close it, tap anywhere in the room above the composer (on the background or a message), or drag the messages down: the keyboard follows the finger and closes or springs back when it is let go, as in Messages. Tapping a message still opens its long-press menu as usual, and leaving the room also closes the keyboard. Selecting text works as in any system text field: the selection handles stay inside the field, and a handle whose text has scrolled out of view is hidden until it scrolls back.
 
 ### Send button
 
-As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. On iOS 26 the button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way.
+As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. The button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way.
 
 Tapping **Send** sends the message, clears the field and removes the button; see [Messages](messages.md). Unsent text is not saved: the field is empty again whenever the room is reopened.
 
@@ -154,7 +154,6 @@ Deleting is immediate. The room and its connection are removed from the saved ro
 - **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes. The composer's text grows with the system text size, and so does its five-line limit. The empty-room footer's text and button grow with it too.
 - **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” or “Connecting”, and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read. The composer is a text field announced with its “Message” placeholder, and the send button as “Send”. The empty-room footer's line is read as text, and its button as “Delete Room”.
 - **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged. The composer, its send button and the empty-room footer fade in and out instead of sliding and springing.
-- **Older iOS:** the spinner bubble and the QR card use a frosted material instead of Liquid Glass, and the share button is a standard filled button in the accent color instead of tinted glass. The composer uses a frosted material in place of Liquid Glass, and the send button is a solid accent-colored circle that springs in beside the field rather than flowing out of it. The footer's line sits on a frosted capsule, and its **Delete Room** button is a standard filled red button instead of red-tinted glass.
 
 ## Current limits
 

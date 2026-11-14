@@ -28,24 +28,14 @@ struct EmptyRoomFooter: View {
 }
 
 private extension View {
-    /// A glass capsule on iOS 26, a frosted one before, so the text reads on any room color.
-    @ViewBuilder
+    /// A glass capsule, so the text reads on any room color.
     func pillSurface() -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular, in: .capsule)
-        } else {
-            background(.regularMaterial, in: Capsule())
-        }
+        glassEffect(.regular, in: .capsule)
     }
 
-    /// A filled red button: tinted glass on iOS 26, a standard prominent button before.
-    @ViewBuilder
+    /// A filled red button in tinted glass.
     func deleteButtonStyle() -> some View {
-        if #available(iOS 26, *) {
-            buttonStyle(.glassProminent).tint(.red)
-        } else {
-            buttonStyle(.borderedProminent).tint(.red)
-        }
+        buttonStyle(.glassProminent).tint(.red)
     }
 }
 

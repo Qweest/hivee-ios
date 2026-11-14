@@ -18,13 +18,8 @@ struct GlassActivityIndicator: View {
 }
 
 private extension View {
-    @ViewBuilder
     func roundGlass() -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular, in: .circle)
-        } else {
-            background(.regularMaterial, in: Circle())
-        }
+        glassEffect(.regular, in: .circle)
     }
 }
 

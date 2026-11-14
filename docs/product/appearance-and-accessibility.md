@@ -43,7 +43,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Joining from a link | A new bubble pops out of Add, then the room zooms open out of it | The bubble appears without travel; the room opens with standard navigation |
 | Composer appearing | Slides up from the bottom with a spring | Fades in |
 | Empty-room footer appearing | Slides up from the bottom with the composer's spring; if the room is open, the composer slides out as it slides in | Fades |
-| Send button appearing and leaving | Springs in beside the field as the field narrows; on iOS 26 its glass flows out of the field | Fades |
+| Send button appearing and leaving | Springs in beside the field as the field narrows; its glass flows out of the field | Fades |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.
@@ -65,9 +65,9 @@ Rooms too small at the edge to interact with are excluded from accessibility unt
 
 Starting to pan Home on top of a room or Add cancels the tap, so scrolling never creates or opens a room by accident. Tapping a room opens its chat room without a haptic. A completed Add tap has a soft haptic on supported devices.
 
-## Older iOS versions
+## Liquid Glass
 
-On iOS 26 and later, Add, the chat room's name pill, the invite card, the share button, the composer, its send button and the empty-room footer's capsule and Delete Room button use Liquid Glass. On older supported versions, a material surface replaces them in the same shape. Room bubbles and chat room backgrounds are nonglass on both.
+Hivee runs on iOS 27 and later. Add, the chat room's name pill and header buttons, the invite card, the share button, the composer, its send button and the empty-room footer's capsule and Delete Room button use Liquid Glass. Room bubbles, chat room backgrounds and message bubbles are not glass.
 
 ## Behind the scenes
 

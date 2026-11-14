@@ -20,7 +20,7 @@ struct ChatRoomView: View {
 
     var body: some View {
         // The whole room is one scroll view: the invite or spinner while connecting, the
-        // messages once connected. The bottom bar sits on it, so on iOS 26 content blurs softly
+        // messages once connected. The bottom bar sits on it, so content blurs softly
         // under the composer or footer, as it does under the header, and an invite that does not
         // fit (landscape, large text) scrolls instead of being cut off.
         MessageList(messages: isConnected ? messages : [], newMessageCount: newMessageCount, retry: actions.retry, delete: actions.delete) {
@@ -104,9 +104,7 @@ struct ChatRoomView: View {
                     removal: reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
 
-    private var optionsSymbol: String {
-        if #available(iOS 26, *) { "ellipsis" } else { "ellipsis.circle" }
-    }
+    private var optionsSymbol: String { "ellipsis" }
 }
 
 /// A spinner while the invite is created or someone is connecting; the QR card and share button
@@ -182,25 +180,15 @@ private struct SlideUpOnAppear: ViewModifier {
 private extension View {
     func slidesUpOnAppear() -> some View { modifier(SlideUpOnAppear()) }
 
-    /// A bar pinned to the bottom edge that insets the content above it: with the system's scroll
-    /// edge effect on iOS 26, a plain inset on older versions.
-    @ViewBuilder
+    /// A bar pinned to the bottom edge that insets the content above it, with the system's scroll
+    /// edge effect.
     func bottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        if #available(iOS 26, *) {
-            safeAreaBar(edge: .bottom, content: bar)
-        } else {
-            safeAreaInset(edge: .bottom, content: bar)
-        }
+        safeAreaBar(edge: .bottom, content: bar)
     }
 
-    @ViewBuilder
     func shareButtonStyle() -> some View {
         // Prominent styles fill with the app's accent color and draw a white label.
-        if #available(iOS 26, *) {
-            buttonStyle(.glassProminent)
-        } else {
-            buttonStyle(.borderedProminent)
-        }
+        buttonStyle(.glassProminent)
     }
 }
 
@@ -223,13 +211,8 @@ private struct RoomTitlePill: View {
             .padding(.vertical, 8)
     }
 
-    @ViewBuilder
     private var surface: some View {
-        if #available(iOS 26, *) {
-            title.glassEffect(.regular, in: .capsule)
-        } else {
-            title.background(.regularMaterial, in: Capsule())
-        }
+        title.glassEffect(.regular, in: .capsule)
     }
 }
 

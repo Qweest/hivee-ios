@@ -1,8 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// The message field and, once there is something to send, a round send button beside it. On
-/// iOS 26 the button's glass morphs out of the field's glass. Sending hands over the text,
+/// The message field and, once there is something to send, a round send button beside it, its
+/// glass morphing out of the field's glass. Sending hands over the text,
 /// without surrounding spaces and new lines, and clears the field.
 struct MessageComposer: View {
     var send: (String) -> Void = { _ in }
@@ -36,12 +36,11 @@ struct MessageComposer: View {
         .animation(Motion.spring(reduceMotion: reduceMotion), value: canSend)
     }
 
-    /// On iOS 26 the glass container morphs the button's glass out of the field's on its own; a
-    /// scale on top of it made the button grow from its bottom-trailing corner instead. Removal
-    /// still needs a transition, a fade, so the button stays long enough to merge back.
+    /// The glass container morphs the button's glass out of the field's on its own; a scale on
+    /// top of it made the button grow from its bottom-trailing corner instead. Removal still needs
+    /// a transition, a fade, so the button stays long enough to merge back.
     private var sendTransition: AnyTransition {
-        if #available(iOS 26, *) { return .asymmetric(insertion: .identity, removal: .opacity) }
-        return reduceMotion ? .opacity : .scale.combined(with: .opacity)
+        .asymmetric(insertion: .identity, removal: .opacity)
     }
 
     /// The system text view with its insets inside its scrolling area, so long text scrolls to
@@ -83,21 +82,14 @@ struct MessageComposer: View {
 }
 
 private extension View {
-    /// Native glass on iOS 26, identified so the container can morph between shapes; a material
-    /// or filled shape on older versions.
+    /// Native glass, identified so the container can morph between shapes.
     @ViewBuilder
     func glassShape(id: String, in namespace: Namespace.ID, tint: Color?, circular: Bool = false) -> some View {
         let radius: CGFloat = 22 // Half the minimum height: a capsule at one line.
-        if #available(iOS 26, *) {
-            if circular {
-                glassEffect(.regular.tint(tint).interactive(), in: .circle).glassEffectID(id, in: namespace)
-            } else {
-                glassEffect(.regular.interactive(), in: .rect(cornerRadius: radius)).glassEffectID(id, in: namespace)
-            }
-        } else if circular {
-            background(tint ?? .clear, in: Circle())
+        if circular {
+            glassEffect(.regular.tint(tint).interactive(), in: .circle).glassEffectID(id, in: namespace)
         } else {
-            background(.regularMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            glassEffect(.regular.interactive(), in: .rect(cornerRadius: radius)).glassEffectID(id, in: namespace)
         }
     }
 }

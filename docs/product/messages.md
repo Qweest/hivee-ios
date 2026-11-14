@@ -62,7 +62,6 @@ Sending hands the text to the engine, which delivers it through the relay server
 - **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
 - **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
 - **Reduce Motion:** the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
-- **Older iOS:** the same solid bubbles and native scrolling, without the soft fade under the header and composer.
 
 ## Current limits
 

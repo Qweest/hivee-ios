@@ -138,14 +138,9 @@ struct MessageList<Placeholder: View>: View {
 }
 
 private extension View {
-    /// Content blurs softly under the header and under the composer or footer on iOS 26.
-    @ViewBuilder
+    /// Content blurs softly under the header and under the composer or footer.
     func scrollEdges() -> some View {
-        if #available(iOS 26, *) {
-            scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
-        } else {
-            self
-        }
+        scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
     }
 }
 

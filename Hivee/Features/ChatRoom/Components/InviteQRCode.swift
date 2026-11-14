@@ -45,13 +45,8 @@ struct InviteQRCode: View {
 }
 
 private extension View {
-    @ViewBuilder
     func glassCard(cornerRadius: CGFloat) -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
-        } else {
-            background(.regularMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        }
+        glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
     }
 }
 
