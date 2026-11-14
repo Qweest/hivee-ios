@@ -11,6 +11,8 @@ struct MessageComposer: View {
     /// Whether the field is being edited; the room sets it to false to close the keyboard.
     @Binding var isFocused: Bool
     @State private var text = ""
+    /// Counts sends; each one drops the composer behind the keyboard and springs it back up.
+    @State private var sends = 0
     @Namespace private var glass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -21,6 +23,8 @@ struct MessageComposer: View {
         /// Half the minimum height: a capsule at one line.
         static let cornerRadius: CGFloat = 22
         static let maxLines: CGFloat = 5
+        /// How far past its own height the composer drops on send, to clear the bar's bottom padding.
+        nonisolated static let dropMargin: CGFloat = 16
     }
 
     private var canSend: Bool {
@@ -38,6 +42,17 @@ struct MessageComposer: View {
             }
         }
         .animation(Motion.spring(reduceMotion: reduceMotion), value: canSend)
+        // On send the composer, already empty and one line high, jumps down out of view behind the
+        // keyboard and springs back up, as if the field became the message and a fresh one slid in.
+        // Only the drawing moves; with Reduce Motion it stays put.
+        .keyframeAnimator(initialValue: CGFloat.zero, trigger: sends) { content, drop in
+            content.visualEffect { effect, proxy in
+                effect.offset(y: drop * (proxy.size.height + Metrics.dropMargin))
+            }
+        } keyframes: { _ in
+            MoveKeyframe(reduceMotion ? 0 : 1)
+            SpringKeyframe(0, spring: Motion.springCurve)
+        }
     }
 
     /// The glass container morphs the button's glass out of the field's on its own; a scale on
@@ -76,10 +91,12 @@ struct MessageComposer: View {
             // The button stays tappable while it fades out after a send; a second tap then finds
             // the field empty and must not send an empty message.
             guard !message.isEmpty else { return }
-            // The whole bottom bar shrinks back to one line together, so the field's top lowers
-            // while its bottom stays put, instead of jumping.
-            withAnimation(Motion.spring(reduceMotion: reduceMotion)) { text = "" }
             send(message)
+            // Empty and back to one line at once, out of sight while it slides back up.
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { text = "" }
+            sends += 1
         } label: {
             Image(systemName: "arrow.up")
                 .font(.body.weight(.semibold))

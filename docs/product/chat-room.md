@@ -84,13 +84,13 @@ The composer is a native text field with the placeholder “Message”, on a rou
 
 ### Send button
 
-As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. The button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way. After sending a message of several lines, the field shrinks back to one line smoothly, its bottom staying where it is while its top lowers, and the conversation above follows it.
+As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. The button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way. Sending looks as if the field itself became the message: the field empties and returns to one line at once, out of sight, dropping behind the keyboard, and a fresh empty field springs back up into place from below. Only the composer's drawing moves, so nothing around it shifts while it slides back.
 
 Tapping **Send** sends the message, clears the field and removes the button; see [Messages](messages.md). Unsent text is not saved: the field is empty again whenever the room is reopened.
 
 ### Animation
 
-The composer slides up from the bottom edge with a spring whenever a ready room appears, both when it is opened and when it becomes ready while open. Only the composer moves: it takes its place from the start, so the messages above it stay still while it slides in. The send button and the field's narrowing use the same spring. All of these become short fades with Reduce Motion.
+The composer slides up from the bottom edge with a spring whenever a ready room appears, both when it is opened and when it becomes ready while open. Only the composer moves: it takes its place from the start, so the messages above it stay still while it slides in. The send button and the field's narrowing use the same spring. All of these become short fades with Reduce Motion, and after sending the composer stays in place.
 
 ## When the other person deletes the room
 
