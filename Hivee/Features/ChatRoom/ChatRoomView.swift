@@ -84,6 +84,11 @@ struct ChatRoomView: View {
         .task(id: isConnected) {
             if isConnected { await actions.load() }
         }
+        // The other person deleted the room: the keyboard closes before the composer gives way to
+        // the footer, rather than vanishing with the field.
+        .onChange(of: state) { _, state in
+            if state == .left { isComposerFocused = false }
+        }
         .accessibilityIdentifier("chat-room")
     }
 

@@ -104,7 +104,7 @@ The conversation stays readable above the footer. The room remembers this, so it
 
 ### Animation
 
-The footer slides up from the bottom edge with the same spring as the composer whenever such a room is opened, without moving the conversation above it. If the room is open when the other person deletes it, the composer slides down and out while the footer slides up in its place; anything typed in the field is discarded with it, and the keyboard goes away. With Reduce Motion both fade instead.
+The footer slides up from the bottom edge with the same spring as the composer whenever such a room is opened, without moving the conversation above it. If the room is open when the other person deletes it, the composer slides down and out while the footer slides up in its place; anything typed in the field is discarded with it, and the keyboard closes as the swap starts. With Reduce Motion both fade instead.
 
 ### Behind the scenes
 
