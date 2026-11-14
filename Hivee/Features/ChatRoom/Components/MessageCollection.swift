@@ -92,6 +92,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // The insets set below already include the header and the bar; letting the scroll view add
         // the safe area to its indicator as well shortened the scroll bar's track at both ends.
         collection.automaticallyAdjustsScrollIndicatorInsets = false
+        // Tapping the status bar would jump to the oldest loaded message; a chat stays where it is.
+        collection.scrollsToTop = false
         collection.keyboardDismissMode = .interactive
         collection.alwaysBounceVertical = true
         collection.delegate = self

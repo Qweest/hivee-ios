@@ -67,6 +67,8 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         scroll.isDirectionalLockEnabled = false
         scroll.alwaysBounceHorizontal = true
         scroll.alwaysBounceVertical = true
+        // Tapping the status bar would fling the field to its top edge; Home stays where it is.
+        scroll.scrollsToTop = false
         scroll.canCancelContentTouches = true
         scroll.delaysContentTouches = true
         scroll.backgroundColor = .clear
