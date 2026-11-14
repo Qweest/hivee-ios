@@ -15,7 +15,7 @@ An empty conversation shows just the room background and the composer, with no h
 
 ## Sending
 
-Typing a message and tapping **Send** puts it at the bottom of the conversation at once and clears the field. The message is sent in the background. Spaces and new lines around the text are left out.
+Typing a message and tapping **Send** puts it at the bottom of the conversation at once and clears the field. The new message starts where the field is, at the field's size and already blue, just behind it, then rises into its place: upward with a slight spring, sideways without overshoot, while its shape eases to the bubble's size. The text keeps its final line breaks the whole way, so it never rewraps. The message's space in the conversation is there from the start, so nothing else moves apart from the usual scroll to the end. The message is sent in the background. Spaces and new lines around the text are left out.
 
 A message that is still on its way looks the same as any other: the messaging engine keeps trying while the device is offline and sends it when it can. A message only changes when the engine gives up on it.
 
@@ -44,7 +44,7 @@ A short conversation starts at the top, under the header, and grows downward: a 
 
 Opening the keyboard moves the conversation up with it, wherever you are reading: whatever sat just above the composer stays just above it, as in Messages. Closing it moves the conversation back down the same way. At the newest message, the newest message simply stays just above the composer as the keyboard opens and closes, and a short conversation that fits stays where it is. Closing the keyboard less than a keyboard's height above the newest message ends at the newest message, since the conversation cannot move down further than its end.
 
-A new message from the other person pops into view: it grows out of its bottom-left corner while sliding in from the left, with a slight springy overshoot, and fades in. Only messages that arrive while the room is open do this; messages already there when a room opens, or brought in by a reload, simply appear. Your own messages appear at once, without an entrance animation. The message takes its place right away, so nothing around it moves while it pops in.
+A new message from the other person pops into view: it slides in from the left, starting one bubble-width away at less than half its size, and grows out of its bottom-left corner into place with a slight springy overshoot. It does not fade. Only messages that arrive while the room is open do this; messages already there when a room opens, or brought in by a reload, simply appear. Your own messages start from the field instead, as described under Sending; a retried message appears in place. The message takes its place right away, so nothing around it moves while it pops in.
 
 ## When the other person leaves
 
@@ -61,7 +61,7 @@ Sending hands the text to the engine, which delivers it through the relay server
 - **Dark appearance:** the other person's bubbles turn dark gray with light text; yours keep the accent color with white text.
 - **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
 - **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
-- **Reduce Motion:** a new message from the other person fades in without growing or sliding, and the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
+- **Reduce Motion:** a sent message appears in place without starting from the field, a new message from the other person fades in without growing or sliding, and the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
 
 ## Current limits
 

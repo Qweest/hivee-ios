@@ -5,11 +5,41 @@ import UIKit
 /// One message: the user's own on the right in the accent color, the other person's on the left
 /// in white, or a dark gray in dark appearance. A message that failed to send is washed with red from the bottom.
 /// Long-pressing opens the native menu: Copy, Retry for a failed message, and Delete.
+///
+/// A message just sent from the composer starts as the field: on its first frame it is drawn over
+/// the field, at the field's size, then rises into its own place on the shared spring, moving
+/// sideways without overshoot, while its shape eases to its own size. Its row has its final size from the start, so nothing around it
+/// moves; only the drawing does. The text is laid out once, at its final width, and only moves.
 struct MessageBubble: View {
     let message: ChatMessage
     var retry: () -> Void = {}
     var delete: () -> Void = {}
+    /// The composer field's frame on screen, while waiting to start from it.
+    @State private var launchSource: CGRect?
+    /// How far the bubble starts from its place, and how much bigger its shape starts.
+    @State private var launch: Launch?
+    /// Shown once its place has settled, at the field.
+    @State private var isLaunched = false
+    @State private var isMovedAcross = false
+    @State private var isMovedUp = false
+    @State private var isResized = false
+    /// For a message from the other person arriving live: whether it has popped into place.
+    @State private var isPopped: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
+         popsIn: Bool = false, launchFrom field: CGRect? = nil) {
+        self.message = message
+        self.retry = retry
+        self.delete = delete
+        _launchSource = State(initialValue: field)
+        _isPopped = State(initialValue: !popsIn)
+    }
+
+    private struct Launch: Equatable {
+        var offset: CGSize
+        var grow: CGSize
+    }
 
     private enum Metrics {
         static let cornerRadius: CGFloat = 18
@@ -18,6 +48,14 @@ struct MessageBubble: View {
         /// The widest a bubble gets, so lines stay readable on iPad and other wide screens.
         static let maxWidth: CGFloat = 520
         static let failedWash = 0.55
+        static let insets = EdgeInsets(top: 9, leading: 14, bottom: 9, trailing: 14)
+        /// The composer field's corner radius and text position, where a sent message starts.
+        static let fieldCornerRadius: CGFloat = 22
+        static let fieldTextShift = CGSize(width: 2, height: 2)
+        /// How long a just-sent row gets to settle in the list before it starts from the field.
+        static let settleDelay: TimeInterval = 0.05
+        /// How small a message from the other person starts when it pops in.
+        static let popScale: CGFloat = 0.4
     }
 
     private var shape: RoundedRectangle {
@@ -33,11 +71,16 @@ struct MessageBubble: View {
     }
 
     private var bubble: some View {
-        Text(message.text)
+        let atField = launch != nil
+        return Text(message.text)
             .foregroundStyle(message.isOutgoing ? Color.white : Color.primary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground), in: shape)
+            .offset(atField && !isResized ? Metrics.fieldTextShift : .zero)
+            .padding(Metrics.insets)
+            .background {
+                BubbleShape(grow: atField && !isResized ? launch!.grow : .zero,
+                            cornerRadius: atField && !isResized ? Metrics.fieldCornerRadius : Metrics.cornerRadius)
+                    .fill(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
+            }
             .overlay {
                 // Over the text too, but light enough to keep it readable. Fades in when a
                 // message fails while on screen.
@@ -47,6 +90,24 @@ struct MessageBubble: View {
                     .opacity(message.isFailed ? 1 : 0)
                     .animation(Motion.gentle(reduceMotion: reduceMotion), value: message.isFailed)
                     .allowsHitTesting(false)
+            }
+            .modifier(LaunchMeasure(isMeasuring: launchSource != nil && !isLaunched, measured: place))
+            .offset(x: atField && !isMovedAcross ? launch!.offset.width : 0)
+            .offset(y: atField && !isMovedUp ? launch!.offset.height : 0)
+            // Hidden for the few frames until its place in the list settles.
+            .opacity(launchSource != nil && !isLaunched ? 0 : 1)
+            // A message from the other person arriving live slides in from the left, from one
+            // bubble-width away, growing from 40% out of its bottom-leading corner on the shared
+            // spring. Only the drawing moves. With Reduce Motion it fades in instead.
+            .visualEffect { [isPopped, reduceMotion, popScale = Metrics.popScale] content, proxy in
+                content
+                    .scaleEffect(isPopped || reduceMotion ? 1 : popScale, anchor: .bottomLeading)
+                    .offset(x: isPopped || reduceMotion ? 0 : -proxy.size.width)
+            }
+            .opacity(reduceMotion && !isPopped ? 0 : 1)
+            .onAppear {
+                guard !isPopped else { return }
+                withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isPopped = true }
             }
             .contentShape(.contextMenuPreview, shape)
             .contextMenu {
@@ -59,6 +120,70 @@ struct MessageBubble: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(message.isOutgoing ? "You: \(message.text)" : message.text)
             .accessibilityValue(message.isFailed ? "Not sent" : "")
+    }
+
+    /// Places the bubble over the field, then lets it go: up on the shared spring, sideways without
+    /// overshoot so it never passes the screen edge, and its shape easing to size without overshoot,
+    /// so the text never sits outside it on a bounce.
+    ///
+    /// The list settles a new row over a frame or two (it first lays it out before keeping its
+    /// end in view), so the start is measured again on every change until then; a first attempt
+    /// that trusted the first measurement started about 42 points below the field.
+    private func place(at frame: CGRect) {
+        guard let field = launchSource else { return }
+        let isFirst = launch == nil
+        // The measured frame includes the offset already applied; take it out, or each
+        // correction would move what is measured next and never settle.
+        let frame = frame.offsetBy(dx: -(launch?.offset.width ?? 0), dy: -(launch?.offset.height ?? 0))
+        let next = Launch(offset: CGSize(width: field.minX - frame.minX, height: field.minY - frame.minY),
+                          grow: CGSize(width: field.width - frame.width, height: field.height - frame.height))
+        // Rounding leaves tiny differences; reacting to them would update forever.
+        if let launch, abs(launch.offset.width - next.offset.width) < 0.5,
+           abs(launch.offset.height - next.offset.height) < 0.5 { return }
+        launch = next
+        guard isFirst else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.settleDelay) {
+            isLaunched = true
+            DispatchQueue.main.async {
+                launchSource = nil
+                withAnimation(Motion.spring) { isMovedUp = true }
+                withAnimation(Motion.gentle) { isMovedAcross = true }
+                withAnimation(Motion.gentle) { isResized = true }
+            }
+        }
+    }
+}
+
+/// The bubble's rounded shape, drawn larger than its frame while it is still the field's size.
+private struct BubbleShape: Shape {
+    var grow: CGSize
+    var cornerRadius: CGFloat
+
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
+        get { AnimatablePair(AnimatablePair(grow.width, grow.height), cornerRadius) }
+        set {
+            grow = CGSize(width: newValue.first.first, height: newValue.first.second)
+            cornerRadius = newValue.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width + grow.width, height: rect.height + grow.height))
+    }
+}
+
+/// Reports the bubble's frame on screen once, only while it is waiting to start from the field.
+private struct LaunchMeasure: ViewModifier {
+    let isMeasuring: Bool
+    let measured: (CGRect) -> Void
+
+    func body(content: Content) -> some View {
+        if isMeasuring {
+            content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { measured($0) }
+        } else {
+            content
+        }
     }
 }
 

@@ -12,6 +12,8 @@ struct MessageList<Placeholder: View>: View {
     var newMessageCount = 0
     var retry: (ChatMessage) -> Void = { _ in }
     var delete: (ChatMessage) -> Void = { _ in }
+    /// A message just sent from the composer, and where the field was: its bubble starts there.
+    var launch: SendLaunch?
     @ViewBuilder var placeholder: Placeholder
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var isNearBottom = true
@@ -44,8 +46,8 @@ struct MessageList<Placeholder: View>: View {
                 // measured here, which is cheap at the 200-message history limit.
                 VStack(spacing: 0) {
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
-                        MessageBubble(message: message, retry: { retry(message) }, delete: { delete(message) })
-                            .popsIn(isShowing && message.arrivedLive)
+                        MessageBubble(message: message, retry: { retry(message) }, delete: { delete(message) },
+                                      popsIn: isShowing && message.arrivedLive, launchFrom: launchSource(for: message))
                             .padding(.top, spacing(before: index))
                     }
                 }
@@ -129,6 +131,13 @@ struct MessageList<Placeholder: View>: View {
         }
     }
 
+    /// The field a new bubble starts from: only for the message just sent from the composer.
+    private func launchSource(for message: ChatMessage) -> CGRect? {
+        guard let launch, message.id == messages.last?.id, message.isOutgoing, message.itemID == nil,
+              message.text == launch.text else { return nil }
+        return launch.field
+    }
+
     private func settleAtBottom() {
         DispatchQueue.main.async {
             var transaction = Transaction()
@@ -151,30 +160,10 @@ private extension View {
     }
 }
 
-/// A message from the other person popping into view: it grows out of its bottom-leading corner
-/// as it slides in from the left, on the shared spring; with Reduce Motion it fades in. Only the
-/// drawing moves: the message has its full space from the first frame, so nothing around it
-/// shifts.
-private struct PopIn: ViewModifier {
-    @State private var isShown: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(_ pops: Bool) { _isShown = State(initialValue: !pops) }
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(isShown || reduceMotion ? 1 : MessageListMetrics.popScale, anchor: .bottomLeading)
-            .offset(x: isShown || reduceMotion ? 0 : -MessageListMetrics.popTravel)
-            .opacity(isShown ? 1 : 0)
-            .onAppear {
-                guard !isShown else { return }
-                withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isShown = true }
-            }
-    }
-}
-
-private extension View {
-    func popsIn(_ pops: Bool) -> some View { modifier(PopIn(pops)) }
+/// A message just sent from the composer: its text, and the field's frame on screen at that moment.
+struct SendLaunch: Equatable {
+    let text: String
+    let field: CGRect
 }
 
 /// Where the list is scrolled to; see `MessageList`.
@@ -184,9 +173,6 @@ private struct ListPosition: Equatable {
 }
 
 private enum MessageListMetrics {
-    /// How small, and how far to the left, a new message from the other person starts.
-    static let popScale: CGFloat = 0.6
-    static let popTravel: CGFloat = 24
     static let sameSenderSpacing: CGFloat = 4
     static let newSenderSpacing: CGFloat = 12
     static let margin: CGFloat = 12

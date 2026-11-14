@@ -6,6 +6,8 @@ import SwiftUI
 /// without surrounding spaces and new lines, and clears the field.
 struct MessageComposer: View {
     var send: (String) -> Void = { _ in }
+    /// Where the field is on screen, so a sent message can start from it.
+    var fieldFrame: (CGRect) -> Void = { _ in }
     /// Whether the field is being edited; the room sets it to false to close the keyboard.
     @Binding var isFocused: Bool
     @State private var text = ""
@@ -59,6 +61,7 @@ struct MessageComposer: View {
                     .accessibilityHidden(true)
             }
             .glassShape(id: "field", in: glass, tint: nil)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { fieldFrame($0) }
     }
 
     private static let placeholder = "Message"

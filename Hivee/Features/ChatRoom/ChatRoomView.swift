@@ -16,6 +16,8 @@ struct ChatRoomView: View {
     let deleteRoom: () -> Void
     @State private var confirmsDeletion = false
     @State private var isComposerFocused = false
+    @State private var composerFieldFrame = CGRect.zero
+    @State private var sendLaunch: SendLaunch?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -23,7 +25,8 @@ struct ChatRoomView: View {
         // messages once connected. The bottom bar sits on it, so content blurs softly
         // under the composer or footer, as it does under the header, and an invite that does not
         // fit (landscape, large text) scrolls instead of being cut off.
-        MessageList(messages: isConnected ? messages : [], newMessageCount: newMessageCount, retry: actions.retry, delete: actions.delete) {
+        MessageList(messages: isConnected ? messages : [], newMessageCount: newMessageCount, retry: actions.retry,
+                    delete: actions.delete, launch: sendLaunch) {
             ConnectionPanel(state: state)
         }
         // A tap anywhere on the room, messages included, closes the keyboard. It runs alongside
@@ -33,7 +36,7 @@ struct ChatRoomView: View {
         .bottomBar {
             switch bottomBar {
             case .composer:
-                MessageComposer(send: actions.send, isFocused: $isComposerFocused)
+                MessageComposer(send: send, fieldFrame: { composerFieldFrame = $0 }, isFocused: $isComposerFocused)
                     .padding(.horizontal, 12)
                     .padding(.top, 16)
                     .padding(.bottom, 8)
@@ -82,6 +85,16 @@ struct ChatRoomView: View {
             if isConnected { await actions.load() }
         }
         .accessibilityIdentifier("chat-room")
+    }
+
+    /// Sends, and has the new bubble start from the field, unless Reduce Motion is on. The bubble
+    /// takes the field's frame when it first appears; shortly after, the room lets go of it.
+    private func send(_ text: String) {
+        if !reduceMotion, !composerFieldFrame.isEmpty {
+            sendLaunch = SendLaunch(text: text, field: composerFieldFrame)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sendLaunch = nil }
+        }
+        actions.send(text)
     }
 
     /// Connected now, or connected until the other person left: the room has messages.

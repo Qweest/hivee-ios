@@ -44,7 +44,8 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Composer appearing | Slides up from the bottom with a spring | Fades in |
 | Empty-room footer appearing | Slides up from the bottom with the composer's spring; if the room is open, the composer slides out as it slides in | Fades |
 | Send button appearing and leaving | Springs in beside the field as the field narrows; its glass flows out of the field | Fades |
-| A message from the other person arriving | Grows out of its bottom-left corner while sliding in from the left, on the shared spring | Fades in |
+| A message from the other person arriving | Slides in from one bubble-width to the left while growing from 40% out of its bottom-left corner, on the shared spring, without a fade | Fades in |
+| Sending a message | Starts at the composer field's place and size, behind it, and rises into its own place: up on the shared spring, sideways and in size without overshoot | Appears in place at once |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.
