@@ -127,7 +127,9 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         guard size.width > 0, size.height > 0 else { return false }
         guard size != lastSize || usable != lastUsableRect || appliedRevision != configuration.layout.revision else { return false }
         adjusting = true
+        var glideTarget: CGPoint?
         let initial = lastSize == .zero
+        let resized = size != lastSize
         // Preserve the world coordinate at the screen center through growth and rotation.
         let worldCenter = CGPoint(x: scroll.contentOffset.x + lastSize.width / 2 - origin.x,
                                   y: scroll.contentOffset.y + lastSize.height / 2 - origin.y)
@@ -146,13 +148,27 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
             let requestedCenter = initial ? configuration.layout.addPoint : worldCenter
             let center = CGPoint(x: min(cameraBounds.maxX, max(cameraBounds.minX, requestedCenter.x)),
                                  y: min(cameraBounds.maxY, max(cameraBounds.minY, requestedCenter.y)))
-            scroll.contentOffset = CGPoint(x: center.x + origin.x - size.width / 2,
-                                           y: center.y + origin.y - size.height / 2)
+            // When the field shrinks around the camera (a deletion leaving few rooms), the camera
+            // is pulled back inside it. That used to happen in one frame, so the Add button jumped
+            // to the middle; it now scrolls there, and the viewport, with Add's size, follows each
+            // frame. The first layout, a rotation or resize, and Reduce Motion still move at once.
+            if !initial, !resized, !configuration.reduceMotion,
+               hypot(center.x - requestedCenter.x, center.y - requestedCenter.y) > 0.5 {
+                scroll.contentOffset = offset(centeredOn: requestedCenter, size: size)
+                glideTarget = offset(centeredOn: center, size: size)
+            } else {
+                scroll.contentOffset = offset(centeredOn: center, size: size)
+            }
         }
         host.rootView = content
         adjusting = false
         publishViewport()
+        if let glideTarget { scroll.setContentOffset(glideTarget, animated: true) }
         return true
+    }
+
+    private func offset(centeredOn point: CGPoint, size: CGSize) -> CGPoint {
+        CGPoint(x: point.x + origin.x - size.width / 2, y: point.y + origin.y - size.height / 2)
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
