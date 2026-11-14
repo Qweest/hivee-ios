@@ -17,8 +17,13 @@ struct SendLaunch: Equatable {
 struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     let messages: [ChatMessage]
     let newMessageCount: Int
+    /// Messages from the other person unread when the room opened: the list opens with the first
+    /// of them just above the composer, and each pops in as it is first seen.
+    var unreadCount = 0
     var retry: (ChatMessage) -> Void = { _ in }
     var delete: (ChatMessage) -> Void = { _ in }
+    /// Messages from the other person seen for the first time, as they pop in.
+    var seen: ([ChatMessage]) -> Void = { _ in }
     var launch: SendLaunch?
     let bar: Bar
 
@@ -27,8 +32,8 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: MessageCollectionController, context: Context) {
-        controller.update(messages: messages, newMessageCount: newMessageCount, launch: launch,
-                          retry: retry, delete: delete, bar: AnyView(bar),
+        controller.update(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount, launch: launch,
+                          retry: retry, delete: delete, seen: seen, bar: AnyView(bar),
                           reduceMotion: context.environment.accessibilityReduceMotion)
     }
 }
@@ -43,15 +48,25 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var launch: SendLaunch?
     private var retry: (ChatMessage) -> Void = { _ in }
     private var delete: (ChatMessage) -> Void = { _ in }
+    private var seen: ([ChatMessage]) -> Void = { _ in }
     private var reduceMotion = false
-    /// Messages the list has shown. A message from the other person pops in the first time it is
-    /// shown if it arrived live; rows recreated while scrolling do not pop in again, and
-    /// everything present when the room opens counts as shown.
-    private var shown: Set<String> = []
+    /// Messages from the other person not seen yet: unread when the room opened, or arrived live.
+    /// Each is drawn waiting and pops into place once it has come into view above the bar; the
+    /// list decides, so a row recreated while scrolling never pops in twice.
+    private var waiting: Set<String> = []
+    /// Messages drawn in place. A waiting message joins once it starts popping in.
+    private var revealed: Set<String> = []
+    /// When the next pop-in may start, so rows that come into view together pop in one by one.
+    private var nextReveal: TimeInterval = 0
+    private var unreadCount = 0
+    /// Whether the list has had its first messages, even none.
     private var hasOpened = false
     private var pending: (messages: [ChatMessage], newMessageCount: Int)?
-    /// Whether the list has landed on its end yet, which it does once it first has messages.
+    /// Whether the list has landed yet, which it does once it first has messages and its size:
+    /// at the first unread message, or at the end.
     private var hasLanded = false
+    /// The insets have been set from the header and the bar at least once.
+    private var hasInsets = false
     private var lastWidth: CGFloat = 0
     /// Whether the list keeps its end in view when the bar or keyboard moves. Scrolling by hand
     /// turns it on or off depending on where it stops.
@@ -79,6 +94,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         static let removalScale: CGFloat = 0.4
         /// How long the long-press menu takes to close.
         static let menuClose: TimeInterval = 0.35
+        /// The gap between pop-ins of rows that come into view together.
+        static let revealStagger: TimeInterval = 0.04
+        /// How far above the bar the first unread message sits when the room opens, so a little
+        /// of what follows it shows too.
+        static let unreadLead: CGFloat = 100
     }
 
     override func viewDidLoad() {
@@ -110,9 +130,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
         let cell = UICollectionView.CellRegistration<MessageCell, String> { [unowned self] cell, indexPath, id in
             guard let message = messages[id] else { return }
-            let popsIn = message.arrivedLive && !shown.contains(id)
-            shown.insert(id)
-            cell.show(AnyView(row(message, at: indexPath.item, popsIn: popsIn)), in: self)
+            cell.show(AnyView(row(message, at: indexPath.item, isRevealed: revealed.contains(id))), in: self)
             cell.clipsToBounds = false
             cell.contentView.transform = .identity
             cell.contentView.isHidden = false
@@ -139,15 +157,19 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         edge.edge = .bottom
         barHost.view.addInteraction(edge)
 
-        let first = pending ?? ([], 0)
-        pending = nil
-        apply(first.messages, newMessageCount: first.newMessageCount)
+        // Only a real update: the view can load before SwiftUI hands over any messages, and an
+        // empty stand-in applied here would count as what the room opened with, so messages
+        // already there when it reopens popped in again as new.
+        if let first = pending {
+            pending = nil
+            apply(first.messages, newMessageCount: first.newMessageCount)
+        }
     }
 
-    private func row(_ message: ChatMessage, at index: Int, popsIn: Bool) -> some View {
+    private func row(_ message: ChatMessage, at index: Int, isRevealed: Bool) -> some View {
         MessageBubble(message: message, retry: { [weak self] in self?.retry(message) },
                       delete: { [weak self] in self?.beginDelete(message) },
-                      popsIn: popsIn, launchFrom: launchSource(for: message))
+                      isRevealed: isRevealed, launchFrom: launchSource(for: message))
             .id(message.id)
             .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin)
@@ -203,16 +225,18 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     // MARK: Updates
 
-    func update(messages list: [ChatMessage], newMessageCount: Int, launch: SendLaunch?,
+    func update(messages list: [ChatMessage], newMessageCount: Int, unreadCount: Int, launch: SendLaunch?,
                 retry: @escaping (ChatMessage) -> Void, delete: @escaping (ChatMessage) -> Void,
-                bar: AnyView, reduceMotion: Bool) {
+                seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool) {
         self.launch = launch
         self.retry = retry
         self.delete = delete
+        self.seen = seen
         self.reduceMotion = reduceMotion
+        // Navigation sets the count as it opens the room; it only matters until the list lands.
+        if !hasLanded { self.unreadCount = unreadCount }
         barHost.rootView = bar
-        // The first update can come before the view has loaded; it is applied then, so the
-        // messages present when the room opens are the ones taken as already shown.
+        // The first update can come before the view has loaded; it is applied then.
         guard isViewLoaded else {
             pending = (list, newMessageCount)
             return
@@ -230,13 +254,27 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         self.newMessageCount = newMessageCount
         messages = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         order = list.map(\.id)
-        // The room has opened once the list first gets its messages, even none: whatever is there
-        // counts as shown, and anything arriving later is new.
-        if !hasOpened {
-            hasOpened = true
-            shown.formUnion(order)
-        }
+        // Messages there when the room opens were seen before, unless unread (below).
+        let isOpening = !hasOpened
+        hasOpened = true
         guard order != oldOrder || messages != oldMessages else { return }
+        // A message from the other person arriving live waits to be seen, including the very
+        // first one in an empty room; anything else, there when the room opened or brought in by
+        // a load, is simply there.
+        for id in order where !revealed.contains(id) && !waiting.contains(id) {
+            if !isOpening, let message = messages[id], message.arrivedLive, !message.isOutgoing {
+                waiting.insert(id)
+            } else {
+                revealed.insert(id)
+            }
+        }
+        if !hasLanded {
+            // Until the list lands, the latest messages from the other person, as many as were
+            // unread, wait too. Picked before the rows are drawn, so none is drawn in place first.
+            let unread = order.filter { messages[$0]?.isOutgoing == false }.suffix(unreadCount)
+            waiting.formUnion(unread)
+            revealed.subtract(unread)
+        }
 
         let oldIndex = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
         let removed = !Set(oldOrder).isSubset(of: order)
@@ -259,15 +297,70 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         collection.layoutIfNeeded()
 
         if !hasLanded {
-            guard !order.isEmpty else { return }
-            hasLanded = true
-            scrollToEnd(animated: false)
+            land()
         } else if isNewMessage, let last = list.last,
                   (last.isOutgoing && last.itemID == nil) || wasNearEnd {
             scrollToEnd(animated: true)
         } else if !animates, wasAtEnd {
             scrollToEnd(animated: false)
         }
+        revealSeen()
+    }
+
+    // MARK: Unread and new messages
+
+    /// Opens the list once it has messages and its size: with the first message that was unread
+    /// a little above the bar and the ones after it waiting, or at the end when nothing was unread.
+    /// Near the top it stops at the top, and everything unread that fits pops in at once.
+    private func land() {
+        guard !hasLanded, !order.isEmpty, hasInsets, collection.bounds.height > 0 else { return }
+        hasLanded = true
+        collection.layoutIfNeeded()
+        guard let index = order.firstIndex(where: waiting.contains),
+              let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame else {
+            scrollToEnd(animated: false)
+            return
+        }
+        let y = frame.maxY + collection.contentInset.bottom - collection.bounds.height + Metrics.unreadLead
+        collection.contentOffset.y = min(max(y, -collection.contentInset.top), maxOffset)
+        followsEnd = isAtEnd
+        revealSeen()
+    }
+
+    /// Pops in each waiting message as soon as its row starts coming onto the screen: its top above
+    /// the bottom edge, or above the keyboard while it is open (where the bar sits). That is usually
+    /// behind the bar, so the pop-in shows through it as a hint that there is more below. Rows seen
+    /// together pop in one after another, top to bottom.
+    private func revealSeen() {
+        guard hasLanded, !waiting.isEmpty else { return }
+        let line = collection.contentOffset.y + barHost.view.frame.maxY
+        let now = CACurrentMediaTime()
+        var seenNow: [ChatMessage] = []
+        defer {
+            // Outside the view update this may run in, since it changes the room's unread count.
+            if !seenNow.isEmpty { DispatchQueue.main.async { [seen] in seen(seenNow) } }
+        }
+        for (index, id) in order.enumerated() where waiting.contains(id) {
+            guard let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame,
+                  frame.minY < line else { continue }
+            waiting.remove(id)
+            if let message = messages[id] { seenNow.append(message) }
+            let start = max(now, nextReveal)
+            nextReveal = start + Metrics.revealStagger
+            DispatchQueue.main.asyncAfter(deadline: .now() + (start - now)) { [weak self] in
+                guard let self, messages[id] != nil else { return }
+                revealed.insert(id)
+                reconfigure([id])
+            }
+        }
+    }
+
+    private func reconfigure(_ ids: [String]) {
+        var snapshot = dataSource.snapshot()
+        let ids = ids.filter { snapshot.indexOfItem($0) != nil }
+        guard !ids.isEmpty else { return }
+        snapshot.reconfigureItems(ids)
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 
     // MARK: Deleting
@@ -327,6 +420,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         if scrollView.isTracking || scrollView.isDecelerating { followsEnd = isAtEnd }
+        revealSeen()
     }
 
     private func scrollToEnd(animated: Bool) {
@@ -353,6 +447,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         let bottom = view.bounds.maxY - barHost.view.frame.minY + Metrics.margin
         let top = view.safeAreaInsets.top + Metrics.margin
         let old = collection.contentInset
+        hasInsets = true
         if old.top != top || old.bottom != bottom {
             collection.contentInset = UIEdgeInsets(top: top, left: 0, bottom: bottom, right: 0)
             collection.verticalScrollIndicatorInsets = collection.contentInset
@@ -375,6 +470,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             lastWidth = view.bounds.width
             if wasAtEnd && hasLanded { scrollToEnd(animated: false) }
         }
+        land()
     }
 }
 #endif
@@ -472,9 +568,11 @@ final class MessageCell: UICollectionViewCell {
 #if DEBUG
 private struct MessageCollectionPreview: View {
     let count: Int
+    var unread = 0
 
     var body: some View {
-        MessageCollection(messages: DemoMessages.conversation(count: count), newMessageCount: 0, bar: EmptyView())
+        MessageCollection(messages: DemoMessages.conversation(count: count), newMessageCount: 0, unreadCount: unread,
+                          bar: EmptyView())
             .ignoresSafeArea()
             .background(BubbleAppearance.color(index: 2, dark: false).ignoresSafeArea())
     }
@@ -482,6 +580,8 @@ private struct MessageCollectionPreview: View {
 
 #Preview("Conversation") { MessageCollectionPreview(count: 40) }
 #Preview("Empty") { MessageCollectionPreview(count: 0) }
+/// Opens at the first of the last six messages from the other person; scrolling down pops in the rest.
+#Preview("Unread") { MessageCollectionPreview(count: 40, unread: 6) }
 #Preview("Dark") { MessageCollectionPreview(count: 40).preferredColorScheme(.dark) }
 #Preview("Large text") { MessageCollectionPreview(count: 40).environment(\.dynamicTypeSize, .accessibility3) }
 

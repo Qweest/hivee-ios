@@ -57,11 +57,11 @@ Tapping a room opens its [chat room](chat-room.md), which zooms out of the tappe
 
 A room with messages from the other person that have not been read on this device shows a badge on its bubble: the number of unread messages in white on a red capsule, the system's notification-badge red, on the bubble's rim at its upper right, ringed with the background color like an app icon badge. Counts above 99 show as “99+”. The badge pops in with the shared spring when the first unread message arrives, and the number rolls to its new value as more arrive. It shrinks and pans with its bubble near the edges.
 
-Opening the room reads everything in it: the badge is gone when you return to Home, and messages that arrive while the room is open never count as unread. Your own messages never count.
+A message counts as read once it has been seen in the room: when it pops into view there. The badge goes down by one for each message seen, so leaving the room halfway through leaves the rest on the badge, and the room opens at the first of those next time. Messages that arrive while the room is open count as unread until they come into view too. Your own messages never count. See [Reading and scrolling](messages.md#reading-and-scrolling).
 
 ### Behind the scenes
 
-The messaging engine keeps the unread counts, so they survive restarting the app; Hivee reads them whenever it becomes active and again each time a message arrives for a room that is not open. Opening a room clears its badge at once and tells the engine its messages are read in the background; if that fails, the badge comes back the next time Hivee reads the counts. Counts are kept per device: reading on another device does not clear them here.
+The messaging engine keeps the unread counts, so they survive restarting the app; Hivee reads them whenever it becomes active and again each time a message arrives for a room that is not open. Each message seen lowers its room's count at once and tells the engine that message is read in the background; the counts are then read again, so if the engine failed, the badge goes back up. Counts are kept per device: reading on another device does not clear them here.
 
 ## Rooms from invite links
 

@@ -77,6 +77,8 @@ final class MessageWireTests: XCTestCase {
         """#)
         XCTAssertEqual(try MessageWire.unreadCounts(inChats: chats), [9: 3])
         XCTAssertThrowsError(try MessageWire.unreadCounts(inChats: reply("apiChat", "{}")))
-        XCTAssertEqual(MessageWire.readCommand(contactID: 9), "/_read chat @9")
+        XCTAssertEqual(MessageWire.readCommand(contactID: 9, itemIDs: [4, 5]), "/_read chat items @9 4,5")
+        XCTAssertNoThrow(try MessageWire.validateRead(reply("itemsReadForChat", "{}")))
+        XCTAssertThrowsError(try MessageWire.validateRead(reply("chatCmdError", "{}")))
     }
 }

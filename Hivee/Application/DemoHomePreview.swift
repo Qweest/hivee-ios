@@ -4,7 +4,7 @@ import SwiftUI
 /// Session-only rooms for previews, with the real Home and room navigation. No engine or
 /// persistence: invite links are made up after a short delay (or fail when asked to), a made-up
 /// partner joins a few seconds after a link appears and replies to each message, and a message
-/// containing "fail" fails to send. A reply that arrives after leaving the room counts as unread.
+/// containing "fail" fails to send. Each reply counts as unread until it is seen in the room.
 /// With `unread`, a few rooms start with unread messages.
 struct DemoHomePreview: View {
     @StateObject private var rooms: RoomBubbleStore
@@ -43,6 +43,9 @@ struct DemoHomePreview: View {
                                $0.remove(message.id)
                                if let itemID = message.itemID { $0.finishDeleting(itemID) }
                            }
+                       },
+                       seen: { messages in
+                           chatRooms.setUnread(chatRooms.unreadCount(for: id) - messages.count, for: id)
                        })
     }
 

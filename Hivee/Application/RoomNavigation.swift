@@ -35,7 +35,8 @@ struct RoomNavigation: View {
                     destination(for: room)
                 }
         }
-        // The room on top counts as open from when it is pushed until it starts leaving.
+        // The room on top counts as open from when it is pushed until it starts leaving. Opening
+        // also sets it together with the push, so the room starts with its unread count.
         .onChange(of: path.last?.id, initial: true) { _, id in chatRooms.openRoomID = id }
         .onChange(of: chatRooms.roomToOpen) { _, id in
             guard let id else { return }
@@ -49,8 +50,7 @@ struct RoomNavigation: View {
                     open(room)
                 } else {
                     // Another room is open: replace it in one step rather than pop then push.
-                    transitionRoomID = room.id
-                    path = [room]
+                    push(room)
                 }
             }
         }
@@ -73,6 +73,7 @@ struct RoomNavigation: View {
         let chat = ChatRoomView(room: room, state: chatRooms.state(for: room.id),
                                 messages: chatRooms.messages(for: room.id),
                                 newMessageCount: chatRooms.newMessageCount(for: room.id),
+                                unreadCount: chatRooms.unreadWhenOpened[room.id] ?? 0,
                                 actions: messageActions(room.id),
                                 prepareInvite: { await prepareInvite(room.id) },
                                 deleteRoom: { delete(room.id) })
@@ -90,11 +91,15 @@ struct RoomNavigation: View {
             path.removeAll()
             DispatchQueue.main.async {
                 guard path.isEmpty else { return }
-                transitionRoomID = room.id
-                path = [room]
+                push(room)
             }
             return
         }
+        push(room)
+    }
+
+    private func push(_ room: Room) {
+        chatRooms.openRoomID = room.id
         transitionRoomID = room.id
         path = [room]
     }

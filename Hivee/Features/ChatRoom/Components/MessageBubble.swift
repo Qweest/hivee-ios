@@ -23,17 +23,18 @@ struct MessageBubble: View {
     @State private var isMovedAcross = false
     @State private var isMovedUp = false
     @State private var isResized = false
-    /// For a message from the other person arriving live: whether it has popped into place.
-    @State private var isPopped: Bool
+    /// False while a message from the other person waits to be seen: it is drawn small and off
+    /// to the left, and pops into place when the list sets it to true.
+    let isRevealed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
-         popsIn: Bool = false, launchFrom field: ComposerField? = nil) {
+         isRevealed: Bool = true, launchFrom field: ComposerField? = nil) {
         self.message = message
         self.retry = retry
         self.delete = delete
         _launchSource = State(initialValue: field)
-        _isPopped = State(initialValue: !popsIn)
+        self.isRevealed = isRevealed
     }
 
     /// Where the bubble starts relative to its place: how far away, how much bigger, and the
@@ -97,19 +98,16 @@ struct MessageBubble: View {
             .offset(y: atField && !isMovedUp ? launch!.offset.height : 0)
             // Hidden for the few frames until its place in the list settles.
             .opacity(launchSource != nil && !isLaunched ? 0 : 1)
-            // A message from the other person arriving live slides in from the left, from one
+            // A message from the other person, when first seen, slides in from the left, from one
             // bubble-width away, growing from 40% out of its bottom-leading corner on the shared
             // spring. Only the drawing moves. With Reduce Motion it fades in instead.
-            .visualEffect { [isPopped, reduceMotion, popScale = Metrics.popScale] content, proxy in
+            .visualEffect { [isRevealed, reduceMotion, popScale = Metrics.popScale] content, proxy in
                 content
-                    .scaleEffect(isPopped || reduceMotion ? 1 : popScale, anchor: .bottomLeading)
-                    .offset(x: isPopped || reduceMotion ? 0 : -proxy.size.width)
+                    .scaleEffect(isRevealed || reduceMotion ? 1 : popScale, anchor: .bottomLeading)
+                    .offset(x: isRevealed || reduceMotion ? 0 : -proxy.size.width)
             }
-            .opacity(reduceMotion && !isPopped ? 0 : 1)
-            .onAppear {
-                guard !isPopped else { return }
-                withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isPopped = true }
-            }
+            .opacity(reduceMotion && !isRevealed ? 0 : 1)
+            .animation(Motion.spring(reduceMotion: reduceMotion), value: isRevealed)
             .contentShape(.contextMenuPreview, shape)
             .contextMenu {
                 Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }

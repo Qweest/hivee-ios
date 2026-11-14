@@ -18,8 +18,8 @@ struct ComposerTextView: UIViewRepresentable {
     /// Read so a text size change re-measures the field, not only its font.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+    func makeUIView(context: Context) -> FieldTextView {
+        let view = FieldTextView()
         view.delegate = context.coordinator
         view.font = .preferredFont(forTextStyle: .body)
         view.adjustsFontForContentSizeCategory = true
@@ -36,7 +36,7 @@ struct ComposerTextView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: UITextView, context: Context) {
+    func updateUIView(_ view: FieldTextView, context: Context) {
         context.coordinator.parent = self
         if view.text != text {
             view.text = text
@@ -62,24 +62,32 @@ struct ComposerTextView: UIViewRepresentable {
     }
 
     /// The text's height with its insets, from one line up to `maxLines`; beyond that the view
-    /// keeps that height and scrolls.
-    ///
-    /// Only a real width decides whether it scrolls. SwiftUI also asks for the size at an
-    /// unlimited width, where one long word fits on a single line; switching scrolling off for
-    /// that question and back on for the next reset the scroll position each time, so a long word
-    /// never scrolled into view.
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: UITextView, context: Context) -> CGSize? {
+    /// keeps that height and scrolls. Only measures: whether it scrolls is decided by the view from
+    /// the size it is actually given.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView view: FieldTextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0, width.isFinite else { return nil }
         let fitting = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         let lineHeight = view.font?.lineHeight ?? UIFont.preferredFont(forTextStyle: .body).lineHeight
         let maxHeight = (lineHeight * maxLines + insets.top + insets.bottom).rounded(.up)
-        let scrolls = fitting > maxHeight
-        if view.isScrollEnabled != scrolls {
-            view.isScrollEnabled = scrolls
-            // Once it starts scrolling, keep the line being typed in view.
-            if scrolls { DispatchQueue.main.async { view.scrollRangeToVisible(view.selectedRange) } }
-        }
         return CGSize(width: width, height: min(max(fitting, minHeight), maxHeight))
+    }
+
+    /// Scrolls only when its text is taller than the height it was given. Decided at layout, from
+    /// its real size: SwiftUI also measures the field at other widths (unlimited, or the ideal
+    /// width of the bar it sits in), where one long word fits on a line or two. Switching
+    /// scrolling off for those and back on reset the scroll position, so the end of a long word
+    /// never stayed in view.
+    final class FieldTextView: UITextView {
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.width > 0 else { return }
+            let fitting = sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height
+            let scrolls = fitting > bounds.height + 1
+            guard isScrollEnabled != scrolls else { return }
+            isScrollEnabled = scrolls
+            // Once it starts scrolling, keep the line being typed in view.
+            if scrolls { DispatchQueue.main.async { self.scrollRangeToVisible(self.selectedRange) } }
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }

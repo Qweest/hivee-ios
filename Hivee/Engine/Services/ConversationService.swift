@@ -28,16 +28,14 @@ final class ConversationService: ObservableObject {
             for id in self.store.conversations.keys { Task { await self.load(id) } }
             self.refreshUnread()
         }.store(in: &subscriptions)
-        store.$openRoomID.removeDuplicates().sink { [weak self] id in
-            if let id { self?.markRead(id) }
-        }.store(in: &subscriptions)
     }
 
     func actions(for id: UUID) -> MessageActions {
         MessageActions(load: { [weak self] in await self?.load(id) },
                        send: { [weak self] text in self?.send(text, in: id) },
                        retry: { [weak self] message in self?.retry(message, in: id) },
-                       delete: { [weak self] message in self?.delete(message, in: id) })
+                       delete: { [weak self] message in self?.delete(message, in: id) },
+                       seen: { [weak self] messages in self?.markSeen(messages, in: id) })
     }
 
     // MARK: Loading and following
@@ -62,10 +60,8 @@ final class ConversationService: ObservableObject {
         var countsChanged = false
         for (id, messages) in byRoom {
             guard let id else { continue }
-            if event.name == "newChatItems", messages.contains(where: { !$0.isOutgoing }) {
-                // The open room reads its new messages at once; any other room's count goes up.
-                if id == store.openRoomID { markRead(id) } else { countsChanged = true }
-            }
+            // New messages count as unread, in the open room too, until they are seen.
+            if event.name == "newChatItems", messages.contains(where: { !$0.isOutgoing }) { countsChanged = true }
             // Rooms not opened yet load everything when they open.
             guard store.hasConversation(id) else { continue }
             store.updateConversation(id) { $0.apply(messages.map(Self.chatMessage)) }
@@ -102,12 +98,18 @@ final class ConversationService: ObservableObject {
         store.setUnreadCounts(byRoom)
     }
 
-    /// Optimistic: the room's count clears at once and the engine marks its messages read in the
-    /// background. If that fails, the engine's count returns the next time counts are read.
-    private func markRead(_ id: UUID) {
-        store.setUnread(0, for: id)
-        guard let contact = rooms.contact(for: id) else { return }
-        Task { _ = try? await runtime.command(MessageWire.readCommand(contactID: contact.contactID)) }
+    /// Optimistic: the room's count goes down at once and the engine marks the messages read in
+    /// the background, then the counts are read again, so they match the engine whether or not it
+    /// succeeded.
+    private func markSeen(_ messages: [ChatMessage], in id: UUID) {
+        let itemIDs = messages.filter { !$0.isOutgoing }.compactMap(\.itemID)
+        guard !itemIDs.isEmpty, let contact = rooms.contact(for: id) else { return }
+        store.setUnread(store.unreadCount(for: id) - itemIDs.count, for: id)
+        Task {
+            try? MessageWire.validateRead(try await runtime.command(
+                MessageWire.readCommand(contactID: contact.contactID, itemIDs: itemIDs)))
+            refreshUnread()
+        }
     }
 
     // MARK: Sending, retrying, deleting

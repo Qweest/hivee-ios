@@ -78,9 +78,13 @@ nonisolated enum MessageWire {
         return counts
     }
 
-    /// Marks every message in the conversation as read.
-    static func readCommand(contactID: Int64) -> String {
-        "/_read chat @\(contactID)"
+    /// Marks the given messages as read.
+    static func readCommand(contactID: Int64, itemIDs: [Int64]) -> String {
+        "/_read chat items @\(contactID) " + itemIDs.map(String.init).joined(separator: ",")
+    }
+
+    static func validateRead(_ reply: EngineReply) throws {
+        guard reply.name == "itemsReadForChat" else { throw EngineFailure.unsupportedResponse }
     }
 
     // MARK: Decoding

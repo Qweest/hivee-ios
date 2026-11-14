@@ -40,6 +40,8 @@ struct MessageActions {
     var retry: (ChatMessage) -> Void = { _ in }
     /// Deletes a message from this device only.
     var delete: (ChatMessage) -> Void = { _ in }
+    /// Messages from the other person that have just been seen: they no longer count as unread.
+    var seen: ([ChatMessage]) -> Void = { _ in }
 }
 
 /// Presentation state shared by the chat room screens. The running app's room service and the
@@ -54,11 +56,16 @@ final class ChatRoomStore: ObservableObject {
     @Published private(set) var conversations: [UUID: Conversation] = [:]
     /// Unread messages per room, as Home's bubbles show them. Rooms without any are left out.
     @Published private(set) var unreadCounts: [UUID: Int] = [:]
-    /// The room on screen, set by navigation. It never shows unread messages: they count as read
-    /// when it opens and as they arrive.
+    /// The room on screen, set by navigation. Its messages count as read as they are seen.
     @Published var openRoomID: UUID? {
-        didSet { if let openRoomID { setUnread(0, for: openRoomID) } }
+        willSet {
+            guard let newValue, newValue != openRoomID else { return }
+            unreadWhenOpened[newValue] = unreadCount(for: newValue)
+        }
     }
+    /// How many messages were unread when each room was last opened: the room opens at the first
+    /// of them, and they stay new for that visit as the count goes down.
+    private(set) var unreadWhenOpened: [UUID: Int] = [:]
 
     func state(for id: UUID) -> RoomConnectionState {
         states[id] ?? .creatingInvite
@@ -72,23 +79,22 @@ final class ChatRoomStore: ObservableObject {
         states[id] = nil
         conversations[id] = nil
         unreadCounts[id] = nil
+        unreadWhenOpened[id] = nil
     }
 
     func unreadCount(for id: UUID) -> Int {
         unreadCounts[id] ?? 0
     }
 
-    /// The open room always stays at zero.
     func setUnread(_ count: Int, for id: UUID) {
-        let count = id == openRoomID ? 0 : max(0, count)
+        let count = max(0, count)
         guard unreadCount(for: id) != count else { return }
         unreadCounts[id] = count == 0 ? nil : count
     }
 
     /// Replaces every room's count, as when re-reading them all from the engine.
     func setUnreadCounts(_ counts: [UUID: Int]) {
-        var counts = counts.filter { $0.value > 0 }
-        if let openRoomID { counts[openRoomID] = nil }
+        let counts = counts.filter { $0.value > 0 }
         if unreadCounts != counts { unreadCounts = counts }
     }
 

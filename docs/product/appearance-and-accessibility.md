@@ -44,7 +44,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Composer appearing | Slides up from the bottom with a spring | Fades in |
 | Empty-room footer appearing | Slides up from the bottom with the composer's spring; if the room is open, the composer slides out as it slides in | Fades |
 | Send button appearing and leaving | Springs in beside the field as the field narrows; its glass flows out of the field | Fades |
-| A message from the other person arriving | Slides in from one bubble-width to the left while growing from 40% out of its bottom-left corner, on the shared spring, without a fade | Fades in |
+| A message from the other person first seen (unread when the room opened, or arrived live) | As soon as its top is on the screen (above the keyboard while it is open), usually still behind the composer, slides in from one bubble-width to the left while growing from 40% out of its bottom-left corner, on the shared spring, without a fade; several seen together follow one another closely | Fades in |
 | Sending a message | Starts at the composer field's place and size, behind it, and rises into its own place: up on the shared spring, sideways and in size without overshoot | Appears in place at once |
 | Unread badge appearing and changing | Springs in from nothing on the shared spring; the number rolls to its new value | Fades in and out |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |

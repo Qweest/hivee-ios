@@ -35,7 +35,7 @@ Both your own and the other person's messages have Copy and Delete.
 
 ## Reading and scrolling
 
-Opening a room shows its latest messages, starting at the newest one at the bottom, without scrolling through the conversation: when the history arrives a moment after the room opens, the list fills in already at its end, with no scroll animation. The list scrolls natively, and messages pass softly under the header and the composer.
+Opening a room shows its latest messages without scrolling through the conversation: when the history arrives a moment after the room opens, the list fills in already in place, with no scroll animation. A room with nothing unread opens at the newest message at the bottom. A room with unread messages opens where you left off: the first unread message sits a little above the composer, with what you had already seen above it, and pops into view together with the next one or two below it. Scrolling down, each further unread message pops in as soon as its top comes onto the screen (above the keyboard while it is open), one after another when several come into view together. That is usually behind the composer, where the pop-in shows through the frosted bar as a hint that there is more to scroll to; until then its place stays empty. When there is little above the first unread message, the room opens at the top, and all the unread messages that fit pop in one after another. The list scrolls natively, and messages pass softly under the header and the composer.
 
 - **A new message from the other person** scrolls smoothly into view if you are at or near the bottom; if you have scrolled up to read, the list stays where you are.
 - **A message you send** always scrolls the list smoothly to the bottom.
@@ -44,7 +44,7 @@ A short conversation starts at the top, under the header, and grows downward: a 
 
 Opening the keyboard moves the conversation up with it, wherever you are reading: whatever sat just above the composer stays just above it, as in Messages. Closing it moves the conversation back down the same way. At the newest message, the newest message simply stays just above the composer as the keyboard opens and closes, and a short conversation that fits stays where it is. Closing the keyboard less than a keyboard's height above the newest message ends at the newest message, since the conversation cannot move down further than its end. Dragging the conversation down pulls the keyboard down with the finger, and the composer and the conversation follow it the whole way; letting go at the newest message leaves it just above the composer.
 
-A new message from the other person pops into view: it slides in from the left, starting one bubble-width away at less than half its size, and grows out of its bottom-left corner into place with a slight springy overshoot. It does not fade. Only messages that arrive while the room is open do this; messages already there when a room opens, or brought in by a reload, simply appear. Your own messages start from the field instead, as described under Sending; a retried message appears in place. The message takes its place right away, so nothing around it moves while it pops in.
+A new message from the other person pops into view the first time you see it: it slides in from the left, starting one bubble-width away at less than half its size, and grows out of its bottom-left corner into place with a slight springy overshoot. It does not fade. This happens to messages that were unread when the room opened and to ones that arrive while it is open, including the very first message in a new room, as soon as its top is on the screen; one that arrives while you are reading further up waits until you scroll down to it. Messages you had already seen, or brought in by a reload, simply appear, and a message never pops in twice. Your own messages start from the field instead, as described under Sending; a retried message appears in place. The message takes its place right away, so nothing around it moves while it pops in.
 
 ## When the other person leaves
 
@@ -54,7 +54,7 @@ When the other person deletes the room, its conversation stays readable above th
 
 The messaging engine stores each conversation; Hivee does not keep its own copy. When a connected room opens, Hivee loads its latest 200 messages from the engine. While a room is open, new messages and changes to sent messages arrive as live updates. Whenever Hivee becomes active again, every room opened since launch reloads its latest messages, so nothing sent while the app was in the background is missed. A message never appears twice, and one you just sent keeps its place when the engine confirms it. Reloading never counts as new messages: if it brings in messages you had not seen, the room shows them at its end without a scroll animation. A message you delete stays gone even if a reload runs before the engine has finished deleting it.
 
-The engine also keeps which messages from the other person are unread. Opening a room marks all of them read, and so does each message that arrives while the room is open; Home shows the rest as a badge on each room's bubble. See [Unread messages](home.md#unread-messages).
+The engine also keeps which messages from the other person are unread. Each one is marked read when it pops into view, whether it was unread when the room opened or arrived while it was open; Home shows the rest as a badge on each room's bubble. See [Unread messages](home.md#unread-messages).
 
 Sending hands the text to the engine, which delivers it through the relay servers. Deleting asks the engine to delete the message on this device only. Messages only move while Hivee is open on both devices: there is no background delivery or notifications yet.
 
@@ -63,7 +63,7 @@ Sending hands the text to the engine, which delivers it through the relay server
 - **Dark appearance:** the other person's bubbles turn dark gray with light text; yours keep the accent color with white text.
 - **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
 - **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
-- **Reduce Motion:** a sent message appears in place without starting from the field, a new message from the other person fades in without growing or sliding, a deleted message disappears at once, and the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
+- **Reduce Motion:** a sent message appears in place without starting from the field, a new message from the other person fades in without growing or sliding when first seen, a deleted message disappears at once, and the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
 
 ## Current limits
 
