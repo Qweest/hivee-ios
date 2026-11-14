@@ -10,6 +10,8 @@ final class ConversationService: ObservableObject {
     private let runtime: EngineRuntime
     private let rooms: RoomService
     private var subscriptions = Set<AnyCancellable>()
+    private var unreadRefresh: Task<Void, Never>?
+    private var needsUnreadRefresh = false
     private var store: ChatRoomStore { rooms.chatRooms }
 
     /// How many of the latest messages a room shows.
@@ -24,6 +26,10 @@ final class ConversationService: ObservableObject {
             // opened, in case messages arrived while the app was suspended.
             guard let self, case .running = state else { return }
             for id in self.store.conversations.keys { Task { await self.load(id) } }
+            self.refreshUnread()
+        }.store(in: &subscriptions)
+        store.$openRoomID.removeDuplicates().sink { [weak self] id in
+            if let id { self?.markRead(id) }
         }.store(in: &subscriptions)
     }
 
@@ -53,11 +59,55 @@ final class ConversationService: ObservableObject {
         let byRoom = Dictionary(grouping: messages) { message in
             message.contactID.flatMap { rooms.room(forContact: $0, userID: profile.userID) }
         }
+        var countsChanged = false
         for (id, messages) in byRoom {
+            guard let id else { continue }
+            if event.name == "newChatItems", messages.contains(where: { !$0.isOutgoing }) {
+                // The open room reads its new messages at once; any other room's count goes up.
+                if id == store.openRoomID { markRead(id) } else { countsChanged = true }
+            }
             // Rooms not opened yet load everything when they open.
-            guard let id, store.hasConversation(id) else { continue }
+            guard store.hasConversation(id) else { continue }
             store.updateConversation(id) { $0.apply(messages.map(Self.chatMessage)) }
         }
+        if countsChanged { refreshUnread() }
+    }
+
+    // MARK: Unread messages
+
+    /// Re-reads every room's unread count from the engine, which keeps them across launches. Calls
+    /// while a read is running lead to one more read after it.
+    private func refreshUnread() {
+        guard unreadRefresh == nil else {
+            needsUnreadRefresh = true
+            return
+        }
+        unreadRefresh = Task {
+            repeat {
+                needsUnreadRefresh = false
+                await readUnreadCounts()
+            } while needsUnreadRefresh
+            unreadRefresh = nil
+        }
+    }
+
+    private func readUnreadCounts() async {
+        guard case .running(let profile) = runtime.state,
+              let reply = try? await runtime.command(ConnectionWire.chatsCommand(userID: profile.userID)),
+              let counts = try? MessageWire.unreadCounts(inChats: reply) else { return }
+        var byRoom: [UUID: Int] = [:]
+        for (contactID, count) in counts {
+            if let id = rooms.room(forContact: contactID, userID: profile.userID) { byRoom[id, default: 0] += count }
+        }
+        store.setUnreadCounts(byRoom)
+    }
+
+    /// Optimistic: the room's count clears at once and the engine marks its messages read in the
+    /// background. If that fails, the engine's count returns the next time counts are read.
+    private func markRead(_ id: UUID) {
+        store.setUnread(0, for: id)
+        guard let contact = rooms.contact(for: id) else { return }
+        Task { _ = try? await runtime.command(MessageWire.readCommand(contactID: contact.contactID)) }
     }
 
     // MARK: Sending, retrying, deleting

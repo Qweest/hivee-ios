@@ -53,6 +53,16 @@ Panning back toward the field's center lets Add return smoothly to its ordinary 
 
 Tapping a room opens its [chat room](chat-room.md), which zooms out of the tapped bubble. Returning to Home zooms the room back into the same bubble, which stays in place while the room is open. Opening a room has no haptic; only Add has a soft haptic on supported devices. Cancelling a tap on a room or Add by scrolling does nothing.
 
+## Unread messages
+
+A room with messages from the other person that have not been read on this device shows a badge on its bubble: the number of unread messages in white on a red capsule, the system's notification-badge red, on the bubble's rim at its upper right, ringed with the background color like an app icon badge. Counts above 99 show as “99+”. The badge pops in with the shared spring when the first unread message arrives, and the number rolls to its new value as more arrive. It shrinks and pans with its bubble near the edges.
+
+Opening the room reads everything in it: the badge is gone when you return to Home, and messages that arrive while the room is open never count as unread. Your own messages never count.
+
+### Behind the scenes
+
+The messaging engine keeps the unread counts, so they survive restarting the app; Hivee reads them whenever it becomes active and again each time a message arrives for a room that is not open. Opening a room clears its badge at once and tells the engine its messages are read in the background; if that fails, the badge comes back the next time Hivee reads the counts. Counts are kept per device: reading on another device does not clear them here.
+
 ## Rooms from invite links
 
 Opening an invite link adds a room the same way Add does: a new bubble with a fresh random name, emoji and color pops out of Add and Home settles on it. A moment later the room zooms open out of the new bubble. If joining fails, the room zooms back and its bubble shrinks away like a deleted room. See [Joining from a link](chat-room.md#joining-from-a-link).
@@ -76,9 +86,9 @@ If individual saved room records are damaged or duplicated, the app keeps the va
 ## Appearance and accessibility variations
 
 - **Dark appearance:** the background and room palette adapt; photos remain unchanged.
-- **Larger text:** room circles, emojis, and the plus symbol keep their sizes. There are no visible room-name labels to enlarge on Home.
-- **VoiceOver:** each room is a button identified by its name and emoji, with the hint “Opens the room”; Add is identified as “Add room.” Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
-- **Reduce Motion:** new rooms appear without travelling or springing out of Add; automatic panning is immediate; rooms open with the standard navigation instead of zooming out of their bubble. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
+- **Larger text:** room circles, emojis, and the plus symbol keep their sizes. Unread badges grow with the text size up to a limit, so they stay inside the bubble's corner. There are no visible room-name labels to enlarge on Home.
+- **VoiceOver:** each room is a button identified by its name and emoji, followed by its unread count (“3 unread messages”) when it has one, with the hint “Opens the room”; Add is identified as “Add room.” Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
+- **Reduce Motion:** new rooms appear without travelling or springing out of Add; automatic panning is immediate; rooms open with the standard navigation instead of zooming out of their bubble; unread badges fade in and out instead of springing. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
 
 ## Current limits
 

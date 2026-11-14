@@ -29,12 +29,14 @@ struct RoomNavigation: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            HomeView(rooms: rooms, transitionNamespace: roomTransition, transitionRoomID: transitionRoomID,
-                     addRoom: addRoom, openRoom: open)
+            HomeView(rooms: rooms, unreadCounts: chatRooms.unreadCounts, transitionNamespace: roomTransition,
+                     transitionRoomID: transitionRoomID, addRoom: addRoom, openRoom: open)
                 .navigationDestination(for: Room.self) { room in
                     destination(for: room)
                 }
         }
+        // The room on top counts as open from when it is pushed until it starts leaving.
+        .onChange(of: path.last?.id, initial: true) { _, id in chatRooms.openRoomID = id }
         .onChange(of: chatRooms.roomToOpen) { _, id in
             guard let id else { return }
             chatRooms.roomToOpen = nil

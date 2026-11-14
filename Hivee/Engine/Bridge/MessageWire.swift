@@ -60,6 +60,29 @@ nonisolated enum MessageWire {
         guard reply.name == "chatItemsDeleted" else { throw EngineFailure.unsupportedResponse }
     }
 
+    // MARK: Unread
+
+    /// Unread messages per contact, from the reply to `ConnectionWire.chatsCommand`. Contacts
+    /// without unread messages are left out.
+    static func unreadCounts(inChats reply: EngineReply) throws -> [Int64: Int] {
+        guard reply.name == "apiChats", let chats = try object(reply.payload)?["chats"] as? [Object] else {
+            throw EngineFailure.unsupportedResponse
+        }
+        var counts: [Int64: Int] = [:]
+        for chat in chats {
+            guard let contact = tagged(chat["chatInfo"]).flatMap({ $0.tag == "direct" ? $0.body["contact"] as? Object : nil }),
+                  let contactID = contact["contactId"] as? Int64,
+                  let count = (chat["chatStats"] as? Object)?["unreadCount"] as? Int, count > 0 else { continue }
+            counts[contactID] = count
+        }
+        return counts
+    }
+
+    /// Marks every message in the conversation as read.
+    static func readCommand(contactID: Int64) -> String {
+        "/_read chat @\(contactID)"
+    }
+
     // MARK: Decoding
 
     /// Items as the engine wraps them in replies and events: each with its chat and the item.

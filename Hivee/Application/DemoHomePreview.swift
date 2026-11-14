@@ -4,15 +4,18 @@ import SwiftUI
 /// Session-only rooms for previews, with the real Home and room navigation. No engine or
 /// persistence: invite links are made up after a short delay (or fail when asked to), a made-up
 /// partner joins a few seconds after a link appears and replies to each message, and a message
-/// containing "fail" fails to send.
+/// containing "fail" fails to send. A reply that arrives after leaving the room counts as unread.
+/// With `unread`, a few rooms start with unread messages.
 struct DemoHomePreview: View {
     @StateObject private var rooms: RoomBubbleStore
     @StateObject private var chatRooms = ChatRoomStore()
     private let invitesFail: Bool
+    private let unread: Bool
 
-    init(initialRooms: [Room] = [], invitesFail: Bool = false) {
+    init(initialRooms: [Room] = [], invitesFail: Bool = false, unread: Bool = false) {
         _rooms = StateObject(wrappedValue: RoomBubbleStore(rooms: initialRooms))
         self.invitesFail = invitesFail
+        self.unread = unread
     }
 
     var body: some View {
@@ -23,6 +26,10 @@ struct DemoHomePreview: View {
                            rooms.removeRoom(id)
                        },
                        messageActions: messageActions)
+            .onAppear {
+                guard unread else { return }
+                for (room, count) in zip(rooms.rooms, [1, 12, 0, 150]) { chatRooms.setUnread(count, for: room.id) }
+            }
     }
 
     private func messageActions(_ id: UUID) -> MessageActions {
@@ -56,6 +63,7 @@ struct DemoHomePreview: View {
             chatRooms.updateConversation(id) {
                 $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "You said: \(text)", date: .now)])
             }
+            chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
         }
     }
 

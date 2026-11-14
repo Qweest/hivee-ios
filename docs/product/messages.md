@@ -54,6 +54,8 @@ When the other person deletes the room, its conversation stays readable above th
 
 The messaging engine stores each conversation; Hivee does not keep its own copy. When a connected room opens, Hivee loads its latest 200 messages from the engine. While a room is open, new messages and changes to sent messages arrive as live updates. Whenever Hivee becomes active again, every room opened since launch reloads its latest messages, so nothing sent while the app was in the background is missed. A message never appears twice, and one you just sent keeps its place when the engine confirms it. Reloading never counts as new messages: if it brings in messages you had not seen, the room shows them at its end without a scroll animation. A message you delete stays gone even if a reload runs before the engine has finished deleting it.
 
+The engine also keeps which messages from the other person are unread. Opening a room marks all of them read, and so does each message that arrives while the room is open; Home shows the rest as a badge on each room's bubble. See [Unread messages](home.md#unread-messages).
+
 Sending hands the text to the engine, which delivers it through the relay servers. Deleting asks the engine to delete the message on this device only. Messages only move while Hivee is open on both devices: there is no background delivery or notifications yet.
 
 ## Appearance and accessibility variations
@@ -65,4 +67,4 @@ Sending hands the text to the engine, which delivers it through the relay server
 
 ## Current limits
 
-Messages are text only. There are no read receipts or delivery marks, no unread counts on Home, no reactions, replies, editing or deleting for both people, no attachments, timestamps or links that open, and no loading of messages older than the latest 200. A message that is still sending cannot be cancelled. Retrying a failed message the engine never stored sends it again as a new message, and the failed one is removed.
+Messages are text only. There are no read receipts or delivery marks, no marking messages unread, no reactions, replies, editing or deleting for both people, no attachments, timestamps or links that open, and no loading of messages older than the latest 200. A message that is still sending cannot be cancelled. Retrying a failed message the engine never stored sends it again as a new message, and the failed one is removed.

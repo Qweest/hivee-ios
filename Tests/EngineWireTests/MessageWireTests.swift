@@ -68,4 +68,15 @@ final class MessageWireTests: XCTestCase {
         XCTAssertNoThrow(try MessageWire.validateDeletion(reply("chatItemsDeleted", "{}")))
         XCTAssertThrowsError(try MessageWire.validateDeletion(reply("chatCmdError", "{}")))
     }
+
+    func testUnreadCountsAndReadCommand() throws {
+        let chats = reply("apiChats", #"""
+        {"chats":[{"chatInfo":{"direct":{"contact":{"contactId":9}}},"chatStats":{"unreadCount":3,"minUnreadItemId":1}},
+                  {"chatInfo":{"direct":{"contact":{"contactId":10}}},"chatStats":{"unreadCount":0}},
+                  {"chatInfo":{"contactConnection":{"contactConnection":{"pccConnId":8}}},"chatStats":{"unreadCount":0}}]}
+        """#)
+        XCTAssertEqual(try MessageWire.unreadCounts(inChats: chats), [9: 3])
+        XCTAssertThrowsError(try MessageWire.unreadCounts(inChats: reply("apiChat", "{}")))
+        XCTAssertEqual(MessageWire.readCommand(contactID: 9), "/_read chat @9")
+    }
 }

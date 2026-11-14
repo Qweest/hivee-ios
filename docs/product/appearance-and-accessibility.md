@@ -10,7 +10,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 
 | Surface | Visual treatment |
 | --- | --- |
-| Room bubbles on Home | Solid local color with an emoji, or a circular photo; nonglass |
+| Room bubbles on Home | Solid local color with an emoji, or a circular photo; nonglass. Unread messages show as a white number on a red capsule on the bubble's upper-right rim, up to “99+” |
 | Add | Circular glass control with a plus symbol |
 | Chat room background | The room's color filling the screen, with its emoji scattered at random sizes, softly blurred |
 | Chat room name | Room name on a glass pill in the center of the header |
@@ -46,6 +46,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Send button appearing and leaving | Springs in beside the field as the field narrows; its glass flows out of the field | Fades |
 | A message from the other person arriving | Slides in from one bubble-width to the left while growing from 40% out of its bottom-left corner, on the shared spring, without a fade | Fades in |
 | Sending a message | Starts at the composer field's place and size, behind it, and rises into its own place: up on the shared spring, sideways and in size without overshoot | Appears in place at once |
+| Unread badge appearing and changing | Springs in from nothing on the shared spring; the number rolls to its new value | Fades in and out |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.
@@ -56,7 +57,7 @@ The startup cover has no progress or entrance animation, and returning to the fo
 
 | Element | Spoken identity |
 | --- | --- |
-| Room bubble | Room name and emoji, as a button with the hint “Opens the room” |
+| Room bubble | Room name and emoji, then its unread count when it has one (“1 unread message”, “3 unread messages”), as a button with the hint “Opens the room” |
 | Chat room name | Room name, as the screen's heading |
 | Chat room options | “Room Options” button opening the room menu |
 | Add | “Add room”, with an “Adds a room” hint |

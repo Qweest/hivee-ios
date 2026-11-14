@@ -3,6 +3,8 @@ import SwiftUI
 
 struct RoomBubble: View {
     let room: Room?
+    /// Unread messages, shown as a badge on the bubble's rim; zero shows none.
+    var unreadCount = 0
     /// Source for the room's zoom transition; nil disables it (previews, Reduce Motion).
     var transitionNamespace: Namespace.ID? = nil
     /// Opens the room, or adds one for the Add bubble.
@@ -15,9 +17,11 @@ struct RoomBubble: View {
             Button(action: action) {
                 RoomAvatar(room: room, diameter: BubbleMetrics.diameter)
                     .roomTransitionSource(room, namespace: transitionNamespace, colorScheme: colorScheme)
+                    // Outside the zoom's source, so the room grows out of the bubble alone.
+                    .overlay { UnreadBadge(count: unreadCount).offset(x: Self.badgeOffset, y: -Self.badgeOffset) }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(room.name), \(room.emoji)")
+            .accessibilityLabel(accessibilityLabel(for: room))
             .accessibilityHint("Opens the room")
             .accessibilityIdentifier("room-\(room.id.uuidString)")
         } else {
@@ -35,6 +39,18 @@ struct RoomBubble: View {
         }
     }
 
+    /// The badge sits on the rim at the top-trailing diagonal.
+    private static let badgeOffset = BubbleMetrics.diameter / 2 * cos(.pi / 4)
+
+    private func accessibilityLabel(for room: Room) -> String {
+        let label = "\(room.name), \(room.emoji)"
+        switch unreadCount {
+        case 0: return label
+        case 1: return label + ", 1 unread message"
+        default: return label + ", \(unreadCount) unread messages"
+        }
+    }
+
     private var addLabel: some View {
         plusLabel.glassEffect(.regular.interactive(), in: .circle)
     }
@@ -45,6 +61,44 @@ struct RoomBubble: View {
             .foregroundStyle(.primary)
             .frame(width: BubbleMetrics.addDiameter, height: BubbleMetrics.addDiameter)
             .contentShape(Circle())
+    }
+}
+
+/// The number of unread messages, up to 99+, in white on a red capsule ringed with the
+/// background color, like an app icon badge. It springs in from nothing and the number rolls as it
+/// changes; with Reduce Motion it fades instead.
+private struct UnreadBadge: View {
+    let count: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private enum Metrics {
+        static let minSize: CGFloat = 28
+        static let horizontalPadding: CGFloat = 7
+        static let ring: CGFloat = 3
+        static let maxCount = 99
+    }
+
+    var body: some View {
+        ZStack {
+            if count > 0 {
+                Text(count > Metrics.maxCount ? "\(Metrics.maxCount)+" : "\(count)")
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .contentTransition(.numericText(value: Double(count)))
+                    .padding(.horizontal, Metrics.horizontalPadding)
+                    .frame(minWidth: Metrics.minSize, minHeight: Metrics.minSize)
+                    .background(Color(uiColor: .systemRed), in: .capsule)
+                    .padding(Metrics.ring)
+                    .background(Color(uiColor: .systemBackground), in: .capsule)
+                    .transition(reduceMotion ? .opacity : .scale)
+            }
+        }
+        // The bubble keeps its size at every text size; the badge grows only so far with it.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .animation(Motion.spring(reduceMotion: reduceMotion), value: count)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -73,6 +127,12 @@ private struct RoomBubblePreviewGallery: View {
             HStack(spacing: BubbleMetrics.spacing) {
                 RoomBubble(room: nil) {}
                 RoomBubble(room: rooms[0]) {}
+            }
+            // Unread badges: one, two digits and capped.
+            HStack(spacing: BubbleMetrics.spacing / 2) {
+                RoomBubble(room: rooms[0], unreadCount: 1) {}.scaleEffect(0.6).frame(width: 84, height: 84)
+                RoomBubble(room: rooms[1], unreadCount: 12) {}.scaleEffect(0.6).frame(width: 84, height: 84)
+                RoomBubble(room: rooms[0], unreadCount: 150) {}.scaleEffect(0.6).frame(width: 84, height: 84)
             }
             HStack(spacing: BubbleMetrics.spacing) {
                 // Edge-shrunk and pinned Add sizes, as they appear while panning.

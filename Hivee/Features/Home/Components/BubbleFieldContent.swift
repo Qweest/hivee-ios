@@ -9,6 +9,7 @@ struct BubbleFieldContent: View {
     /// The open room; its bubble stays rendered so the zoom transition can return to it.
     let transitionRoomID: UUID?
     let vanishingRoomIDs: Set<UUID>
+    let unreadCounts: [UUID: Int]
     let reduceMotion: Bool
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
@@ -30,6 +31,7 @@ struct BubbleFieldContent: View {
                                     height: add.point.y - point.y),
                                    edgeScale: scale,
                                    vanishing: placement.room.map { vanishingRoomIDs.contains($0.id) } ?? false,
+                                   unreadCount: placement.room.flatMap { unreadCounts[$0.id] } ?? 0,
                                    transitionNamespace: reduceMotion ? nil : transitionNamespace,
                                    reduceMotion: reduceMotion) {
                     if let room = placement.room { openRoom(room) } else { addRoom() }
@@ -56,17 +58,19 @@ private struct EmergingRoomBubble: View {
     let edgeScale: CGFloat
     /// The room was deleted; the bubble shrinks (or, with Reduce Motion, fades) in place.
     let vanishing: Bool
+    let unreadCount: Int
     let transitionNamespace: Namespace.ID?
     let reduceMotion: Bool
     let action: () -> Void
     @State private var arrived: Bool
 
-    init(room: Room?, startsAtAdd: Bool, sourceOffset: CGSize, edgeScale: CGFloat, vanishing: Bool,
+    init(room: Room?, startsAtAdd: Bool, sourceOffset: CGSize, edgeScale: CGFloat, vanishing: Bool, unreadCount: Int,
          transitionNamespace: Namespace.ID?, reduceMotion: Bool, action: @escaping () -> Void) {
         self.room = room
         self.sourceOffset = sourceOffset
         self.edgeScale = edgeScale
         self.vanishing = vanishing
+        self.unreadCount = unreadCount
         self.transitionNamespace = transitionNamespace
         self.reduceMotion = reduceMotion
         self.action = action
@@ -74,7 +78,7 @@ private struct EmergingRoomBubble: View {
     }
 
     var body: some View {
-        RoomBubble(room: room, transitionNamespace: transitionNamespace, action: action)
+        RoomBubble(room: room, unreadCount: unreadCount, transitionNamespace: transitionNamespace, action: action)
             .scaleEffect(edgeScale)
             .scaleEffect(arrived ? 1 : BubbleAppearance.insertionScale)
             .offset(arrived ? .zero : sourceOffset)
