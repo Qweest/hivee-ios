@@ -84,7 +84,7 @@ The composer is a native text field with the placeholder “Message”, on a rou
 
 ### Send button
 
-As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. The button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way.
+As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. The button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way. After sending a message of several lines, the field shrinks back to one line smoothly, its bottom staying where it is while its top lowers, and the conversation above follows it.
 
 Tapping **Send** sends the message, clears the field and removes the button; see [Messages](messages.md). Unsent text is not saved: the field is empty again whenever the room is reopened.
 

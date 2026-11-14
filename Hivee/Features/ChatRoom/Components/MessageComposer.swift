@@ -73,7 +73,9 @@ struct MessageComposer: View {
     private var sendButton: some View {
         Button {
             let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            text = ""
+            // The whole bottom bar shrinks back to one line together, so the field's top lowers
+            // while its bottom stays put, instead of jumping.
+            withAnimation(Motion.spring(reduceMotion: reduceMotion)) { text = "" }
             send(message)
         } label: {
             Image(systemName: "arrow.up")
