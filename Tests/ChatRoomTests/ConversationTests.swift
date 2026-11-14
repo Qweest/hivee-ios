@@ -78,6 +78,14 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(conversation.newMessageCount, 2)
     }
 
+    func testOnlyIncomingMessagesArrivingLiveAreMarkedLive() {
+        var conversation = Conversation()
+        conversation.load([stored(1), stored(2, at: 2)])
+        conversation.apply([stored(3, at: 3), stored(4, outgoing: true, at: 4)])
+        conversation.append(.local(text: "hi"))
+        XCTAssertEqual(conversation.messages.map(\.arrivedLive), [false, false, true, false, false])
+    }
+
     func testDeletedMessageStaysGoneUntilTheEngineAnswers() throws {
         var conversation = Conversation(messages: [stored(1), stored(2, at: 2)])
         let removed = try XCTUnwrap(conversation.remove("item-2"))

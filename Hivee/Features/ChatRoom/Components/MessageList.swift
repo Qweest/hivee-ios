@@ -15,6 +15,9 @@ struct MessageList<Placeholder: View>: View {
     @ViewBuilder var placeholder: Placeholder
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var isNearBottom = true
+    /// Set just after the list first appears. Messages already there when the room opens, or
+    /// shown when it reopens, never pop in; only ones arriving afterwards do.
+    @State private var isShowing = false
     @State private var contentOffsetY: CGFloat = 0
     @State private var isAtEnd = true
     /// How much of the room the keyboard covers now, above the home indicator area.
@@ -42,6 +45,7 @@ struct MessageList<Placeholder: View>: View {
                 VStack(spacing: 0) {
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                         MessageBubble(message: message, retry: { retry(message) }, delete: { delete(message) })
+                            .popsIn(isShowing && message.arrivedLive)
                             .padding(.top, spacing(before: index))
                     }
                 }
@@ -93,7 +97,10 @@ struct MessageList<Placeholder: View>: View {
         // room appears or arrive just after. Done on the next layout pass, once the room has its
         // final size; the bottom anchor keeps it there afterwards. Without this, a list that
         // filled after appearing empty, or one created during the zoom, could stop short.
-        .onAppear { if !messages.isEmpty { settleAtBottom() } }
+        .onAppear {
+            if !messages.isEmpty { settleAtBottom() }
+            DispatchQueue.main.async { isShowing = true }
+        }
         .onChange(of: messages.isEmpty) { _, isEmpty in if !isEmpty { settleAtBottom() } }
         .onChange(of: newMessageCount) { _, _ in
             // History loads never get here: the bottom anchor shows their end at once, without a
@@ -144,6 +151,32 @@ private extension View {
     }
 }
 
+/// A message from the other person popping into view: it grows out of its bottom-leading corner
+/// as it slides in from the left, on the shared spring; with Reduce Motion it fades in. Only the
+/// drawing moves: the message has its full space from the first frame, so nothing around it
+/// shifts.
+private struct PopIn: ViewModifier {
+    @State private var isShown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(_ pops: Bool) { _isShown = State(initialValue: !pops) }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isShown || reduceMotion ? 1 : MessageListMetrics.popScale, anchor: .bottomLeading)
+            .offset(x: isShown || reduceMotion ? 0 : -MessageListMetrics.popTravel)
+            .opacity(isShown ? 1 : 0)
+            .onAppear {
+                guard !isShown else { return }
+                withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isShown = true }
+            }
+    }
+}
+
+private extension View {
+    func popsIn(_ pops: Bool) -> some View { modifier(PopIn(pops)) }
+}
+
 /// Where the list is scrolled to; see `MessageList`.
 private struct ListPosition: Equatable {
     var y: CGFloat
@@ -151,6 +184,9 @@ private struct ListPosition: Equatable {
 }
 
 private enum MessageListMetrics {
+    /// How small, and how far to the left, a new message from the other person starts.
+    static let popScale: CGFloat = 0.6
+    static let popTravel: CGFloat = 24
     static let sameSenderSpacing: CGFloat = 4
     static let newSenderSpacing: CGFloat = 12
     static let margin: CGFloat = 12
@@ -190,6 +226,29 @@ private struct MessageListPreview: View {
 #Preview("Empty, with placeholder") { MessageListPreview(count: 0) }
 #Preview("Dark") { MessageListPreview(count: 40).preferredColorScheme(.dark) }
 #Preview("Large text") { MessageListPreview(count: 40).environment(\.dynamicTypeSize, .accessibility3) }
+
+/// A short conversation that keeps receiving: five messages from the other person arrive one by
+/// one, each popping in, the way live messages do.
+private struct ReceivingPreview: View {
+    @State private var conversation = Conversation(messages: Array(DemoMessages.conversation(count: 4).dropLast()))
+    private static let incoming = ["Are you there?", "Just landed 🛬", "The queue at passport control is endless",
+                                   "Grabbing a coffee first", "See you in 20!"]
+
+    var body: some View {
+        MessageList(messages: conversation.messages, newMessageCount: conversation.newMessageCount) {
+            EmptyView()
+        }
+        .background(BubbleAppearance.color(index: 2, dark: false).ignoresSafeArea())
+        .task {
+            for (index, text) in Self.incoming.enumerated() {
+                try? await Task.sleep(for: .seconds(1.2))
+                conversation.apply([.stored(itemID: Int64(100 + index), isOutgoing: false, text: text, date: .now)])
+            }
+        }
+    }
+}
+
+#Preview("Receiving") { ReceivingPreview() }
 #endif
 
 #endif

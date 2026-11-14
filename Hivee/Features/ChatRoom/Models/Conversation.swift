@@ -10,6 +10,10 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     let text: String
     let date: Date
     var isFailed: Bool
+    /// Arrived from the other person while the room was following live updates, rather than with
+    /// a history load. Only such messages pop into view; the flag matters only when one first
+    /// appears, so later updates and reloads may clear it.
+    var arrivedLive = false
 
     /// A message just written here, before the engine has stored it.
     static func local(text: String, date: Date = .now) -> ChatMessage {
@@ -60,7 +64,9 @@ struct Conversation: Equatable, Sendable {
             if let index = messages.firstIndex(where: { $0.itemID != nil && $0.itemID == update.itemID }) {
                 messages[index] = update.withID(messages[index].id)
             } else {
-                messages.append(update)
+                var message = update
+                message.arrivedLive = !update.isOutgoing
+                messages.append(message)
                 newMessageCount += 1
             }
         }

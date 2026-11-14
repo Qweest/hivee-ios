@@ -44,7 +44,7 @@ A short conversation starts at the top, under the header, and grows downward: a 
 
 Opening the keyboard moves the conversation up with it, wherever you are reading: whatever sat just above the composer stays just above it, as in Messages. Closing it moves the conversation back down the same way. At the newest message, the newest message simply stays just above the composer as the keyboard opens and closes, and a short conversation that fits stays where it is. Closing the keyboard less than a keyboard's height above the newest message ends at the newest message, since the conversation cannot move down further than its end.
 
-New messages simply appear in the list, without an entrance animation.
+A new message from the other person pops into view: it grows out of its bottom-left corner while sliding in from the left, with a slight springy overshoot, and fades in. Only messages that arrive while the room is open do this; messages already there when a room opens, or brought in by a reload, simply appear. Your own messages appear at once, without an entrance animation. The message takes its place right away, so nothing around it moves while it pops in.
 
 ## When the other person leaves
 
@@ -61,7 +61,7 @@ Sending hands the text to the engine, which delivers it through the relay server
 - **Dark appearance:** the other person's bubbles turn dark gray with light text; yours keep the accent color with white text.
 - **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
 - **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
-- **Reduce Motion:** the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
+- **Reduce Motion:** a new message from the other person fades in without growing or sliding, and the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
 
 ## Current limits
 
