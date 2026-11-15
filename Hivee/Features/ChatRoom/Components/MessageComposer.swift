@@ -38,6 +38,12 @@ struct MessageComposer: View {
             }
         }
         .animation(Motion.spring(reduceMotion: reduceMotion), value: canSend)
+        // Leaving the field with nothing but spaces and new lines in it empties it, so the field
+        // shrinks back to one line and the placeholder returns, the same way as after sending.
+        .onChange(of: isFocused) { _, isFocused in
+            guard !isFocused, !text.isEmpty, !canSend else { return }
+            withAnimation(Motion.spring(reduceMotion: reduceMotion)) { text = "" }
+        }
     }
 
     /// The glass container morphs the button's glass out of the field's on its own; a scale on
