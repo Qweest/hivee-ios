@@ -42,11 +42,13 @@ struct Room: Identifiable, Hashable, Codable {
         return name.isEmpty ? nil : name
     }
 
+    /// A small fixed set for previews and tests, which need the same rooms every time. New rooms
+    /// get theirs from `EmojiCatalog.forNewRooms`.
     static let emojis = ["🍋", "🌿", "🪐", "🦊", "🌊", "🍑", "🪴", "🐳", "🌼", "🍵", "🎨", "🦋"]
 
     static func random(createdAt: Date = Date(), excludingNames: Set<String> = []) -> Room {
         Room(id: UUID(), createdAt: createdAt, name: RoomNameGenerator.random(excluding: excludingNames),
-                 emoji: emojis.randomElement()!, paletteIndex: Int.random(in: 0..<8))
+                 emoji: EmojiCatalog.forNewRooms.randomElement() ?? emojis[0], paletteIndex: Int.random(in: 0..<8))
     }
 }
 
