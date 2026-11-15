@@ -102,13 +102,29 @@ enum DemoMessages {
     ]
     private static let failedLine = "This one didn't go through"
 
-    static func conversation(count: Int = lines.count + 1) -> [ChatMessage] {
-        let start = Date(timeIntervalSince1970: 1_794_564_000)
+    /// A conversation ending `endingDaysAgo` days before today, spread back over several days so
+    /// the date pills show each kind of day: the latest few messages today, a few yesterday, a few
+    /// earlier this week and this season, and the rest in earlier years, a month apart.
+    static func conversation(count: Int = lines.count + 1, endingDaysAgo: Int = 0) -> [ChatMessage] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
         return (0..<count).map { index in
             let isLast = index == count - 1 && count > 1
+            let day = calendar.date(byAdding: .day, value: -(endingDaysAgo + daysAgo(count - 1 - index)), to: today) ?? today
             return .stored(itemID: Int64(index), isOutgoing: isLast || index % 3 != 1,
                            text: isLast ? failedLine : lines[index % lines.count],
-                           date: start.addingTimeInterval(Double(index) * 60), isFailed: isLast)
+                           date: day.addingTimeInterval(9 * 3600 + Double(index) * 60), isFailed: isLast)
+        }
+    }
+
+    /// How many days before the conversation's last day a message falls, counted from the end.
+    private static func daysAgo(_ fromEnd: Int) -> Int {
+        switch fromEnd {
+        case ..<3: 0
+        case ..<6: 1
+        case ..<9: 4
+        case ..<12: 45
+        default: 400 + (fromEnd - 12) / 5 * 30
         }
     }
 }

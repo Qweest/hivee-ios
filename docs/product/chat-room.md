@@ -149,7 +149,7 @@ Deleting is immediate. The room and its connection are removed from the saved ro
 ## Appearance and accessibility variations
 
 - **Dark appearance:** the room color becomes darker, matching its bubble on Home; the emojis keep their own colors.
-- **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes. The composer's text grows with the system text size, and so does its five-line limit. The “Left the room” note grows with it too.
+- **Larger text:** the room name and the share button follow the system text size; the name is shortened if it no longer fits. The QR code and background emojis keep their sizes. The composer's text grows with the system text size, and so does its five-line limit. The “Left the room” note and the date and “New” pills grow with it too.
 - **VoiceOver:** the room name is read as the screen's heading. The spinner is announced as “Creating invite link” or “Connecting”, and the QR code as “Invite QR code”. The back button, “Share invitation”, the “Room Options” button, the menu and the alerts use standard system announcements. The background is decorative and is not read. The composer is a text field announced with its “Message” placeholder, and the send button as “Send”. The “Left the room” note is read as “The other person left the room”.
 - **Reduce Motion:** the room opens and closes with the standard system navigation instead of zooming out of and back into its bubble; the invite link's fades are unchanged. The composer and its send button fade in and out instead of sliding and springing.
 

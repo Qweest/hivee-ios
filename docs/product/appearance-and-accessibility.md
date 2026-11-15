@@ -17,6 +17,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
 | Message bubbles | Solid rounded bubbles, not glass: your own on the right in the accent color, the other person's on the left in white (dark gray in dark appearance); a failed message is washed with red from the bottom |
+| Dates | “Today”, “Yesterday”, “November 12” or “December 12, 2024” above the first message of each day, on the same slim capsule as “New”, in the phone's own date format |
 | Left room | No composer once the other person has deleted the room; the conversation ends with “Left the room” in gray on a slim, slightly see-through capsule (the other person's bubble color) |
 
 ## Light and dark appearance
@@ -47,6 +48,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | A message from the other person first seen (unread when the room opened, or arrived live) | As soon as its top is on the screen (above the keyboard while it is open), usually still behind the composer, slides in from one bubble-width to the left while growing from 40% out of its bottom-left corner, on the shared spring, without a fade; several seen together follow one another closely | Fades in |
 | Sending a message | Starts at the composer field's place and size, behind it, and rises into its own place: up on the shared spring, sideways and in size without overshoot | Appears in place at once |
 | “New” pill above the first unread message | Fades in on the gentle spring as the room opens | The same fade |
+| Date pill for a day that starts while the room is open | Fades in on the gentle spring above the day's first message; dates there when the room opens are simply there | The same fade |
 | Unread badge appearing and changing | Springs in from nothing on the shared spring; the number rolls to its new value | Fades in and out |
 | Home first appearing after a start | Add, then each ring of rooms outward, a few hundredths of a second apart, pops in place from nothing with a springy overshoot | The field fades in at once |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
@@ -72,7 +74,7 @@ Starting to pan Home on top of a room or Add cancels the tap, so scrolling never
 
 ## Liquid Glass
 
-Hivee runs on iOS 27 and later. Add, the chat room's name pill and header buttons, the invite card, the share button, the composer, and its send button use Liquid Glass. Room bubbles, chat room backgrounds, message bubbles and the room's own notes (“New” and “Left the room”) are not glass.
+Hivee runs on iOS 27 and later. Add, the chat room's name pill and header buttons, the invite card, the share button, the composer, and its send button use Liquid Glass. Room bubbles, chat room backgrounds, message bubbles and the room's own notes (dates, “New” and “Left the room”) are not glass.
 
 ## Behind the scenes
 

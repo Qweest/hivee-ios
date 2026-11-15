@@ -72,6 +72,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var hasLeft = false
     /// Pills that have faded in once; recreated while scrolling, they are simply there.
     private var shownPills: Set<String> = []
+    /// Date pills that came with a new day's first message during the visit, rather than being
+    /// there when the room opened: only these fade in.
+    private var freshDays: Set<String> = []
+    /// The first message's time for each day's pill, which the pill is named after.
+    private var dayDates: [String: Date] = [:]
     /// Row ids of the room's own notes, which are not messages.
     private static let newPill = "system-new"
     private static let leftPill = "system-left"
@@ -145,10 +150,17 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         tap.cancelsTouchesInView = false
         collection.addGestureRecognizer(tap)
         view.addSubview(collection)
+        // Past midnight "Today" becomes "Yesterday"; a new time zone can move messages to another day.
+        for name in [Notification.Name.NSCalendarDayChanged, UIApplication.significantTimeChangeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.dayChanged() }
+            }
+        }
 
         let cell = UICollectionView.CellRegistration<MessageCell, String> { [unowned self] cell, indexPath, id in
             if Self.isPill(id) {
-                cell.show(AnyView(pill(id, at: indexPath.item, fadesIn: !shownPills.contains(id))), in: self)
+                let fadesIn = !shownPills.contains(id) && (!Self.isDayPill(id) || freshDays.contains(id))
+                cell.show(AnyView(pill(id, at: indexPath.item, fadesIn: fadesIn)), in: self)
                 shownPills.insert(id)
             } else if let message = messages[id] {
                 cell.show(AnyView(row(message, at: indexPath.item, isRevealed: revealed.contains(id))), in: self)
@@ -197,13 +209,26 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             .padding(.horizontal, Metrics.margin)
     }
 
-    private static func isPill(_ id: String) -> Bool { id == newPill || id == leftPill }
+    private static func isPill(_ id: String) -> Bool { id == newPill || id == leftPill || isDayPill(id) }
+    private static func isDayPill(_ id: String) -> Bool { id.hasPrefix(MessageDay.pillPrefix) }
 
-    /// "New" above the first message that was unread, or "Left the room" at the end.
+    /// A pill's text and what VoiceOver says for it.
+    private func pillText(_ id: String) -> (text: String, spoken: String) {
+        switch id {
+        case Self.newPill: return ("New", "New messages")
+        case Self.leftPill: return ("Left the room", "The other person left the room")
+        default:
+            let text = dayDates[id].map { MessageDay.label(for: $0) } ?? ""
+            return (text, text)
+        }
+    }
+
+    /// The day above its first message, "New" above the first message that was unread, or "Left
+    /// the room" at the end.
     private func pill(_ id: String, at index: Int, fadesIn: Bool) -> some View {
-        let isNew = id == Self.newPill
-        return SystemPill(isNew ? "New" : "Left the room", fadesIn: fadesIn)
-            .accessibilityLabel(isNew ? "New messages" : "The other person left the room")
+        let text = pillText(id)
+        return SystemPill(text.text, fadesIn: fadesIn)
+            .accessibilityLabel(text.spoken)
             .frame(maxWidth: .infinity)
             .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin)
@@ -218,7 +243,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         }
         guard order.indices.contains(index) else { return 0 }
         if Self.isPill(order[index]) {
-            let key = "\(order[index])|\(spacing(before: index))"
+            let key = "\(order[index])|\(pillText(order[index]).text)|\(spacing(before: index))"
             if let cached = heights[key] { return cached }
             sizer.rootView = AnyView(pill(order[index], at: index, fadesIn: false).environment(\.dynamicTypeSize, textSize))
             let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
@@ -307,6 +332,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         self.newMessageCount = newMessageCount
         messages = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         order = withPills(list.map(\.id))
+        // A day that starts during the visit (a message arriving or sent after midnight) fades in
+        // its pill; days there when the room opened, or loaded before it landed, are simply there.
+        if hasLanded {
+            freshDays.formUnion(order.filter { Self.isDayPill($0) && !oldOrder.contains($0) })
+        }
         // Messages there when the room opens were seen before, unless unread (below).
         let isOpening = !hasOpened
         hasOpened = true
@@ -367,13 +397,36 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     // MARK: Unread and new messages
 
-    /// The messages with the room's notes: "New" right above the first message that was unread,
-    /// while it is there, and "Left the room" after the last one once the other person has left.
+    /// The messages with the room's notes: the day above the first message of each day, "New"
+    /// right above the first message that was unread while it is there (unless a day already sits
+    /// there), and "Left the room" after the last one once the other person has left.
     private func withPills(_ ids: [String]) -> [String] {
-        var ids = ids
-        if let firstUnread, let index = ids.firstIndex(of: firstUnread) { ids.insert(Self.newPill, at: index) }
-        if hasLeft { ids.append(Self.leftPill) }
-        return ids
+        var result: [String] = []
+        var lastDay: String?
+        dayDates = [:]
+        for id in ids {
+            if let message = messages[id] {
+                let day = MessageDay(message.date).pillID
+                if day != lastDay {
+                    result.append(day)
+                    dayDates[day] = message.date
+                    lastDay = day
+                }
+            }
+            if id == firstUnread, !Self.isDayPill(result.last ?? "") { result.append(Self.newPill) }
+            result.append(id)
+        }
+        if hasLeft { result.append(Self.leftPill) }
+        return result
+    }
+
+    /// The day changed, or the time zone: messages are grouped by day again and the date pills
+    /// renamed, so a room left open overnight no longer says "Today" for yesterday.
+    private func dayChanged() {
+        guard isViewLoaded, hasOpened else { return }
+        apply(order.compactMap { messages[$0] }, newMessageCount: newMessageCount)
+        reconfigure(order.filter { Self.isDayPill($0) })
+        collection.collectionViewLayout.invalidateLayout()
     }
 
     /// Opens the list once it has messages and its size: with the first message that was unread
@@ -649,13 +702,15 @@ private struct MessageCollectionPreview: View {
 #Preview("Empty") { MessageCollectionPreview(count: 0) }
 /// Opens at the first of the last six messages from the other person; scrolling down pops in the rest.
 #Preview("Unread") { MessageCollectionPreview(count: 40, unread: 6) }
+/// The first unread message is also the first of its day: the date pill stands alone, without "New".
+#Preview("Unread from a new day") { MessageCollectionPreview(count: 40, unread: 3) }
 #Preview("Dark") { MessageCollectionPreview(count: 40).preferredColorScheme(.dark) }
 #Preview("Large text") { MessageCollectionPreview(count: 40).environment(\.dynamicTypeSize, .accessibility3) }
 
-/// A short conversation that keeps receiving: five messages from the other person arrive one by
-/// one, each popping in, the way live messages do.
+/// A short conversation from yesterday that keeps receiving: five messages from the other person
+/// arrive one by one, each popping in, the way live messages do; "Today" fades in above the first.
 private struct ReceivingPreview: View {
-    @State private var conversation = Conversation(messages: Array(DemoMessages.conversation(count: 4).dropLast()))
+    @State private var conversation = Conversation(messages: Array(DemoMessages.conversation(count: 4, endingDaysAgo: 1).dropLast()))
     private static let incoming = ["Are you there?", "Just landed 🛬", "The queue at passport control is endless",
                                    "Grabbing a coffee first", "See you in 20!"]
 

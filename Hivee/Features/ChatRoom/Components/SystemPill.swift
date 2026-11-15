@@ -1,11 +1,11 @@
 #if os(iOS)
 import SwiftUI
 
-/// A short note from the room itself rather than a person, between the messages: "New" before the
-/// first unread message, "Left the room" at the end. Small secondary text on a slightly
-/// see-through capsule the color of the other person's bubbles, so it reads on any room color,
-/// belongs with the messages and stays quieter than them. Optionally fades in when it first
-/// appears.
+/// A short note from the room itself rather than a person, between the messages: the date above
+/// each day's first message, "New" before the first unread message, "Left the room" at the end.
+/// Small secondary text on a slightly see-through capsule the color of the other person's
+/// bubbles, so it reads on any room color, belongs with the messages and stays quieter than them.
+/// Optionally fades in when it first appears.
 struct SystemPill: View {
     let text: String
     var fadesIn = false
@@ -40,6 +40,7 @@ private struct SystemPillPreview: View {
         VStack(spacing: 16) {
             SystemPill("New")
             SystemPill("Left the room")
+            SystemPill("December 12, 2024")
             SystemPill("New", fadesIn: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
