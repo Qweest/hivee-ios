@@ -12,6 +12,8 @@ struct RoomNavigation: View {
     let deleteRoom: (UUID) -> Void
     /// Loading, sending and deleting a room's messages.
     let messageActions: (UUID) -> MessageActions
+    /// A new name or color for a room, from its edit sheet.
+    var updateRoom: (Room) -> Void = { _ in }
     /// Whether Home can be seen yet; the running app keeps it under the startup cover at first.
     var isHomeRevealed = true
     /// The path holds copies of the open rooms, so a room screen keeps its content after the
@@ -72,14 +74,16 @@ struct RoomNavigation: View {
     }
 
     @ViewBuilder
-    private func destination(for room: Room) -> some View {
+    private func destination(for opened: Room) -> some View {
+        // The room as it is now, so edits show at once; the path's copy once it is deleted.
+        let room = rooms.rooms.first { $0.id == opened.id } ?? opened
         let chat = ChatRoomView(room: room, state: chatRooms.state(for: room.id),
                                 messages: chatRooms.messages(for: room.id),
                                 newMessageCount: chatRooms.newMessageCount(for: room.id),
                                 unreadCount: chatRooms.unreadWhenOpened[room.id] ?? 0,
                                 actions: messageActions(room.id),
                                 prepareInvite: { await prepareInvite(room.id) },
-                                deleteRoom: { delete(room.id) })
+                                deleteRoom: { delete(room.id) }, updateRoom: updateRoom)
             .onDisappear { screenGone(room) }
         if reduceMotion {
             chat

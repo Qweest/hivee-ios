@@ -45,6 +45,13 @@ final class RoomBubbleStore: ObservableObject {
         }
     }
 
+    /// Changes a room's details, such as its name or color, keeping its place on Home.
+    func updateRoom(_ room: Room) {
+        guard let index = rooms.firstIndex(where: { $0.id == room.id }), rooms[index] != room else { return }
+        rooms[index] = room
+        layout = layout.replacing(room)
+    }
+
     @discardableResult
     func addRoom() -> Room {
         // Monotonic dates keep rapid taps ordered even if wall time moves backwards.

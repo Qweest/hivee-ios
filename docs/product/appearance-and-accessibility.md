@@ -13,7 +13,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Room bubbles on Home | Solid local color with an emoji, or a circular photo; nonglass. Unread messages show as a white number on a red capsule on the bubble's upper-right rim, up to “99+” |
 | Add | Circular glass control with a plus symbol |
 | Chat room background | The room's color filling the screen, with its emoji scattered at random sizes, softly blurred |
-| Chat room name | Room name on a glass pill in the center of the header |
+| Chat room name | Room name on a glass pill in the center of the header, with a small chevron in a circle; tapping it opens the room's edit sheet |
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
 | Message bubbles | Solid rounded bubbles, not glass: your own on the right in the accent color, the other person's on the left in white (dark gray in dark appearance); the last of a quick run from one sender has a small tail at its bottom corner on that sender's side; a failed message is washed with red from the bottom |
@@ -51,6 +51,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Date pill for a day that starts while the room is open | Fades in on the gentle spring above the day's first message; dates there when the room opens are simply there | The same fade |
 | Unread badge appearing and changing | Springs in from nothing on the shared spring; the number rolls to its new value | Fades in and out |
 | Home first appearing after a start | Add, then each ring of rooms outward, a few hundredths of a second apart, pops in place from nothing with a springy overshoot | The field fades in at once |
+| Editing a room | The name pill turns into the edit sheet, growing out of its place, and the sheet shrinks back into the pill; a new color fades in across the room's background | Standard sheet slide; the same fade |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.
@@ -62,7 +63,8 @@ The startup cover has no progress or entrance animation, and returning to the fo
 | Element | Spoken identity |
 | --- | --- |
 | Room bubble | Room name and emoji, then its unread count when it has one (“1 unread message”, “3 unread messages”), as a button with the hint “Opens the room” |
-| Chat room name | Room name, as the screen's heading |
+| Chat room name | Room name, as the screen's heading and a button, with the hint “Edits the room” |
+| Room colors in the edit sheet | The color's name (“Orange”, “Yellow”, “Green”, “Mint”, “Cyan”, “Blue”, “Purple”, “Pink”), the current one as selected |
 | Chat room options | “Room Options” button opening the room menu |
 | Add | “Add room”, with an “Adds a room” hint |
 

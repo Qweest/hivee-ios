@@ -61,6 +61,14 @@ struct HoneycombLayout {
         radius = max(BubbleMetrics.pitch, placements.map { hypot($0.point.x, $0.point.y) }.max() ?? 0)
     }
 
+    /// The same layout with a room's details changed (its name or color), in the same place. The
+    /// revision moves on so Home redraws the bubble.
+    func replacing(_ room: Room) -> HoneycombLayout {
+        guard placements.contains(where: { $0.room?.id == room.id }) else { return self }
+        let changed = placements.map { $0.room?.id == room.id ? RoomPlacement(room: room, cell: $0.cell) : $0 }
+        return HoneycombLayout(placements: changed, revision: revision + 1, insertedRoomID: nil)
+    }
+
     /// Preserve every slot except one adjacent chain connecting Add to the frontier.
     func inserting(_ room: Room) -> HoneycombLayout {
         guard !placements.contains(where: { $0.room?.id == room.id }) else { return self }

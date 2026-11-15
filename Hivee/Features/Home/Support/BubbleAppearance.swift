@@ -3,6 +3,8 @@ import SwiftUI
 
 enum BubbleAppearance {
     static let hues: [Double] = [0.08, 0.15, 0.29, 0.43, 0.54, 0.65, 0.78, 0.93]
+    /// What VoiceOver calls each palette color.
+    static let colorNames = ["Orange", "Yellow", "Green", "Mint", "Cyan", "Blue", "Purple", "Pink"]
     static let layoutSpring = Animation.spring(response: 0.48, dampingFraction: 0.78)
     static let insertionSpring = Animation.spring(response: 0.65, dampingFraction: 0.58)
     static let insertionScale: CGFloat = 0.15

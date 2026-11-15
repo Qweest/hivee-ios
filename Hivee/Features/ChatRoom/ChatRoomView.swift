@@ -17,7 +17,12 @@ struct ChatRoomView: View {
     /// Creates the room's invite link if it has none; failures are handled by the screen's owner.
     let prepareInvite: () async -> Void
     let deleteRoom: () -> Void
+    /// A new name or color for the room, from the edit sheet.
+    var updateRoom: (Room) -> Void = { _ in }
     @State private var confirmsDeletion = false
+    @State private var isEditing = false
+    /// The edit sheet grows out of the name pill.
+    @Namespace private var editTransition
     @State private var isComposerFocused = false
     @State private var composerField: ComposerField?
     @State private var sendLaunch: SendLaunch?
@@ -56,7 +61,10 @@ struct ChatRoomView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                RoomTitlePill(name: room.name)
+                // The pill itself is the source: a toolbar item in the center slot is not found,
+                // and the sheet zoomed out of the middle of the screen.
+                RoomTitlePill(name: room.name) { isEditing = true }
+                    .matchedTransitionSource(id: Self.editSourceID, in: editTransition)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -69,6 +77,11 @@ struct ChatRoomView: View {
                 .accessibilityIdentifier("chat-room-options")
             }
         }
+        .sheet(isPresented: $isEditing) {
+            RoomEditSheet(room: room, update: updateRoom)
+                .modifier(EditTransition(namespace: editTransition, sourceID: Self.editSourceID))
+        }
+        .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.paletteIndex)
         .alert("Delete “\(room.name)”?", isPresented: $confirmsDeletion) {
             Button("Delete", role: .destructive, action: deleteRoom)
             Button("Cancel", role: .cancel) {}
@@ -112,6 +125,23 @@ struct ChatRoomView: View {
 
 
     private var optionsSymbol: String { "ellipsis" }
+    private static let editSourceID = "room-edit"
+}
+
+/// The edit sheet zooming out of the name pill and back into it; with Reduce Motion, the
+/// standard sheet.
+private struct EditTransition: ViewModifier {
+    let namespace: Namespace.ID
+    let sourceID: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content.navigationTransition(.zoom(sourceID: sourceID, in: namespace))
+        }
+    }
 }
 
 /// A spinner while the invite is created or someone is connecting; the QR card and share button
@@ -230,27 +260,34 @@ private extension View {
     }
 }
 
-/// The room name centered in the navigation bar on a glass capsule.
+/// The room name centered in the navigation bar on a glass capsule, with a small chevron saying
+/// it opens something: tapping it edits the room.
 private struct RoomTitlePill: View {
     let name: String
+    let edit: () -> Void
 
     var body: some View {
-        surface
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(name)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var title: some View {
-        Text(name)
-            .font(.headline)
-            .lineLimit(1)
-            .padding(.horizontal, 14)
+        Button(action: edit) {
+            HStack(spacing: 6) {
+                Text(name)
+                    .font(.headline)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down.circle.fill")
+                    .font(.subheadline)
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 10)
             .padding(.vertical, 8)
-    }
-
-    private var surface: some View {
-        title.glassEffect(.regular, in: .capsule)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+        .accessibilityHint("Edits the room")
+        .accessibilityAddTraits([.isHeader, .isButton])
+        .accessibilityIdentifier("chat-room-name")
     }
 }
 

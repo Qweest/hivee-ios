@@ -31,7 +31,7 @@ When the user taps Add:
 3. Home pans to bring the new room into view.
 4. Home stays open.
 
-The new room receives a random local name, emoji, and color. Names come from a built-in word list, such as “Misty Speakeasy”, and a new room never reuses a name already on Home until every combination has been used. Emojis and colors can repeat. There is no naming or appearance-selection step during creation. Repeated completed taps create separate rooms, in the order they were tapped.
+The new room receives a random local name, emoji, and color. Names come from a built-in word list, such as “Misty Speakeasy”, and a new room never reuses a name already on Home until every combination has been used. Emojis and colors can repeat. There is no naming or appearance-selection step during creation; the name and color can be changed later from the room (see [Editing the room](chat-room.md#editing-the-room)), and its bubble changes with it. Repeated completed taps create separate rooms, in the order they were tapped.
 
 ### Behind the scenes
 
@@ -96,4 +96,4 @@ If individual saved room records are damaged or duplicated, the app keeps the va
 
 ## Current limits
 
-Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. There is no rename or photo-selection action, and rooms can only be deleted from inside the chat room. There is no messaging in the current product.
+Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. Rooms are renamed and recolored only from inside the chat room; there is no emoji or photo selection, and rooms can only be deleted from inside the chat room. There is no messaging in the current product.

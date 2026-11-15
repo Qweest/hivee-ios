@@ -13,6 +13,27 @@ final class HoneycombTests: XCTestCase {
         XCTAssertNil(fixture.photo)
     }
 
+    func testEditingARoomKeepsItsPlaceAndMovesTheRevision() {
+        let rooms = Room.fixtures(count: 7)
+        let layout = HoneycombLayout(rooms: rooms)
+        let edited = rooms[3].edited(name: "Kitchen", paletteIndex: 5)
+        let changed = layout.replacing(edited)
+        XCTAssertEqual(changed.placements.map(\.cell), layout.placements.map(\.cell))
+        XCTAssertEqual(changed.placements.first { $0.room?.id == edited.id }?.room, edited)
+        XCTAssertEqual(changed.revision, layout.revision + 1)
+        XCTAssertEqual(edited.emoji, rooms[3].emoji)
+        XCTAssertEqual(edited.createdAt, rooms[3].createdAt)
+    }
+
+    func testTypedRoomNamesAreTrimmedCappedAndNeverEmpty() {
+        XCTAssertNil(Room.validName(""))
+        XCTAssertNil(Room.validName("  \n "))
+        XCTAssertEqual(Room.validName("  Kitchen  "), "Kitchen")
+        XCTAssertEqual(Room.validName("x"), "x")
+        XCTAssertEqual(Room.validName("🍋"), "🍋")
+        XCTAssertEqual(Room.validName(String(repeating: "a", count: 60))?.count, Room.maxNameLength)
+    }
+
     func testRoomNamesAreDeterministicAndAvoidUsedCombinations() {
         XCTAssertEqual(Set(RoomNameGenerator.adjectives).count, RoomNameGenerator.adjectives.count)
         XCTAssertEqual(Set(RoomNameGenerator.settings).count, RoomNameGenerator.settings.count)

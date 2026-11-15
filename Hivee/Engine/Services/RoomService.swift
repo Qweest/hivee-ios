@@ -27,7 +27,7 @@ struct RoomConnection: Codable, Equatable {
 }
 
 struct SavedRoom: Codable {
-    let room: Room
+    var room: Room
     /// Nil until the creator first opens the room, or after creating the invite failed.
     var connection: RoomConnection?
 }
@@ -72,6 +72,15 @@ final class RoomService: ObservableObject {
 
     func addRoom() {
         records.append(SavedRoom(room: rooms.addRoom()))
+        save()
+    }
+
+    /// A new name or color for a room, shown at once and saved in the background. Local only:
+    /// the other person's room keeps its own.
+    func updateRoom(_ room: Room) {
+        guard let index = records.firstIndex(where: { $0.room.id == room.id }), records[index].room != room else { return }
+        records[index].room = room
+        rooms.updateRoom(room)
         save()
     }
 

@@ -25,7 +25,7 @@ struct DemoHomePreview: View {
                            chatRooms.clear(id)
                            rooms.removeRoom(id)
                        },
-                       messageActions: messageActions)
+                       messageActions: messageActions, updateRoom: { rooms.updateRoom($0) })
             .onAppear {
                 guard unread else { return }
                 for (room, count) in zip(rooms.rooms, [1, 12, 0, 150]) { chatRooms.setUnread(count, for: room.id) }
