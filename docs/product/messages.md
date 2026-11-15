@@ -48,7 +48,7 @@ A new message from the other person pops into view the first time you see it: it
 
 ## When the other person leaves
 
-When the other person deletes the room, its conversation stays readable, ending with a small “Left the room” note, above the [empty-room footer](chat-room.md#empty-room-footer), until you delete the room too.
+When the other person deletes the room, its conversation stays readable, ending with a small “Left the room” note, with no composer below it, until you delete the room too; see [When the other person deletes the room](chat-room.md#when-the-other-person-deletes-the-room).
 
 ## Behind the scenes
 
