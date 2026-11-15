@@ -192,8 +192,8 @@ private struct BarAway: ViewModifier {
 /// The room's footer, pinned above the keyboard, and everything in it. It is always there once
 /// the room is connected and keeps its height, so the conversation above never moves when it
 /// shows or hides: only its drawing rises from below the bottom edge of the screen or sinks
-/// back below it, on the shared spring. A room that opens already connected brings it up on
-/// appearing. Away, it takes no touches and is hidden from VoiceOver. With Reduce Motion it fades.
+/// back below it, on a slightly slower version of the shared spring, coming up after a short pause. A room that opens already
+/// connected brings it up on appearing. Away, it takes no touches and is hidden from VoiceOver. With Reduce Motion it fades.
 private struct Footer<Content: View>: View {
     let isShown: Bool
     let screenBottom: CGFloat
@@ -207,11 +207,20 @@ private struct Footer<Content: View>: View {
             .opacity(reduceMotion && !isUp ? 0 : 1)
             .allowsHitTesting(isShown)
             .accessibilityHidden(!isShown)
-            .onAppear { withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isUp = isShown } }
-            .onChange(of: isShown) { _, isShown in
-                withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isUp = isShown }
-            }
+            .onAppear { move(up: isShown) }
+            .onChange(of: isShown) { _, isShown in move(up: isShown) }
     }
+
+    /// Coming up waits a moment first; going away starts at once.
+    private func move(up: Bool) {
+        let animation = reduceMotion ? Motion.reduced : Self.spring
+        withAnimation(up ? animation.delay(Self.enterDelay) : animation) { isUp = up }
+    }
+
+    private static var enterDelay: TimeInterval { 0.1 }
+    /// The shared spring's bounce, a little slower, for the footer's longer journey from below
+    /// the screen.
+    private static var spring: Animation { .spring(duration: 0.7, bounce: 0.3) }
 }
 
 private extension View {
