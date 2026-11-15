@@ -111,7 +111,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     private enum Metrics {
         static let margin: CGFloat = 12
-        static let sameSenderSpacing: CGFloat = 2
+        static let sameSenderSpacing: CGFloat = 1
         /// The same sender again after a pause: more than a quick follow-up, less than a reply.
         static let pauseSpacing: CGFloat = 6
         /// How long after the previous message a follow-up from the same sender still counts as
