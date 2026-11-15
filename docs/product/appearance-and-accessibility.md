@@ -17,7 +17,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
 | Message bubbles | Solid rounded bubbles, not glass: your own on the right in the accent color, the other person's on the left in white (dark gray in dark appearance); a failed message is washed with red from the bottom |
-| Empty-room footer | “No one else is in this room” in gray on a slightly see-through capsule (the other person's bubble color) above a red Delete Room button, in the composer's place once the other person has deleted the room |
+| Empty-room footer | A red Delete Room button in the composer's place once the other person has deleted the room; the conversation ends with “Left the room” in gray on a slim, slightly see-through capsule (the other person's bubble color) |
 
 ## Light and dark appearance
 
@@ -42,7 +42,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Someone joining, and the connection completing | The QR card and share button fade out as the spinner bubble fades in; later the spinner fades out | The same fades |
 | Joining from a link | A new bubble pops out of Add, then the room zooms open out of it | The bubble appears without travel; the room opens with standard navigation |
 | Composer appearing | Slides up from the bottom with a spring | Fades in |
-| Empty-room footer appearing | Slides up from the bottom with the composer's spring; if the room is open, the composer slides out as it slides in | Fades |
+| Empty-room footer appearing | Slides up from the bottom with the composer's spring; if the room is open, the composer slides out as it slides in, and “Left the room” fades in after the last message | Fades |
 | Send button appearing and leaving | Springs in beside the field as the field narrows; its glass flows out of the field | Fades |
 | A message from the other person first seen (unread when the room opened, or arrived live) | As soon as its top is on the screen (above the keyboard while it is open), usually still behind the composer, slides in from one bubble-width to the left while growing from 40% out of its bottom-left corner, on the shared spring, without a fade; several seen together follow one another closely | Fades in |
 | Sending a message | Starts at the composer field's place and size, behind it, and rises into its own place: up on the shared spring, sideways and in size without overshoot | Appears in place at once |
@@ -71,7 +71,7 @@ Starting to pan Home on top of a room or Add cancels the tap, so scrolling never
 
 ## Liquid Glass
 
-Hivee runs on iOS 27 and later. Add, the chat room's name pill and header buttons, the invite card, the share button, the composer, its send button and the empty-room footer's Delete Room button use Liquid Glass. Room bubbles, chat room backgrounds, message bubbles and the room's own notes (the “New” pill and the empty-room footer's line) are not glass.
+Hivee runs on iOS 27 and later. Add, the chat room's name pill and header buttons, the invite card, the share button, the composer, its send button and the empty-room footer's Delete Room button use Liquid Glass. Room bubbles, chat room backgrounds, message bubbles and the room's own notes (“New” and “Left the room”) are not glass.
 
 ## Behind the scenes
 

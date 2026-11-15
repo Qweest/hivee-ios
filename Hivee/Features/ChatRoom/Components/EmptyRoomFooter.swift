@@ -1,24 +1,18 @@
 #if os(iOS)
 import SwiftUI
 
-/// Takes the composer's place once the other person has deleted the room: a short note on a
-/// glass pill, like the room name in the header, and a red button that starts the usual
-/// deletion, with its confirmation.
+/// Takes the composer's place once the other person has deleted the room: a red button that
+/// starts the usual deletion, with its confirmation. The conversation itself ends with
+/// "Left the room".
 struct EmptyRoomFooter: View {
     let deleteRoom: () -> Void
 
     var body: some View {
-        // Zero blend spacing: the pill and the button stay separate glass.
-        GlassGroup(spacing: 0) {
-            VStack(spacing: 12) {
-                SystemPill("No one else is in this room")
-                // Sized like the invite's share button: its label's natural width, large.
-                Button("Delete Room", systemImage: "trash", role: .destructive, action: deleteRoom)
-                    .deleteButtonStyle()
-                    .controlSize(.large)
-            }
-        }
-        .frame(maxWidth: .infinity)
+        // Sized like the invite's share button: its label's natural width, large.
+        Button("Delete Room", systemImage: "trash", role: .destructive, action: deleteRoom)
+            .deleteButtonStyle()
+            .controlSize(.large)
+            .frame(maxWidth: .infinity)
     }
 }
 

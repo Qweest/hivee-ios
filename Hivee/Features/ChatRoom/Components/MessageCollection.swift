@@ -20,6 +20,8 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     /// Messages from the other person unread when the room opened: the list opens with the first
     /// of them just above the composer, and each pops in as it is first seen.
     var unreadCount = 0
+    /// The other person has deleted the room: "Left the room" ends the conversation.
+    var hasLeft = false
     var retry: (ChatMessage) -> Void = { _ in }
     var delete: (ChatMessage) -> Void = { _ in }
     /// Messages from the other person seen for the first time, as they pop in.
@@ -32,7 +34,8 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: MessageCollectionController, context: Context) {
-        controller.update(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount, launch: launch,
+        controller.update(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount,
+                          hasLeft: hasLeft, launch: launch,
                           retry: retry, delete: delete, seen: seen, bar: AnyView(bar),
                           reduceMotion: context.environment.accessibilityReduceMotion)
     }
@@ -64,10 +67,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// The first message that was unread when the room opened: the "New" pill sits right above it
     /// for the rest of the visit.
     private var firstUnread: String?
-    /// The "New" pill has faded in once; recreated while scrolling, it is simply there.
-    private var hasShownNewPill = false
-    /// The row id of the "New" pill, which is not a message.
+    /// The other person has deleted the room; the "Left the room" pill closes the conversation.
+    private var hasLeft = false
+    /// Pills that have faded in once; recreated while scrolling, they are simply there.
+    private var shownPills: Set<String> = []
+    /// Row ids of the room's own notes, which are not messages.
     private static let newPill = "system-new"
+    private static let leftPill = "system-left"
     private var pending: (messages: [ChatMessage], newMessageCount: Int)?
     /// Whether the list has landed yet, which it does once it first has messages and its size:
     /// at the first unread message, or at the end.
@@ -136,9 +142,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         view.addSubview(collection)
 
         let cell = UICollectionView.CellRegistration<MessageCell, String> { [unowned self] cell, indexPath, id in
-            if id == Self.newPill {
-                cell.show(AnyView(newPill(at: indexPath.item, fadesIn: !hasShownNewPill)), in: self)
-                hasShownNewPill = true
+            if Self.isPill(id) {
+                cell.show(AnyView(pill(id, at: indexPath.item, fadesIn: !shownPills.contains(id))), in: self)
+                shownPills.insert(id)
             } else if let message = messages[id] {
                 cell.show(AnyView(row(message, at: indexPath.item, isRevealed: revealed.contains(id))), in: self)
             }
@@ -186,9 +192,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             .padding(.horizontal, Metrics.margin)
     }
 
-    private func newPill(at index: Int, fadesIn: Bool) -> some View {
-        SystemPill("New", compact: true, fadesIn: fadesIn)
-            .accessibilityLabel("New messages")
+    private static func isPill(_ id: String) -> Bool { id == newPill || id == leftPill }
+
+    /// "New" above the first message that was unread, or "Left the room" at the end.
+    private func pill(_ id: String, at index: Int, fadesIn: Bool) -> some View {
+        let isNew = id == Self.newPill
+        return SystemPill(isNew ? "New" : "Left the room", fadesIn: fadesIn)
+            .accessibilityLabel(isNew ? "New messages" : "The other person left the room")
             .frame(maxWidth: .infinity)
             .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin)
@@ -202,10 +212,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             heightsTextSize = category
         }
         guard order.indices.contains(index) else { return 0 }
-        if order[index] == Self.newPill {
-            let key = "\(Self.newPill)|\(spacing(before: index))"
+        if Self.isPill(order[index]) {
+            let key = "\(order[index])|\(spacing(before: index))"
             if let cached = heights[key] { return cached }
-            sizer.rootView = AnyView(newPill(at: index, fadesIn: false))
+            sizer.rootView = AnyView(pill(order[index], at: index, fadesIn: false))
             let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
             heights[key] = measured
             return measured
@@ -256,7 +266,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     // MARK: Updates
 
-    func update(messages list: [ChatMessage], newMessageCount: Int, unreadCount: Int, launch: SendLaunch?,
+    func update(messages list: [ChatMessage], newMessageCount: Int, unreadCount: Int, hasLeft: Bool, launch: SendLaunch?,
                 retry: @escaping (ChatMessage) -> Void, delete: @escaping (ChatMessage) -> Void,
                 seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool) {
         self.launch = launch
@@ -266,6 +276,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         self.reduceMotion = reduceMotion
         // Navigation sets the count as it opens the room; it only matters until the list lands.
         if !hasLanded { self.unreadCount = unreadCount }
+        self.hasLeft = hasLeft
         barHost.rootView = bar
         // The first update can come before the view has loaded; it is applied then.
         guard isViewLoaded else {
@@ -284,7 +295,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         let isNewMessage = newMessageCount != self.newMessageCount
         self.newMessageCount = newMessageCount
         messages = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-        order = withNewPill(list.map(\.id))
+        order = withPills(list.map(\.id))
         // Messages there when the room opens were seen before, unless unread (below).
         let isOpening = !hasOpened
         hasOpened = true
@@ -306,7 +317,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             waiting.formUnion(unread)
             revealed.subtract(unread)
             firstUnread = unread.first
-            order = withNewPill(list.map(\.id))
+            order = withPills(list.map(\.id))
         }
 
         let oldIndex = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
@@ -334,6 +345,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         } else if isNewMessage, let last = list.last,
                   (last.isOutgoing && last.itemID == nil) || wasNearEnd {
             scrollToEnd(animated: true)
+        } else if order.last == Self.leftPill, oldOrder.last != Self.leftPill, wasNearEnd {
+            // The other person just left: bring the pill into view like a new message.
+            scrollToEnd(animated: true)
         } else if !animates, wasAtEnd {
             scrollToEnd(animated: false)
         }
@@ -342,11 +356,12 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     // MARK: Unread and new messages
 
-    /// The messages with the "New" pill right above the first one that was unread, while it is there.
-    private func withNewPill(_ ids: [String]) -> [String] {
-        guard let firstUnread, let index = ids.firstIndex(of: firstUnread) else { return ids }
+    /// The messages with the room's notes: "New" right above the first message that was unread,
+    /// while it is there, and "Left the room" after the last one once the other person has left.
+    private func withPills(_ ids: [String]) -> [String] {
         var ids = ids
-        ids.insert(Self.newPill, at: index)
+        if let firstUnread, let index = ids.firstIndex(of: firstUnread) { ids.insert(Self.newPill, at: index) }
+        if hasLeft { ids.append(Self.leftPill) }
         return ids
     }
 

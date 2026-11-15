@@ -28,6 +28,7 @@ struct ChatRoomView: View {
             // Once connected: the messages, with the composer or footer pinned to the keyboard.
             if isConnected {
                 MessageCollection(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount,
+                                  hasLeft: state == .left,
                                   retry: actions.retry, delete: actions.delete, seen: actions.seen,
                                   launch: sendLaunch,
                                   bar: barContent.animation(Motion.spring(reduceMotion: reduceMotion), value: bottomBar))
