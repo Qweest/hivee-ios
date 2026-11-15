@@ -111,7 +111,12 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     private enum Metrics {
         static let margin: CGFloat = 12
-        static let sameSenderSpacing: CGFloat = 4
+        static let sameSenderSpacing: CGFloat = 2
+        /// The same sender again after a pause: more than a quick follow-up, less than a reply.
+        static let pauseSpacing: CGFloat = 4
+        /// How long after the previous message a follow-up from the same sender still counts as
+        /// part of the same burst.
+        static let burst: TimeInterval = 60
         static let newSenderSpacing: CGFloat = 12
         static let nearEnd: CGFloat = 80
         static let removalScale: CGFloat = 0.4
@@ -266,7 +271,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         guard let previous = messages[order[index - 1]], let current = messages[order[index]] else {
             return Metrics.newSenderSpacing
         }
-        return previous.isOutgoing == current.isOutgoing ? Metrics.sameSenderSpacing : Metrics.newSenderSpacing
+        guard previous.isOutgoing == current.isOutgoing else { return Metrics.newSenderSpacing }
+        // Measured from the message just before, so a long run of quick messages stays together.
+        let isBurst = current.date.timeIntervalSince(previous.date) < Metrics.burst
+        return isBurst ? Metrics.sameSenderSpacing : Metrics.pauseSpacing
     }
 
     private func launchSource(for message: ChatMessage) -> ComposerField? {
@@ -364,10 +372,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         let oldIndex = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
         let removed = !Set(oldOrder).isSubset(of: order)
         let added = order.contains { oldIndex[$0] == nil }
-        // Rows whose message changed, or whose neighbor above changed (their spacing depends on it).
+        // Rows whose message changed, or whose neighbor above changed or got a new time once
+        // stored (their spacing depends on it).
         let reconfigure = order.enumerated().compactMap { index, id -> String? in
             guard let old = oldIndex[id] else { return nil }
-            let neighborChanged = (index > 0 ? order[index - 1] : nil) != (old > 0 ? oldOrder[old - 1] : nil)
+            let above = index > 0 ? order[index - 1] : nil
+            let neighborChanged = above != (old > 0 ? oldOrder[old - 1] : nil)
+                || above.map { messages[$0]?.date != oldMessages[$0]?.date } == true
             return messages[id] != oldMessages[id] || neighborChanged ? id : nil
         }
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()

@@ -104,7 +104,8 @@ enum DemoMessages {
 
     /// A conversation ending `endingDaysAgo` days before today, spread back over several days so
     /// the date pills show each kind of day: the latest few messages today, a few yesterday, a few
-    /// earlier this week and this season, and the rest in earlier years, a month apart.
+    /// earlier this week and this season, and the rest in earlier years, a month apart. Within a
+    /// day, quick follow-ups mix with pauses of a few minutes.
     static func conversation(count: Int = lines.count + 1, endingDaysAgo: Int = 0) -> [ChatMessage] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
@@ -113,8 +114,15 @@ enum DemoMessages {
             let day = calendar.date(byAdding: .day, value: -(endingDaysAgo + daysAgo(count - 1 - index)), to: today) ?? today
             return .stored(itemID: Int64(index), isOutgoing: isLast || index % 3 != 1,
                            text: isLast ? failedLine : lines[index % lines.count],
-                           date: day.addingTimeInterval(9 * 3600 + Double(index) * 60), isFailed: isLast)
+                           date: day.addingTimeInterval(9 * 3600 + time(index)), isFailed: isLast)
         }
+    }
+
+    /// Seconds after the start of the day: a mix of quick follow-ups and pauses of a few minutes,
+    /// so both spacings between one sender's messages show.
+    private static func time(_ index: Int) -> TimeInterval {
+        let gaps: [TimeInterval] = [25, 40, 150, 20, 30, 600, 45]
+        return (0..<index).reduce(0) { $0 + gaps[$1 % gaps.count] }
     }
 
     /// How many days before the conversation's last day a message falls, counted from the end.

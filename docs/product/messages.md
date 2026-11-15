@@ -9,7 +9,7 @@ Each message is a solid rounded bubble, not glass, with no tail.
 - **Your messages** sit on the right, in the app's accent color (currently system blue) with white text.
 - **The other person's messages** sit on the left, white with dark text in light appearance, and dark gray with light text in dark appearance.
 
-Short messages are as wide as their text. Long ones wrap, keeping some space on the other side so each person's messages still line up on their own side, and on wide screens such as iPad they stop growing at a comfortable reading width. Messages from the same person sit close together; a larger gap separates them when the sender changes. There are no avatars, names, timestamps, date dividers or delivery marks.
+Short messages are as wide as their text. Long ones wrap, keeping some space on the other side so each person's messages still line up on their own side, and on wide screens such as iPad they stop growing at a comfortable reading width. Messages from the same person sit close together when each follows the previous one within a minute, so a quick run reads as one thought however long it gets; after a pause of a minute or more the next one sits a little further down. The largest gap separates them when the sender changes, however quickly the reply comes. There are no avatars, names, timestamps or delivery marks; the day is shown above its first message (see [Days](#days)).
 
 An empty conversation shows just the room background and the composer, with no hint text.
 
