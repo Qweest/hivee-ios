@@ -37,7 +37,8 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
         controller.update(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount,
                           hasLeft: hasLeft, launch: launch,
                           retry: retry, delete: delete, seen: seen, bar: AnyView(bar),
-                          reduceMotion: context.environment.accessibilityReduceMotion)
+                          reduceMotion: context.environment.accessibilityReduceMotion,
+                          textSize: context.environment.dynamicTypeSize)
     }
 }
 
@@ -96,7 +97,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// own: self-sizing cells re-estimated rows during updates and the list jumped.
     private var heights: [String: CGFloat] = [:]
     private var heightsWidth: CGFloat = 0
-    private var heightsTextSize: UIContentSizeCategory?
+    private var heightsTextSize: DynamicTypeSize?
+    /// The room's text size, from SwiftUI. Rows are measured with it: the sizer is not in the view
+    /// hierarchy and would otherwise measure at the system size, so a text size set on the room
+    /// (as in previews) made rows too short for their bubbles, and they overlapped.
+    private var textSize = DynamicTypeSize.large
     private let sizer = UIHostingController(rootView: AnyView(EmptyView()))
 
     private enum Metrics {
@@ -205,7 +210,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     }
 
     private func height(at index: Int, width: CGFloat) -> CGFloat {
-        let category = traitCollection.preferredContentSizeCategory
+        let category = textSize
         if width != heightsWidth || category != heightsTextSize {
             heights = [:]
             heightsWidth = width
@@ -215,7 +220,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         if Self.isPill(order[index]) {
             let key = "\(order[index])|\(spacing(before: index))"
             if let cached = heights[key] { return cached }
-            sizer.rootView = AnyView(pill(order[index], at: index, fadesIn: false))
+            sizer.rootView = AnyView(pill(order[index], at: index, fadesIn: false).environment(\.dynamicTypeSize, textSize))
             let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
             heights[key] = measured
             return measured
@@ -224,7 +229,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         let key = "\(message.id)|\(message.text.hashValue)|\(spacing(before: index))"
         if let cached = heights[key] { return cached }
         sizer.rootView = AnyView(MessageBubble(message: message).padding(.top, spacing(before: index))
-            .padding(.horizontal, Metrics.margin))
+            .padding(.horizontal, Metrics.margin).environment(\.dynamicTypeSize, textSize))
         let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
         heights[key] = measured
         return measured
@@ -268,12 +273,18 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     func update(messages list: [ChatMessage], newMessageCount: Int, unreadCount: Int, hasLeft: Bool, launch: SendLaunch?,
                 retry: @escaping (ChatMessage) -> Void, delete: @escaping (ChatMessage) -> Void,
-                seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool) {
+                seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool,
+                textSize: DynamicTypeSize) {
         self.launch = launch
         self.retry = retry
         self.delete = delete
         self.seen = seen
         self.reduceMotion = reduceMotion
+        if self.textSize != textSize {
+            self.textSize = textSize
+            // Rows are measured again at the new size.
+            if isViewLoaded { collection.collectionViewLayout.invalidateLayout() }
+        }
         // Navigation sets the count as it opens the room; it only matters until the list lands.
         if !hasLanded { self.unreadCount = unreadCount }
         self.hasLeft = hasLeft
