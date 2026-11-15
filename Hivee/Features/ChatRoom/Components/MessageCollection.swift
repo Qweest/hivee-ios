@@ -109,8 +109,6 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         static let menuClose: TimeInterval = 0.35
         /// The gap between pop-ins of rows that come into view together.
         static let revealStagger: TimeInterval = 0.04
-        /// The bar's leaving spring, matched by the conversation settling into its space.
-        static let barSpring: TimeInterval = 0.4
         /// How far above the bar the first unread message sits when the room opens, so a little
         /// of what follows it shows too.
         static let unreadLead: CGFloat = 100
@@ -521,15 +519,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
                 collection.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: true)
             } else {
                 let y = wasAtEnd ? maxOffset : collection.contentOffset.y + (bottom - old.bottom) + (old.top - top)
-                let offset = min(max(y, -top), maxOffset)
-                // The bar going away (the other person left) frees its space outside any animation;
-                // the conversation glides down into it on the bar's spring instead of jumping. Bar
-                // changes that come with the keyboard already run inside its animation.
-                if hasLanded, !reduceMotion, UIView.inheritedAnimationDuration == 0, bottom < old.bottom - Metrics.margin {
-                    UIView.animate(springDuration: Metrics.barSpring, bounce: 0) { collection.contentOffset.y = offset }
-                } else {
-                    collection.contentOffset.y = offset
-                }
+                collection.contentOffset.y = min(max(y, -top), maxOffset)
             }
         }
         if view.bounds.width != lastWidth {

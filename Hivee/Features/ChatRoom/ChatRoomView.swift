@@ -21,8 +21,8 @@ struct ChatRoomView: View {
     @State private var isComposerFocused = false
     @State private var composerField: ComposerField?
     @State private var sendLaunch: SendLaunch?
-    /// What the bar last held, so it keeps showing it while it animates away.
-    @State private var lastBar = BottomBar.none
+    /// The bottom edge of the screen, in window coordinates: the bar comes from below it.
+    @State private var screenBottom: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -33,8 +33,9 @@ struct ChatRoomView: View {
                                   hasLeft: state == .left,
                                   retry: actions.retry, delete: actions.delete, seen: actions.seen,
                                   launch: sendLaunch,
-                                  bar: BottomBarSlot(isShown: bottomBar != .none) { bar })
+                                  bar: Footer(isShown: state == .ready, screenBottom: screenBottom) { bar })
                     .ignoresSafeArea()
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { screenBottom = $0 }
             }
             // The invite or spinner while connecting, centered, and scrolling only when it does
             // not fit (landscape, large text). It stays in place once connected so it can fade
@@ -51,7 +52,6 @@ struct ChatRoomView: View {
             .allowsHitTesting(!isConnected)
         }
         .background { RoomBackground(room: room) }
-        .animation(Motion.spring(reduceMotion: reduceMotion), value: bottomBar)
         .navigationTitle(room.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -83,31 +83,18 @@ struct ChatRoomView: View {
         }
         // The other person deleted the room: the keyboard closes as the composer leaves, rather
         // than vanishing with the field.
-        .onChange(of: bottomBar, initial: true) { _, bar in if bar != .none { lastBar = bar } }
         .onChange(of: state) { _, state in
             if state == .left { isComposerFocused = false }
         }
         .accessibilityIdentifier("chat-room")
     }
 
-    /// The bottom bar, pinned above the keyboard: it enters and leaves as a whole, whatever it
-    /// holds, so anything added to it later moves the same way.
-    @ViewBuilder
+    /// What the footer holds: the composer.
     private var bar: some View {
-        barContent
+        MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
             .padding(.horizontal, 12)
             .padding(.top, 16)
             .padding(.bottom, 8)
-    }
-
-    @ViewBuilder
-    private var barContent: some View {
-        switch bottomBar == .none ? lastBar : bottomBar {
-        case .composer:
-            MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
-        case .none:
-            EmptyView()
-        }
     }
 
     /// Sends, and has the new bubble start from the field, unless Reduce Motion is on. The bubble
@@ -122,15 +109,6 @@ struct ChatRoomView: View {
 
     /// Connected now, or connected until the other person left: the room has messages.
     private var isConnected: Bool { state == .ready || state == .left }
-
-    private enum BottomBar { case none, composer }
-
-    private var bottomBar: BottomBar {
-        switch state {
-        case .ready: return .composer
-        case .left, .creatingInvite, .invite, .connecting: return .none
-        }
-    }
 
 
     private var optionsSymbol: String { "ellipsis" }
@@ -187,83 +165,56 @@ private extension ConnectionPanel {
     }
 }
 
-/// The bar away below the screen: one bar-height down and at 40% of its size, shrunk toward its
-/// bottom center. Only the drawing moves, so the content above does not shift.
+/// The bar away below the screen: at 40% of its size, shrunk toward its bottom center, and moved
+/// down until its top reaches the screen's bottom edge (the bottom edge plus the bar's height
+/// for its bottom), so nothing of it shows, with or without the keyboard. The move is applied
+/// after the shrink, so it is not shrunk with it. Only the drawing moves, so the content above
+/// does not shift.
 private struct BarAway: ViewModifier {
     let isAway: Bool
+    /// The screen's bottom edge in window coordinates; zero until measured, when the bar moves
+    /// down by its own height instead.
+    let screenBottom: CGFloat
 
     func body(content: Content) -> some View {
-        content.visualEffect { [isAway] effect, proxy in
-            effect
-                .offset(y: isAway ? proxy.size.height : 0)
+        content.visualEffect { [isAway, screenBottom] effect, proxy in
+            let frame = proxy.frame(in: .global)
+            let drop = max(screenBottom - frame.minY, frame.height)
+            return effect
                 .scaleEffect(isAway ? BarAway.scale : 1, anchor: .bottom)
+                .offset(y: isAway ? drop : 0)
         }
     }
 
     nonisolated static let scale: CGFloat = 0.4
 }
 
-/// Holds the bottom bar and shows or hides it as a whole. Arriving is handled by `BarEntrance`,
-/// which also covers a room that opens already connected. Leaving is the entrance in reverse,
-/// played before the bar is removed (a removal transition did not play in the bar's own hosting
-/// view, pinned to the keyboard, and the bar vanished at once).
-private struct BottomBarSlot<Content: View>: View {
+/// The room's footer, pinned above the keyboard, and everything in it. It is always there once
+/// the room is connected and keeps its height, so the conversation above never moves when it
+/// shows or hides: only its drawing rises from below the bottom edge of the screen or sinks
+/// back below it, on the shared spring. A room that opens already connected brings it up on
+/// appearing. Away, it takes no touches and is hidden from VoiceOver. With Reduce Motion it fades.
+private struct Footer<Content: View>: View {
     let isShown: Bool
+    let screenBottom: CGFloat
     @ViewBuilder let content: Content
-    /// Whether the bar is in the view at all; it stays while it animates away.
-    @State private var isPresent: Bool?
-    @State private var isLeaving = false
+    @State private var isUp = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            if isPresent ?? isShown {
-                content
-                    .modifier(BarEntrance())
-                    .modifier(BarAway(isAway: isLeaving && !reduceMotion))
-                    .opacity(isLeaving && reduceMotion ? 0 : 1)
-                    .allowsHitTesting(!isLeaving)
-                    // Gives up its space as soon as it starts leaving, so the conversation settles
-                    // into it while the bar animates away; it keeps drawing from the bottom edge.
-                    .frame(height: isLeaving ? 0 : nil, alignment: .bottom)
-            }
-        }
-        .onAppear { isPresent = isShown }
-        .onChange(of: isShown) { _, isShown in
-            if isShown {
-                isLeaving = false
-                isPresent = true
-            } else {
-                withAnimation(Motion.spring(reduceMotion: reduceMotion)) {
-                    isLeaving = true
-                } completion: {
-                    guard !self.isShown else { return }
-                    isPresent = false
-                    isLeaving = false
-                }
-            }
-        }
-    }
-}
-
-/// Brings the bar up from away when it appears: sliding up and growing from 40% on the shared
-/// spring. It takes its space from the first frame. With Reduce Motion it fades in instead.
-private struct BarEntrance: ViewModifier {
-    @State private var isShown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
         content
-            .modifier(BarAway(isAway: !isShown && !reduceMotion))
-            .opacity(reduceMotion && !isShown ? 0 : 1)
-            .onAppear {
-                withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isShown = true }
+            .modifier(BarAway(isAway: !isUp && !reduceMotion, screenBottom: screenBottom))
+            .opacity(reduceMotion && !isUp ? 0 : 1)
+            .allowsHitTesting(isShown)
+            .accessibilityHidden(!isShown)
+            .onAppear { withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isUp = isShown } }
+            .onChange(of: isShown) { _, isShown in
+                withAnimation(Motion.spring(reduceMotion: reduceMotion)) { isUp = isShown }
             }
     }
 }
 
 private extension View {
-
     func shareButtonStyle() -> some View {
         // Prominent styles fill with the app's accent color and draw a white label.
         buttonStyle(.glassProminent)

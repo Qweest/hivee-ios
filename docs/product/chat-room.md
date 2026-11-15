@@ -90,7 +90,7 @@ Tapping **Send** sends the message, clears the field and removes the button; see
 
 ### Animation
 
-The bottom bar, which holds the composer, slides up from the bottom edge while growing from 40% of its size out of its bottom center, on the shared spring, whenever a ready room appears, both when it is opened (where it plays during the zoom) and when it becomes ready while open. It leaves the same way in reverse, sliding down while shrinking back to 40%. The bar moves as a whole, so anything shown in it moves together. Only its drawing moves: it takes its place from the start, so the messages above it stay still while it slides in. The send button and the field's narrowing use the same spring. All of these become short fades with Reduce Motion.
+The bottom bar, which holds the composer, rises from below the bottom edge of the screen while growing from 40% of its size out of its bottom center, on the shared spring, whenever a ready room appears, both when it is opened (where it plays during the zoom) and when it becomes ready while open. Only its drawing moves, starting completely out of view: the bar keeps its place at the bottom all the time, whether shown or not, so the conversation above never moves when it appears or goes. It leaves the same way in reverse, sinking below the bottom edge while shrinking back to 40%. The bar moves as a whole, so anything shown in it moves together. Only its drawing moves: it takes its place from the start, so the messages above it stay still while it slides in. The send button and the field's narrowing use the same spring. All of these become short fades with Reduce Motion.
 
 ## When the other person deletes the room
 
@@ -98,11 +98,11 @@ When the other person deletes a ready room, this room is marked as having no one
 
 ### No composer, and “Left the room”
 
-The composer goes away and nothing takes its place: the conversation reaches the bottom of the screen. It stays readable and ends with a small “Left the room” note, the same pill as the “New” marker: gray text on a slim, slightly see-through capsule the color of the other person's message bubbles, centered after the last message. The room is deleted from the room menu, as any room is. The room remembers this, so it opens without a composer from then on, including after Hivee restarts. There is no way back to the composer: the room cannot be rejoined.
+The composer goes away and nothing takes its place. Its space stays, so the conversation ends a composer's height above the bottom of the screen, as it did with the composer. It stays readable and ends with a small “Left the room” note, the same pill as the “New” marker: gray text on a slim, slightly see-through capsule the color of the other person's message bubbles, centered after the last message. The room is deleted from the room menu, as any room is. The room remembers this, so it opens without a composer from then on, including after Hivee restarts. There is no way back to the composer: the room cannot be rejoined.
 
 ### Animation
 
-If the room is open when the other person deletes it, the bar with the composer slides down and shrinks away while the conversation glides down into the space it leaves, on the same spring, and “Left the room” fades in after the last message; at or near the end of the conversation, it scrolls into view. Anything typed in the field is discarded with the composer, and the keyboard closes as it leaves. When a room they already left is opened, the note is simply there. With Reduce Motion the composer fades out instead.
+If the room is open when the other person deletes it, the bar with the composer sinks below the bottom edge while shrinking away, the conversation stays where it is, and “Left the room” fades in after the last message; at or near the end of the conversation, it scrolls into view. Anything typed in the field is not sent and is gone the next time the room is opened, and the keyboard closes as the composer leaves. When a room they already left is opened, the note is simply there. With Reduce Motion the composer fades out instead.
 
 ### Behind the scenes
 
