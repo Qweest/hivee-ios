@@ -98,7 +98,7 @@ When the other person deletes a ready room, this room is marked as having no one
 
 ### Empty-room footer
 
-The composer gives way to an empty-room footer at the bottom of the screen: a short line, “No one else is in this room”, on a glass capsule like the room name in the header, centered above a red **Delete Room** button with a trash icon, like the room menu's. The capsule keeps the line readable on any room color and over the background emojis. The button follows the normal delete flow: the same confirmation alert, the zoom back to Home and the bubble shrinking away.
+The composer gives way to an empty-room footer at the bottom of the screen: a short line, “No one else is in this room”, in gray on a slightly see-through capsule the color of the other person's message bubbles, centered above a red **Delete Room** button with a trash icon, like the room menu's. The capsule keeps the line readable on any room color and over the background emojis. The button follows the normal delete flow: the same confirmation alert, the zoom back to Home and the bubble shrinking away.
 
 The conversation stays readable above the footer. The room remembers this, so it opens with the footer from then on, including after Hivee restarts. There is no way back to the composer: the room cannot be rejoined.
 

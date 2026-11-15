@@ -11,12 +11,7 @@ struct EmptyRoomFooter: View {
         // Zero blend spacing: the pill and the button stay separate glass.
         GlassGroup(spacing: 0) {
             VStack(spacing: 12) {
-                Text("No one else is in this room")
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .pillSurface()
+                SystemPill("No one else is in this room")
                 // Sized like the invite's share button: its label's natural width, large.
                 Button("Delete Room", systemImage: "trash", role: .destructive, action: deleteRoom)
                     .deleteButtonStyle()
@@ -28,11 +23,6 @@ struct EmptyRoomFooter: View {
 }
 
 private extension View {
-    /// A glass capsule, so the text reads on any room color.
-    func pillSurface() -> some View {
-        glassEffect(.regular, in: .capsule)
-    }
-
     /// A filled red button in tinted glass.
     func deleteButtonStyle() -> some View {
         buttonStyle(.glassProminent).tint(.red)

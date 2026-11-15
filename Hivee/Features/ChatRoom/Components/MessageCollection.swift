@@ -61,6 +61,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var unreadCount = 0
     /// Whether the list has had its first messages, even none.
     private var hasOpened = false
+    /// The first message that was unread when the room opened: the "New" pill sits right above it
+    /// for the rest of the visit.
+    private var firstUnread: String?
+    /// The "New" pill has faded in once; recreated while scrolling, it is simply there.
+    private var hasShownNewPill = false
+    /// The row id of the "New" pill, which is not a message.
+    private static let newPill = "system-new"
     private var pending: (messages: [ChatMessage], newMessageCount: Int)?
     /// Whether the list has landed yet, which it does once it first has messages and its size:
     /// at the first unread message, or at the end.
@@ -129,8 +136,12 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         view.addSubview(collection)
 
         let cell = UICollectionView.CellRegistration<MessageCell, String> { [unowned self] cell, indexPath, id in
-            guard let message = messages[id] else { return }
-            cell.show(AnyView(row(message, at: indexPath.item, isRevealed: revealed.contains(id))), in: self)
+            if id == Self.newPill {
+                cell.show(AnyView(newPill(at: indexPath.item, fadesIn: !hasShownNewPill)), in: self)
+                hasShownNewPill = true
+            } else if let message = messages[id] {
+                cell.show(AnyView(row(message, at: indexPath.item, isRevealed: revealed.contains(id))), in: self)
+            }
             cell.clipsToBounds = false
             cell.contentView.transform = .identity
             cell.contentView.isHidden = false
@@ -175,6 +186,14 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             .padding(.horizontal, Metrics.margin)
     }
 
+    private func newPill(at index: Int, fadesIn: Bool) -> some View {
+        SystemPill("New", compact: true, fadesIn: fadesIn)
+            .accessibilityLabel("New messages")
+            .frame(maxWidth: .infinity)
+            .padding(.top, spacing(before: index))
+            .padding(.horizontal, Metrics.margin)
+    }
+
     private func height(at index: Int, width: CGFloat) -> CGFloat {
         let category = traitCollection.preferredContentSizeCategory
         if width != heightsWidth || category != heightsTextSize {
@@ -182,7 +201,16 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             heightsWidth = width
             heightsTextSize = category
         }
-        guard order.indices.contains(index), let message = messages[order[index]] else { return 0 }
+        guard order.indices.contains(index) else { return 0 }
+        if order[index] == Self.newPill {
+            let key = "\(Self.newPill)|\(spacing(before: index))"
+            if let cached = heights[key] { return cached }
+            sizer.rootView = AnyView(newPill(at: index, fadesIn: false))
+            let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+            heights[key] = measured
+            return measured
+        }
+        guard let message = messages[order[index]] else { return 0 }
         let key = "\(message.id)|\(message.text.hashValue)|\(spacing(before: index))"
         if let cached = heights[key] { return cached }
         sizer.rootView = AnyView(MessageBubble(message: message).padding(.top, spacing(before: index))
@@ -193,8 +221,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     }
 
     private func spacing(before index: Int) -> CGFloat {
-        guard index > 0, index < order.count, let previous = messages[order[index - 1]],
-              let current = messages[order[index]] else { return 0 }
+        guard index > 0, index < order.count else { return 0 }
+        // A pill keeps the space of a new sender on both sides.
+        guard let previous = messages[order[index - 1]], let current = messages[order[index]] else {
+            return Metrics.newSenderSpacing
+        }
         return previous.isOutgoing == current.isOutgoing ? Metrics.sameSenderSpacing : Metrics.newSenderSpacing
     }
 
@@ -253,7 +284,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         let isNewMessage = newMessageCount != self.newMessageCount
         self.newMessageCount = newMessageCount
         messages = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-        order = list.map(\.id)
+        order = withNewPill(list.map(\.id))
         // Messages there when the room opens were seen before, unless unread (below).
         let isOpening = !hasOpened
         hasOpened = true
@@ -274,6 +305,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             let unread = order.filter { messages[$0]?.isOutgoing == false }.suffix(unreadCount)
             waiting.formUnion(unread)
             revealed.subtract(unread)
+            firstUnread = unread.first
+            order = withNewPill(list.map(\.id))
         }
 
         let oldIndex = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
@@ -308,6 +341,14 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     }
 
     // MARK: Unread and new messages
+
+    /// The messages with the "New" pill right above the first one that was unread, while it is there.
+    private func withNewPill(_ ids: [String]) -> [String] {
+        guard let firstUnread, let index = ids.firstIndex(of: firstUnread) else { return ids }
+        var ids = ids
+        ids.insert(Self.newPill, at: index)
+        return ids
+    }
 
     /// Opens the list once it has messages and its size: with the first message that was unread
     /// a little above the bar and the ones after it waiting, or at the end when nothing was unread.
