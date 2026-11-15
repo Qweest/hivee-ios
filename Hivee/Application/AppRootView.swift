@@ -8,7 +8,7 @@ struct AppRootView: View {
     var body: some View {
         RoomNavigation(rooms: rooms.rooms, chatRooms: rooms.chatRooms, addRoom: rooms.addRoom,
                        prepareInvite: rooms.prepareInvite(for:), deleteRoom: rooms.deleteRoom,
-                       messageActions: conversations.actions(for:))
+                       messageActions: conversations.actions(for:), isHomeRevealed: rooms.hasStarted)
             .overlay {
                 if !rooms.hasStarted { StartupCoverView() }
             }

@@ -48,6 +48,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Sending a message | Starts at the composer field's place and size, behind it, and rises into its own place: up on the shared spring, sideways and in size without overshoot | Appears in place at once |
 | “New” pill above the first unread message | Fades in on the gentle spring as the room opens | The same fade |
 | Unread badge appearing and changing | Springs in from nothing on the shared spring; the number rolls to its new value | Fades in and out |
+| Home first appearing after a start | Add, then each ring of rooms outward, a few hundredths of a second apart, pops in place from nothing with a springy overshoot | The field fades in at once |
 | Deleting a room | Its bubble shrinks in place and fades out, then neighbors spring into the gap | The bubble fades out without shrinking; neighbors move with a brief, gentler transition |
 
 Reduce Motion does not remove all visual response. Manual panning still moves the field, and edge shrinking, transparency and sticky Add still respond to it. The soft Add haptic is not disabled by this setting.

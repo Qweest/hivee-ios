@@ -18,6 +18,10 @@ As rooms are added, they form a compact honeycomb around Add.
 
 Rooms close to the center appear at full size. Rooms toward the edges become smaller and more transparent, and the spacing compresses so the field feels continuous. Very small outer rooms are not tappable until the user brings them closer to the center.
 
+### When Home first appears
+
+Each time Hivee starts, Home appears with a ripple once the startup cover lifts: Add pops in first, then the rooms around it, ring by ring outward. Each bubble grows in place from nothing with a slight springy overshoot; it does not travel or fade. Each ring starts a few hundredths of a second after the one inside it, so the whole field settles in about half a second. Rooms panned into view afterwards simply appear. It does not play again when returning from a room, only on the next start. An empty Home pops in Add alone.
+
 ## Creating a room
 
 When the user taps Add:
@@ -88,7 +92,7 @@ If individual saved room records are damaged or duplicated, the app keeps the va
 - **Dark appearance:** the background and room palette adapt; photos remain unchanged.
 - **Larger text:** room circles, emojis, and the plus symbol keep their sizes. Unread badges grow with the text size up to a limit, so they stay inside the bubble's corner. There are no visible room-name labels to enlarge on Home.
 - **VoiceOver:** each room is a button identified by its name and emoji, followed by its unread count (“3 unread messages”) when it has one, with the hint “Opens the room”; Add is identified as “Add room.” Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
-- **Reduce Motion:** new rooms appear without travelling or springing out of Add; automatic panning is immediate; rooms open with the standard navigation instead of zooming out of their bubble; unread badges fade in and out instead of springing. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
+- **Reduce Motion:** the field fades in at once when Home first appears, without the ripple; new rooms appear without travelling or springing out of Add; automatic panning is immediate; rooms open with the standard navigation instead of zooming out of their bubble; unread badges fade in and out instead of springing. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
 
 ## Current limits
 

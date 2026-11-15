@@ -12,6 +12,8 @@ struct RoomNavigation: View {
     let deleteRoom: (UUID) -> Void
     /// Loading, sending and deleting a room's messages.
     let messageActions: (UUID) -> MessageActions
+    /// Whether Home can be seen yet; the running app keeps it under the startup cover at first.
+    var isHomeRevealed = true
     /// The path holds copies of the open rooms, so a room screen keeps its content after the
     /// room's data is deleted, through the zoom back to Home.
     @State private var path: [Room] = []
@@ -30,7 +32,8 @@ struct RoomNavigation: View {
     var body: some View {
         NavigationStack(path: $path) {
             HomeView(rooms: rooms, unreadCounts: chatRooms.unreadCounts, transitionNamespace: roomTransition,
-                     transitionRoomID: transitionRoomID, addRoom: addRoom, openRoom: open)
+                     transitionRoomID: transitionRoomID, addRoom: addRoom, openRoom: open,
+                     isRevealed: isHomeRevealed)
                 .navigationDestination(for: Room.self) { room in
                     destination(for: room)
                 }

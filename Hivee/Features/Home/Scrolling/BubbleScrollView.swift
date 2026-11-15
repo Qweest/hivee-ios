@@ -21,6 +21,7 @@ struct BubbleScrollView: UIViewControllerRepresentable {
     let transitionRoomID: UUID?
     let vanishingRoomIDs: Set<UUID>
     let unreadCounts: [UUID: Int]
+    let intro: HomeIntro
     let reduceMotion: Bool
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
@@ -88,6 +89,7 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
                            transitionRoomID: configuration.transitionRoomID,
                            vanishingRoomIDs: configuration.vanishingRoomIDs,
                            unreadCounts: configuration.unreadCounts,
+                           intro: configuration.intro,
                            reduceMotion: configuration.reduceMotion, addRoom: configuration.addRoom,
                            openRoom: configuration.openRoom)
     }
@@ -98,6 +100,7 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
             || configuration.transitionRoomID != self.configuration.transitionRoomID
             || configuration.vanishingRoomIDs != self.configuration.vanishingRoomIDs
             || configuration.unreadCounts != self.configuration.unreadCounts
+            || configuration.intro != self.configuration.intro
         self.configuration = configuration
         guard isViewLoaded else { return }
         let geometryChanged = updateGeometry()

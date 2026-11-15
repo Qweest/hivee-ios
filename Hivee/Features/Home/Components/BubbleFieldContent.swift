@@ -10,6 +10,7 @@ struct BubbleFieldContent: View {
     let transitionRoomID: UUID?
     let vanishingRoomIDs: Set<UUID>
     let unreadCounts: [UUID: Int]
+    let intro: HomeIntro
     let reduceMotion: Bool
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
@@ -32,6 +33,8 @@ struct BubbleFieldContent: View {
                                    edgeScale: scale,
                                    vanishing: placement.room.map { vanishingRoomIDs.contains($0.id) } ?? false,
                                    unreadCount: placement.room.flatMap { unreadCounts[$0.id] } ?? 0,
+                                   introDelay: intro == .done ? nil : Double(placement.cell.ringFromCenter) * HomeIntro.ringDelay,
+                                   introPlays: intro == .playing,
                                    transitionNamespace: reduceMotion ? nil : transitionNamespace,
                                    reduceMotion: reduceMotion) {
                     if let room = placement.room { openRoom(room) } else { addRoom() }
@@ -59,18 +62,27 @@ private struct EmergingRoomBubble: View {
     /// The room was deleted; the bubble shrinks (or, with Reduce Motion, fades) in place.
     let vanishing: Bool
     let unreadCount: Int
+    /// While Home's intro is not over: how long after it starts this bubble pops in.
+    let introDelay: TimeInterval?
+    let introPlays: Bool
     let transitionNamespace: Namespace.ID?
     let reduceMotion: Bool
     let action: () -> Void
     @State private var arrived: Bool
+    /// Popped in for the intro, or never part of it.
+    @State private var isIntroduced: Bool
 
     init(room: Room?, startsAtAdd: Bool, sourceOffset: CGSize, edgeScale: CGFloat, vanishing: Bool, unreadCount: Int,
+         introDelay: TimeInterval?, introPlays: Bool,
          transitionNamespace: Namespace.ID?, reduceMotion: Bool, action: @escaping () -> Void) {
         self.room = room
         self.sourceOffset = sourceOffset
         self.edgeScale = edgeScale
         self.vanishing = vanishing
         self.unreadCount = unreadCount
+        self.introDelay = introDelay
+        self.introPlays = introPlays
+        _isIntroduced = State(initialValue: introDelay == nil)
         self.transitionNamespace = transitionNamespace
         self.reduceMotion = reduceMotion
         self.action = action
@@ -88,6 +100,14 @@ private struct EmergingRoomBubble: View {
             .scaleEffect(vanishing && !reduceMotion ? 0.01 : 1)
             .opacity(vanishing ? 0 : 1)
             .animation(reduceMotion ? BubbleAppearance.reducedMotion : BubbleAppearance.vanish, value: vanishing)
+            // Launch intro: pops in place from nothing with a bounce (Reduce Motion fades in).
+            .scaleEffect(isIntroduced || reduceMotion ? 1 : 0.01)
+            .opacity(reduceMotion && !isIntroduced ? 0 : 1)
+            .onChange(of: introPlays, initial: true) { _, plays in
+                guard plays, !isIntroduced else { return }
+                let animation = reduceMotion ? BubbleAppearance.reducedMotion : BubbleAppearance.insertionSpring
+                withAnimation(animation.delay(reduceMotion ? 0 : introDelay ?? 0)) { isIntroduced = true }
+            }
             .allowsHitTesting(arrived && !vanishing)
             .accessibilityHidden(vanishing)
             .task {

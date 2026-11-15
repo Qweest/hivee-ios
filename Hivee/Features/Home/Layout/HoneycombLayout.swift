@@ -11,6 +11,8 @@ struct HoneycombCell: Hashable {
     }
 
     var radiusSquared: Int { q * q + q * r + r * r }
+    /// How many steps away from the center cell (Add) this cell is: 1 for its neighbors.
+    var ringFromCenter: Int { (abs(q) + abs(r) + abs(q + r)) / 2 }
     var point: CGPoint {
         CGPoint(x: CGFloat(q) * BubbleMetrics.pitch + CGFloat(r) * BubbleMetrics.pitch / 2,
                 y: CGFloat(r) * BubbleMetrics.pitch * sqrt(3) / 2)
