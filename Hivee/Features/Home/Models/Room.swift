@@ -21,10 +21,17 @@ struct Room: Identifiable, Hashable, Codable {
     /// The longest name a room can be given.
     static let maxNameLength = 40
 
-    /// The same room with a new name or color.
-    func edited(name: String? = nil, paletteIndex: Int? = nil) -> Room {
-        Room(id: id, createdAt: createdAt, name: name ?? self.name, emoji: emoji, photo: photo,
+    /// The same room with a new name, emoji or color.
+    func edited(name: String? = nil, emoji: String? = nil, paletteIndex: Int? = nil) -> Room {
+        Room(id: id, createdAt: createdAt, name: name ?? self.name, emoji: emoji ?? self.emoji, photo: photo,
              paletteIndex: paletteIndex ?? self.paletteIndex)
+    }
+
+    /// The last emoji in typed text, as the room keeps it; nil when there is none, so the room
+    /// keeps its current emoji. Digits, `#` and `*` count as emoji to Unicode but not here, unless
+    /// they are part of an emoji such as a keycap.
+    static func validEmoji(_ text: String) -> String? {
+        text.last { $0.isRoomEmoji }.map(String.init)
     }
 
     /// A typed name as the room keeps it: without spaces or new lines around it and at most
@@ -40,5 +47,15 @@ struct Room: Identifiable, Hashable, Codable {
     static func random(createdAt: Date = Date(), excludingNames: Set<String> = []) -> Room {
         Room(id: UUID(), createdAt: createdAt, name: RoomNameGenerator.random(excluding: excludingNames),
                  emoji: emojis.randomElement()!, paletteIndex: Int.random(in: 0..<8))
+    }
+}
+
+extension Character {
+    /// Whether this is an emoji a room can show: drawn as an emoji by default, or made into one by
+    /// a variation selector, skin tone or joiner.
+    var isRoomEmoji: Bool {
+        let scalars = unicodeScalars
+        guard let first = scalars.first, first.properties.isEmoji else { return false }
+        return first.properties.isEmojiPresentation || scalars.count > 1
     }
 }

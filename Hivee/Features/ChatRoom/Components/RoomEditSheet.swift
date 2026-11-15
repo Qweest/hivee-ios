@@ -12,6 +12,9 @@ struct RoomEditSheet: View {
     /// The name when the sheet opened: the room's name whenever the field holds none. State, so
     /// it is set once: the sheet is rebuilt with the renamed room after every change.
     @State private var openingName: String
+    @State private var emoji: String
+    /// The emoji when the sheet opened: the room's emoji whenever the field holds none.
+    @State private var openingEmoji: String
     /// The form's full height, header included, so the sheet is exactly as tall as its rows.
     @State private var height: CGFloat = Metrics.startHeight
     @Environment(\.dismiss) private var dismiss
@@ -22,6 +25,8 @@ struct RoomEditSheet: View {
         self.update = update
         _name = State(initialValue: room.name)
         _openingName = State(initialValue: room.name)
+        _emoji = State(initialValue: room.emoji)
+        _openingEmoji = State(initialValue: room.emoji)
     }
 
     private enum Metrics {
@@ -43,11 +48,18 @@ struct RoomEditSheet: View {
                 Section {
                     // "Name" and the field in one row, the field taking the whole row so a tap
                     // anywhere in it starts editing. Emptied, it shows the name the room keeps.
-                    LimitedTextField(text: $name, label: "Name", placeholder: openingName, limit: Room.maxNameLength)
+                    RowField(text: $name, label: "Name", placeholder: openingName,
+                             kind: .text(limit: Room.maxNameLength))
                         .frame(maxWidth: .infinity, minHeight: Metrics.nameRow)
                         .listRowInsets(EdgeInsets())
                         .accessibilityLabel("Name")
                         .accessibilityIdentifier("room-name-field")
+                    // Tapping opens the emoji keyboard; the emoji picked replaces the room's.
+                    RowField(text: $emoji, label: "Emoji", placeholder: openingEmoji, kind: .emoji)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.nameRow)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityLabel("Emoji")
+                        .accessibilityIdentifier("room-emoji-field")
                     colors
                 }
             }
@@ -71,6 +83,11 @@ struct RoomEditSheet: View {
         .onChange(of: name) { _, text in
             let next = Room.validName(text) ?? openingName
             if next != room.name { update(room.edited(name: next)) }
+        }
+        // Likewise, an emptied emoji brings back the one it had on opening.
+        .onChange(of: emoji) { _, text in
+            let next = Room.validEmoji(text) ?? openingEmoji
+            if next != room.emoji { update(room.edited(emoji: next)) }
         }
     }
 
@@ -118,20 +135,28 @@ struct RoomEditSheet: View {
     }
 }
 
-/// A system text field that refuses typing or pasting past `limit` characters before the change
-/// is made, so the extra text never shows. SwiftUI's text field has no limit of its own, and
-/// trimming its text afterwards briefly drew the extra letters, or, once the text was already at
-/// the limit, did not reach the field at all. Text still being composed (as with a Japanese
-/// keyboard) is let through and trimmed once it is committed.
-private struct LimitedTextField: UIViewRepresentable {
+/// A form row that is one system text field: its title on the left and the value on the right,
+/// so a tap anywhere in the row starts editing. Changes are checked before they are made, so
+/// refused text never shows:
+/// - `.text(limit:)` refuses typing or pasting past the limit (a paste keeps what fits). SwiftUI's
+///   text field has no limit of its own, and trimming its text afterwards briefly drew the extra
+///   letters, or, once the text was at the limit, did not reach the field at all. Text still being
+///   composed (as with a Japanese keyboard) is let through and trimmed once committed.
+/// - `.emoji` opens on the emoji keyboard, takes only emoji, keeps one: the emoji typed replaces
+///   the one there and editing ends. Deleting empties it.
+private struct RowField: UIViewRepresentable {
+    enum Kind: Equatable {
+        case text(limit: Int)
+        case emoji
+    }
+
     @Binding var text: String
-    /// Shown at the start of the row, before the right-aligned text.
     let label: String
     let placeholder: String
-    let limit: Int
+    let kind: Kind
 
     func makeUIView(context: Context) -> UITextField {
-        let field = RowTextField()
+        let field: RowTextField = kind == .emoji ? EmojiRowTextField() : RowTextField()
         let title = UILabel()
         title.text = label
         title.font = .preferredFont(forTextStyle: .body)
@@ -144,7 +169,7 @@ private struct LimitedTextField: UIViewRepresentable {
         field.font = .preferredFont(forTextStyle: .body)
         field.adjustsFontForContentSizeCategory = true
         field.returnKeyType = .done
-        field.clearButtonMode = .whileEditing
+        field.clearButtonMode = kind == .emoji ? .never : .whileEditing
         field.delegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         field.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -161,28 +186,44 @@ private struct LimitedTextField: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     final class Coordinator: NSObject, UITextFieldDelegate {
-        var parent: LimitedTextField
+        var parent: RowField
 
-        init(parent: LimitedTextField) { self.parent = parent }
+        init(parent: RowField) { self.parent = parent }
 
         func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange,
                        replacementString string: String) -> Bool {
-            guard field.markedTextRange == nil, let current = field.text,
-                  let swiftRange = Range(range, in: current) else { return true }
-            let next = current.replacingCharacters(in: swiftRange, with: string)
-            if next.count <= parent.limit { return true }
-            // Too long: a paste keeps what fits; a typed letter is simply refused.
-            let room = parent.limit - (current.count - current[swiftRange].count)
-            guard room > 0, let target = field.textRange(for: range) else { return false }
-            field.replace(target, withText: String(string.prefix(room)))
-            changed(field)
-            return false
+            switch parent.kind {
+            case .emoji:
+                // Deleting empties it, wherever the (hidden) cursor is; an emoji replaces what is
+                // there; anything else is refused.
+                if string.isEmpty {
+                    field.text = ""
+                    changed(field)
+                    return false
+                }
+                guard let emoji = Room.validEmoji(string) else { return false }
+                field.text = emoji
+                changed(field)
+                field.resignFirstResponder()
+                return false
+            case .text(let limit):
+                guard field.markedTextRange == nil, let current = field.text,
+                      let swiftRange = Range(range, in: current) else { return true }
+                let next = current.replacingCharacters(in: swiftRange, with: string)
+                if next.count <= limit { return true }
+                // Too long: a paste keeps what fits; a typed letter is simply refused.
+                let room = limit - (current.count - current[swiftRange].count)
+                guard room > 0, let target = field.textRange(for: range) else { return false }
+                field.replace(target, withText: String(string.prefix(room)))
+                changed(field)
+                return false
+            }
         }
 
         @objc func changed(_ field: UITextField) {
             var text = field.text ?? ""
-            if field.markedTextRange == nil, text.count > parent.limit {
-                text = String(text.prefix(parent.limit))
+            if case .text(let limit) = parent.kind, field.markedTextRange == nil, text.count > limit {
+                text = String(text.prefix(limit))
                 field.text = text
             }
             parent.text = text
@@ -197,7 +238,7 @@ private struct LimitedTextField: UIViewRepresentable {
 
 /// A text field filling its form row, with the row's title as its left view: the title and text
 /// sit where a form row's own content would, and taps anywhere in the row land on the field.
-private final class RowTextField: UITextField {
+private class RowTextField: UITextField {
     /// The row's own margins, moved inside the field; and the gap between the title and the text.
     private static let insets = UIEdgeInsets(top: 0, left: 20, bottom: 0, right: 20)
     private static let titleGap: CGFloat = 12
@@ -224,6 +265,27 @@ private final class RowTextField: UITextField {
         rect.size.width -= start - rect.minX
         rect.origin.x = start
         return rect
+    }
+}
+
+/// A row field that asks for the emoji keyboard. iOS has no emoji-only keyboard type; naming the
+/// emoji input mode as the field's preferred one opens it when it is enabled, and otherwise the
+/// usual keyboard, where the globe key reaches it. No caret: the field only ever holds one emoji.
+private final class EmojiRowTextField: RowTextField {
+    override var textInputContextIdentifier: String? { "" }
+
+    override var textInputMode: UITextInputMode? {
+        UITextInputMode.activeInputModes.first { $0.primaryLanguage == "emoji" } ?? super.textInputMode
+    }
+
+    override func caretRect(for position: UITextPosition) -> CGRect { .zero }
+
+    /// Backspace clears the emoji wherever the hidden cursor is; with the cursor before the emoji
+    /// there would otherwise be nothing to delete.
+    override func deleteBackward() {
+        guard hasText else { return }
+        text = ""
+        sendActions(for: .editingChanged)
     }
 }
 
