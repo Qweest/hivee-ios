@@ -113,7 +113,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         static let margin: CGFloat = 12
         static let sameSenderSpacing: CGFloat = 2
         /// The same sender again after a pause: more than a quick follow-up, less than a reply.
-        static let pauseSpacing: CGFloat = 4
+        static let pauseSpacing: CGFloat = 6
         /// How long after the previous message a follow-up from the same sender still counts as
         /// part of the same burst.
         static let burst: TimeInterval = 60
@@ -208,7 +208,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private func row(_ message: ChatMessage, at index: Int, isRevealed: Bool) -> some View {
         MessageBubble(message: message, retry: { [weak self] in self?.retry(message) },
                       delete: { [weak self] in self?.beginDelete(message) },
-                      isRevealed: isRevealed, launchFrom: launchSource(for: message))
+                      isRevealed: isRevealed, hasTail: endsRun(at: index), launchFrom: launchSource(for: message))
             .id(message.id)
             .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin)
@@ -275,6 +275,12 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // Measured from the message just before, so a long run of quick messages stays together.
         let isBurst = current.date.timeIntervalSince(previous.date) < Metrics.burst
         return isBurst ? Metrics.sameSenderSpacing : Metrics.pauseSpacing
+    }
+
+    /// Whether the message at `index` is the last of a quick run from its sender: nothing quick
+    /// from the same sender follows it, so it has the tail.
+    private func endsRun(at index: Int) -> Bool {
+        index + 1 >= order.count || spacing(before: index + 1) != Metrics.sameSenderSpacing
     }
 
     private func launchSource(for message: ChatMessage) -> ComposerField? {
@@ -372,13 +378,16 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         let oldIndex = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
         let removed = !Set(oldOrder).isSubset(of: order)
         let added = order.contains { oldIndex[$0] == nil }
-        // Rows whose message changed, or whose neighbor above changed or got a new time once
-        // stored (their spacing depends on it).
+        // Rows whose message changed, or whose neighbor above or below changed or got a new time
+        // once stored: the spacing depends on the one above, the tail on the one below.
         let reconfigure = order.enumerated().compactMap { index, id -> String? in
             guard let old = oldIndex[id] else { return nil }
             let above = index > 0 ? order[index - 1] : nil
-            let neighborChanged = above != (old > 0 ? oldOrder[old - 1] : nil)
-                || above.map { messages[$0]?.date != oldMessages[$0]?.date } == true
+            let below = index + 1 < order.count ? order[index + 1] : nil
+            let oldBelow = old + 1 < oldOrder.count ? oldOrder[old + 1] : nil
+            let retimed = { (id: String?) in id.map { self.messages[$0]?.date != oldMessages[$0]?.date } == true }
+            let neighborChanged = above != (old > 0 ? oldOrder[old - 1] : nil) || below != oldBelow
+                || retimed(above) || retimed(below)
             return messages[id] != oldMessages[id] || neighborChanged ? id : nil
         }
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()

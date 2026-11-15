@@ -4,7 +4,7 @@ Messages are the conversation inside a connected [chat room](chat-room.md): plai
 
 ## Appearance
 
-Each message is a solid rounded bubble, not glass, with no tail.
+Each message is a solid rounded bubble, not glass. The last message of each quick run from one sender has a small tail at its bottom corner on the sender's side: the side edge flares out into a soft point level with the bubble's bottom, and its underside curls back into the bottom edge. A run ends where the other person writes, where the same sender pauses for a minute or more, at a day's date, or at the newest message, so a burst of quick messages shows a single tail under its last one. When a quick follow-up arrives, the tail moves down to it at once, without animating. The tail reaches a little into the margin beside the bubble but never below it, so it takes no space of its own and nothing moves. It is part of the bubble's outline, so it travels with a message that is sent or pops in, takes the red wash of a failed message, and is part of the shape the long-press menu lifts.
 
 - **Your messages** sit on the right, in the app's accent color (currently system blue) with white text.
 - **The other person's messages** sit on the left, white with dark text in light appearance, and dark gray with light text in dark appearance.

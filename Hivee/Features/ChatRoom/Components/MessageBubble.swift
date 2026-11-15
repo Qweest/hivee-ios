@@ -3,7 +3,9 @@ import SwiftUI
 import UIKit
 
 /// One message: the user's own on the right in the accent color, the other person's on the left
-/// in white, or a dark gray in dark appearance. A message that failed to send is washed with red from the bottom.
+/// in white, or a dark gray in dark appearance. The last message of a quick run from one sender has
+/// a tail at its bottom corner on the sender's side. A message that failed to send is washed with
+/// red from the bottom.
 /// Long-pressing opens the native menu: Copy, Retry for a failed message, and Delete.
 ///
 /// A message just sent from the composer starts as the field: on its first frame it is drawn over
@@ -26,15 +28,18 @@ struct MessageBubble: View {
     /// False while a message from the other person waits to be seen: it is drawn small and off
     /// to the left, and pops into place when the list sets it to true.
     let isRevealed: Bool
+    /// Whether it ends a quick run from its sender, so it has the tail.
+    let hasTail: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
-         isRevealed: Bool = true, launchFrom field: ComposerField? = nil) {
+         isRevealed: Bool = true, hasTail: Bool = true, launchFrom field: ComposerField? = nil) {
         self.message = message
         self.retry = retry
         self.delete = delete
         _launchSource = State(initialValue: field)
         self.isRevealed = isRevealed
+        self.hasTail = hasTail
     }
 
     /// Where the bubble starts relative to its place: how far away, how much bigger, and the
@@ -60,8 +65,12 @@ struct MessageBubble: View {
         static let popScale: CGFloat = 0.4
     }
 
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
+    private var shape: BubbleShape {
+        BubbleShape(grow: .zero, cornerRadius: Metrics.cornerRadius, tail: tail)
+    }
+
+    private var tail: BubbleShape.Tail {
+        hasTail ? (message.isOutgoing ? .trailing : .leading) : .none
     }
 
     var body: some View {
@@ -80,7 +89,8 @@ struct MessageBubble: View {
             .padding(Metrics.insets)
             .background {
                 BubbleShape(grow: atField && !isResized ? launch!.grow : .zero,
-                            cornerRadius: atField && !isResized ? launch!.cornerRadius : Metrics.cornerRadius)
+                            cornerRadius: atField && !isResized ? launch!.cornerRadius : Metrics.cornerRadius,
+                            tail: tail)
                     .fill(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
             }
             .overlay {
@@ -159,10 +169,27 @@ struct MessageBubble: View {
     }
 }
 
-/// The bubble's rounded shape, drawn larger than its frame while it is still the field's size.
+/// The bubble's rounded shape, drawn larger than its frame while it is still the field's size,
+/// optionally with a tail: a small hook at one bottom corner that flares out past the side, its
+/// tip level with the bottom, and curls back into the corner's own rounding. The tail is drawn
+/// over the plain rounded shape, so the other corners are exactly those of a bubble without one.
+/// It stays within the bubble's height and only reaches into the margin beside it.
 private struct BubbleShape: Shape {
+    enum Tail { case none, leading, trailing }
+
     var grow: CGSize
     var cornerRadius: CGFloat
+    var tail: Tail = .none
+
+    private enum Metrics {
+        /// How far the tip reaches past the bubble's side.
+        static let reach: CGFloat = 5
+        /// How far up the side and in along the bottom the tail replaces the rounded corner,
+        /// starting and ending on the straight edges so it joins them smoothly.
+        static let span: CGFloat = 28
+        /// How high the underside curls up between the tip and the bottom edge.
+        static let curl: CGFloat = 3.5
+    }
 
     var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
         get { AnimatablePair(AnimatablePair(grow.width, grow.height), cornerRadius) }
@@ -173,8 +200,35 @@ private struct BubbleShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width + grow.width, height: rect.height + grow.height))
+        let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width + grow.width, height: rect.height + grow.height)
+        let path = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: body)
+        guard tail != .none else { return path }
+        // Drawn at the bottom-trailing corner; mirrored for the leading one. It covers the whole
+        // corner, so its own outline replaces the corner's rounding there.
+        let side = body.maxX, bottom = body.maxY
+        // A one-line bubble is barely taller than its two corners: the tail then starts halfway up,
+        // below the top corner's rounding.
+        let rise = min(Metrics.span, body.height / 2), run = min(Metrics.span, body.width / 2)
+        var hook = Path()
+        hook.move(to: CGPoint(x: side, y: bottom - rise))
+        // Straight down the side, flaring out to the tip.
+        hook.addCurve(to: CGPoint(x: side + Metrics.reach, y: bottom),
+                      control1: CGPoint(x: side, y: bottom - rise * 0.45),
+                      control2: CGPoint(x: side + 1, y: bottom - 2))
+        // Back under: curling up a little, then settling onto the bottom edge.
+        hook.addCurve(to: CGPoint(x: side - run, y: bottom),
+                      control1: CGPoint(x: side - 2, y: bottom - Metrics.curl),
+                      control2: CGPoint(x: side - run * 0.5, y: bottom))
+        // Closed inside the body, which covers the rest.
+        hook.addLine(to: CGPoint(x: side - run, y: bottom - rise))
+        hook.closeSubpath()
+        if tail == .leading {
+            hook = hook.applying(CGAffineTransform(translationX: body.midX, y: 0).scaledBy(x: -1, y: 1)
+                .translatedBy(x: -body.midX, y: 0))
+        }
+        // A true union: mirroring reverses the hook's direction, and simply adding it would then
+        // cut it out of the body where they overlap.
+        return path.union(hook)
     }
 }
 
@@ -217,9 +271,10 @@ private let previewDate = Date(timeIntervalSince1970: 1_794_564_000)
 
 private struct BubblesPreview: View {
     var body: some View {
+        // A quick run of the user's own ends in one tail; the others each end their own run.
         VStack(spacing: 8) {
             MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "Hey! Are we still on for tonight?", date: previewDate))
-            MessageBubble(message: .stored(itemID: 2, isOutgoing: true, text: "Yes 🙌", date: previewDate))
+            MessageBubble(message: .stored(itemID: 2, isOutgoing: true, text: "Yes 🙌", date: previewDate), hasTail: false)
             MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
             MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true))
         }
