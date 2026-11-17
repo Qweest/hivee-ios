@@ -27,13 +27,6 @@ struct Room: Identifiable, Hashable, Codable {
              paletteIndex: paletteIndex ?? self.paletteIndex)
     }
 
-    /// The last emoji in typed text, as the room keeps it; nil when there is none, so the room
-    /// keeps its current emoji. Digits, `#` and `*` count as emoji to Unicode but not here, unless
-    /// they are part of an emoji such as a keycap.
-    static func validEmoji(_ text: String) -> String? {
-        text.last { $0.isRoomEmoji }.map(String.init)
-    }
-
     /// A typed name as the room keeps it: without spaces or new lines around it and at most
     /// `maxNameLength` characters; nil when nothing is left, so the room keeps its current name.
     static func validName(_ text: String) -> String? {

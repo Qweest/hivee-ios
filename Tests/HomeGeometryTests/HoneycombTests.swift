@@ -25,17 +25,7 @@ final class HoneycombTests: XCTestCase {
         XCTAssertEqual(edited.createdAt, rooms[3].createdAt)
     }
 
-    func testRoomEmojiTakesTheLastEmojiTyped() {
-        XCTAssertEqual(Room.validEmoji("🐳"), "🐳")
-        XCTAssertEqual(Room.validEmoji("🐳🦊"), "🦊")
-        XCTAssertEqual(Room.validEmoji("a🍋b"), "🍋")
-        XCTAssertEqual(Room.validEmoji("👍🏽"), "👍🏽")
-        XCTAssertEqual(Room.validEmoji("👩‍💻"), "👩‍💻")
-        XCTAssertEqual(Room.validEmoji("❤️"), "❤️")
-        XCTAssertEqual(Room.validEmoji("🇺🇦"), "🇺🇦")
-        XCTAssertEqual(Room.validEmoji("1️⃣"), "1️⃣")
-        XCTAssertNil(Room.validEmoji(""))
-        XCTAssertNil(Room.validEmoji("abc 123 #*"))
+    func testRoomEmojiCanBeChanged() {
         XCTAssertEqual(Room.fixtures(count: 1)[0].edited(emoji: "🦊").emoji, "🦊")
     }
 

@@ -39,3 +39,23 @@ final class EmojiCatalogTests: XCTestCase {
         for _ in 0..<50 { XCTAssertTrue(pool.contains(Room.random().emoji)) }
     }
 }
+
+final class EmojiPickerCategoryTests: XCTestCase {
+    func testCategoriesHoldEveryEmojiOnceInKeyboardOrder() {
+        let categories = EmojiCatalog.categories
+        XCTAssertEqual(categories.map(\.name), ["Smileys & People", "Animals & Nature", "Food & Drink", "Activities",
+                                                "Travel & Places", "Objects", "Symbols", "Flags"])
+        let emoji = categories.flatMap(\.entries).map(\.emoji)
+        XCTAssertEqual(emoji.count, EmojiCatalog.all.count)
+        XCTAssertEqual(Set(emoji), Set(EmojiCatalog.all.map(\.emoji)))
+        XCTAssertTrue(categories.allSatisfy { !$0.entries.isEmpty })
+        XCTAssertEqual(categories.first?.entries.first?.emoji, "😀")
+    }
+
+    func testCategoryOfAnEmoji() {
+        XCTAssertEqual(EmojiCatalog.category(of: "🦊")?.name, "Animals & Nature")
+        XCTAssertEqual(EmojiCatalog.category(of: "👋")?.name, "Smileys & People")
+        XCTAssertEqual(EmojiCatalog.category(of: "⚽")?.name, "Activities")
+        XCTAssertNil(EmojiCatalog.category(of: "a"))
+    }
+}

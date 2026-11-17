@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(name: "HiveeUITests", platforms: [.macOS(.v13)], targets: [
     .target(name: "RoomBubbleGeometry", path: "Hivee/Features/Home",
             exclude: ["Components", "Scrolling", "HomeView.swift", "Models/RoomBubbleStore.swift", "Support/BubbleAppearance.swift"],
-            sources: ["Models/Room.swift", "Models/RoomFixtures.swift", "Models/EmojiCatalog.swift", "Models/EmojiCatalog+Rooms.swift", "Models/RoomNameGenerator.swift", "Layout/HoneycombLayout.swift", "Support/BubbleMetrics.swift"]),
+            sources: ["Models/Room.swift", "Models/RoomFixtures.swift", "Models/EmojiCatalog.swift", "Models/EmojiCatalog+Rooms.swift", "Models/EmojiCatalog+Picker.swift", "Models/RoomNameGenerator.swift", "Layout/HoneycombLayout.swift", "Support/BubbleMetrics.swift"]),
     .testTarget(name: "HomeGeometryTests", dependencies: ["RoomBubbleGeometry"], path: "Tests/HomeGeometryTests"),
     .target(name: "ChatRoomCore", path: "Hivee/Features/ChatRoom",
             exclude: ["ChatRoomView.swift", "Components"],
