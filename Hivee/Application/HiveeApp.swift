@@ -26,7 +26,10 @@ struct HiveeApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { engine.setActive(true) }
-                    else if phase == .background { engine.setActive(false) }
+                    else if phase == .background {
+                        rooms.saveNow()
+                        engine.setActive(false)
+                    }
                 }
 #else
             Text("Hivee UI is currently available on iOS.")

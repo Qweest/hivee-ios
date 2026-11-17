@@ -1,10 +1,15 @@
 #if os(iOS)
 import SwiftUI
 
-/// The room's color, scattered with its emoji at random sizes, softly blurred.
-struct RoomBackground: View {
+/// The room's color, scattered with its emoji at random sizes, softly blurred. Compared by what it
+/// draws, so renaming the room, letter by letter, does not redraw the blurred emoji.
+struct RoomBackground: View, Equatable {
     let room: Room
     @Environment(\.colorScheme) private var colorScheme
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.room.id == rhs.room.id && lhs.room.emoji == rhs.room.emoji && lhs.room.paletteIndex == rhs.room.paletteIndex
+    }
 
     private enum Appearance {
         static let emojiOpacity = 0.45

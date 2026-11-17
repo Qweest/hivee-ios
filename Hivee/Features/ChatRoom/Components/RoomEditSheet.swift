@@ -17,10 +17,11 @@ struct RoomEditSheet: View {
     @State private var open: Panel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The row values' sizes at the standard text size, growing with it: the emoji and the color
     /// dot are drawn about the same size, so the Emoji and Color rows look alike.
-    @ScaledMetric(relativeTo: .body) private var valueEmoji: CGFloat = 32
-    @ScaledMetric(relativeTo: .body) private var valueDot: CGFloat = 28
+    @ScaledMetric(relativeTo: .body) private var valueEmoji: CGFloat = Metrics.valueEmoji
+    @ScaledMetric(relativeTo: .body) private var valueDot: CGFloat = Metrics.valueDot
     @Environment(\.colorScheme) private var colorScheme
 
     private enum Panel: String {
@@ -39,6 +40,20 @@ struct RoomEditSheet: View {
         /// The name row's height at the standard text size; the field fills it, so the whole row
         /// takes taps. It grows with larger text.
         static let nameRow: CGFloat = 48
+        static let valueEmoji: CGFloat = 32
+        static let valueDot: CGFloat = 28
+        /// How far each value reaches above and below the row's text at the standard text size.
+        /// The values give that much back, so at the standard size the rows keep their text's
+        /// height; at larger sizes they still grow with the values, which never reach the rows
+        /// next to them.
+        static let emojiOverhang = overhang(UIFont.systemFont(ofSize: valueEmoji).lineHeight)
+        static let dotOverhang = overhang(valueDot)
+
+        private static func overhang(_ height: CGFloat) -> CGFloat {
+            let body = UIFont.preferredFont(forTextStyle: .body,
+                                            compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
+            return max(0, (height - body.lineHeight) / 2)
+        }
         static let dotOutline: CGFloat = 0.35
         static let dotGap: CGFloat = 8
         static let swatch: CGFloat = 44
@@ -114,7 +129,7 @@ struct RoomEditSheet: View {
             Text(room.emoji)
                 .font(.system(size: valueEmoji))
                 .fixedSize()
-                .rowValueHeight()
+                .padding(.vertical, -Metrics.emojiOverhang)
         }
         .accessibilityIdentifier("room-emoji-row")
     }
@@ -125,17 +140,27 @@ struct RoomEditSheet: View {
                            @ViewBuilder content: () -> some View) -> some View {
         let isOpen = open == picker
         return Button {
-            if !isOpen {
-                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-            }
+            if !isOpen { endTyping() }
             withAnimation(Motion.spring(reduceMotion: reduceMotion)) { open = isOpen ? nil : picker }
         } label: {
-            HStack(spacing: Metrics.dotGap) {
-                Text(title)
-                    .foregroundStyle(.primary)
-                Spacer()
-                content()
+            // At accessibility text sizes the value goes under the title, as in Settings, rather
+            // than squeezing both onto one line and breaking their words.
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: Metrics.dotGap) {
+                        Text(title)
+                        HStack(spacing: Metrics.dotGap) { content() }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(spacing: Metrics.dotGap) {
+                        Text(title)
+                        Spacer()
+                        content()
+                    }
+                }
             }
+            .foregroundStyle(.primary)
             .contentShape(.rect)
         }
         // The default style in a form: the row highlights while pressed, as in Settings. It tints
@@ -150,7 +175,7 @@ struct RoomEditSheet: View {
 
     /// "Color" with the room's color as a dot and its name, which is tinted while the colors show.
     private var colorRow: some View {
-        let index = room.paletteIndex % BubbleAppearance.hues.count
+        let index = colorIndex
         return pickerRow(.colors, title: "Color", value: BubbleAppearance.colorNames[index], hint: "colors") {
             dot(index)
             Text(BubbleAppearance.colorNames[index])
@@ -166,7 +191,7 @@ struct RoomEditSheet: View {
             .fill(BubbleAppearance.color(index: index, dark: colorScheme == .dark))
             .overlay { Circle().strokeBorder(Color.primary.opacity(Metrics.dotOutline), lineWidth: 1) }
             .frame(width: valueDot, height: valueDot)
-            .rowValueHeight()
+            .padding(.vertical, -Metrics.dotOverhang)
     }
 
     /// The room colors as a grid of circles spread across the row, the way Reminders shows list
@@ -198,7 +223,7 @@ struct RoomEditSheet: View {
     }
 
     private func swatch(_ index: Int) -> some View {
-        let isSelected = room.paletteIndex % BubbleAppearance.hues.count == index
+        let isSelected = colorIndex == index
         return Button {
             update(room.edited(paletteIndex: index))
         } label: {
@@ -219,110 +244,17 @@ struct RoomEditSheet: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
+    /// The room's color as a place in the palette.
+    private var colorIndex: Int { room.paletteIndex % BubbleAppearance.hues.count }
+
+    /// Closes the keyboard: the name field is a UIKit field, outside SwiftUI's focus.
+    private func endTyping() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
     private func closePicker() {
         guard open != nil else { return }
         withAnimation(Motion.spring(reduceMotion: reduceMotion)) { open = nil }
-    }
-}
-
-/// A form row that is one system text field, so a tap anywhere in the row starts editing. Typing
-/// or pasting past the limit is refused before it shows (a paste keeps what fits): SwiftUI's text
-/// field has no limit of its own, and trimming its text afterwards briefly drew the extra letters,
-/// or, once the text was at the limit, did not reach the field at all. Text still being composed
-/// (as with a Japanese keyboard) is let through and trimmed once committed.
-private struct RowField: UIViewRepresentable {
-    @Binding var text: String
-    let placeholder: String
-    let limit: Int
-    /// Editing started.
-    var began: () -> Void = {}
-
-    func makeUIView(context: Context) -> UITextField {
-        let field = RowTextField()
-        field.font = .preferredFont(forTextStyle: .body)
-        field.adjustsFontForContentSizeCategory = true
-        field.returnKeyType = .done
-        field.clearButtonMode = .whileEditing
-        field.delegate = context.coordinator
-        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
-        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return field
-    }
-
-    func updateUIView(_ field: UITextField, context: Context) {
-        context.coordinator.parent = self
-        if field.text != text { field.text = text }
-        field.placeholder = placeholder
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
-
-    final class Coordinator: NSObject, UITextFieldDelegate {
-        var parent: RowField
-
-        init(parent: RowField) { self.parent = parent }
-
-        func textField(_ field: UITextField, shouldChangeCharactersIn range: NSRange,
-                       replacementString string: String) -> Bool {
-            let limit = parent.limit
-            guard field.markedTextRange == nil, let current = field.text,
-                  let swiftRange = Range(range, in: current) else { return true }
-            let next = current.replacingCharacters(in: swiftRange, with: string)
-            if next.count <= limit { return true }
-            // Too long: a paste keeps what fits; a typed letter is simply refused.
-            let room = limit - (current.count - current[swiftRange].count)
-            guard room > 0, let target = field.textRange(for: range) else { return false }
-            field.replace(target, withText: String(string.prefix(room)))
-            changed(field)
-            return false
-        }
-
-        @objc func changed(_ field: UITextField) {
-            var text = field.text ?? ""
-            if field.markedTextRange == nil, text.count > parent.limit {
-                text = String(text.prefix(parent.limit))
-                field.text = text
-            }
-            parent.text = text
-        }
-
-        func textFieldDidBeginEditing(_ field: UITextField) {
-            parent.began()
-        }
-
-        func textFieldShouldReturn(_ field: UITextField) -> Bool {
-            field.resignFirstResponder()
-            return true
-        }
-    }
-}
-
-/// A text field filling its form row: the text sits where a form row's own content would, and
-/// taps anywhere in the row land on the field.
-private final class RowTextField: UITextField {
-    /// The row's own margins, moved inside the field.
-    private static let insets = UIEdgeInsets(top: 0, left: 20, bottom: 0, right: 20)
-
-    override func textRect(forBounds bounds: CGRect) -> CGRect { super.textRect(forBounds: bounds.inset(by: Self.insets)) }
-    override func editingRect(forBounds bounds: CGRect) -> CGRect { super.editingRect(forBounds: bounds.inset(by: Self.insets)) }
-    override func placeholderRect(forBounds bounds: CGRect) -> CGRect { super.placeholderRect(forBounds: bounds.inset(by: Self.insets)) }
-    override func clearButtonRect(forBounds bounds: CGRect) -> CGRect { super.clearButtonRect(forBounds: bounds.inset(by: Self.insets)) }
-}
-
-private extension View {
-    /// Takes no height in the row, so a value drawn larger than the row's text (the emoji, the color
-    /// dot) does not make the row taller; it is still as wide as it is drawn.
-    func rowValueHeight() -> some View {
-        frame(height: 0)
-    }
-}
-
-private extension UITextField {
-    func textRange(for range: NSRange) -> UITextRange? {
-        guard let start = position(from: beginningOfDocument, offset: range.location),
-              let end = position(from: start, offset: range.length) else { return nil }
-        return textRange(from: start, to: end)
     }
 }
 

@@ -56,7 +56,7 @@ struct ChatRoomView: View {
             .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
             .allowsHitTesting(!isConnected)
         }
-        .background { RoomBackground(room: room) }
+        .background { RoomBackground(room: room).equatable() }
         .navigationTitle(room.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -44,6 +44,9 @@ final class RoomService: ObservableObject {
     private let archive = ProtectedArchive(name: "rooms")
     private var records: [SavedRoom]
     private var needsSave = false
+    /// A save waiting for edits to pause, so typing a name does not write every room per letter.
+    private var pendingSave: Task<Void, Never>?
+    private static let editSaveDelay: Duration = .milliseconds(600)
     /// One engine connection being made at a time per room (an invite or a join), shared by
     /// every caller and by a deletion that races it.
     private var connecting: [UUID: Task<RoomConnection?, Never>] = [:]
@@ -75,12 +78,24 @@ final class RoomService: ObservableObject {
         save()
     }
 
-    /// A new name or color for a room, shown at once and saved in the background. Local only:
-    /// the other person's room keeps its own.
+    /// A new name, emoji or color for a room, shown at once and saved in the background once
+    /// edits pause (a name is typed letter by letter). Local only: the other person's room keeps
+    /// its own.
     func updateRoom(_ room: Room) {
         guard let index = records.firstIndex(where: { $0.room.id == room.id }), records[index].room != room else { return }
         records[index].room = room
         rooms.updateRoom(room)
+        pendingSave?.cancel()
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: Self.editSaveDelay)
+            guard !Task.isCancelled else { return }
+            self?.save()
+        }
+    }
+
+    /// Writes an edit still waiting for its pause, as the app leaves the screen.
+    func saveNow() {
+        guard pendingSave != nil else { return }
         save()
     }
 
@@ -302,6 +317,8 @@ final class RoomService: ObservableObject {
     }
 
     private func save() {
+        pendingSave?.cancel()
+        pendingSave = nil
         // The room is already on screen; the write happens in the background. On failure the
         // rooms stay in memory and the next save or activation tries again. Completions arrive
         // in save order, so the latest snapshot decides whether a retry is needed.
