@@ -1,23 +1,25 @@
 #if os(iOS)
 import SwiftUI
 
-/// Every emoji in a grid that scrolls sideways, the way the emoji keyboard shows them: grouped by
-/// category, each group headed by its name, with a bar of category symbols underneath. Tapping a
-/// symbol jumps to its category, and the bar follows the scrolling. The selected emoji is ringed;
-/// tapping another picks it.
+/// Every emoji in a grid that scrolls sideways, the way the emoji keyboard shows them, sorted into
+/// categories: the current category's name above the grid, and a bar of category symbols beneath
+/// it. Tapping a symbol jumps to its category, and the name and bar follow the scrolling. The
+/// selected emoji is ringed; tapping another picks it.
 struct EmojiPicker: View {
     let selected: String
     let pick: (String) -> Void
     @State private var scroll = ScrollPosition()
-    /// The category at the start of the visible grid.
-    @State private var current = EmojiCatalog.categories[0].id
+    /// The category at the start of the visible grid, as an index into `categories`.
+    @State private var current = 0
     /// The category a tap on the bar is sliding to: the bar shows it at once and ignores the
     /// categories scrolled past on the way, or one the grid cannot bring all the way to the edge.
-    @State private var jump: String?
+    @State private var jump: Int?
+    /// The latest `pick`, for the cells: they are compared by the selected emoji alone, so they
+    /// keep the action they were built with, which holds the room as it was then.
+    @State private var action = PickAction()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Metrics {
-        static let rows = 5
+    fileprivate enum Metrics {
         static let cell: CGFloat = 40
         /// Emoji keep their size at every text size, like the room's emoji elsewhere: larger ones
         /// would leave room for too few.
@@ -32,40 +34,14 @@ struct EmojiPicker: View {
         static var column: CGFloat { cell + spacing }
     }
 
-    /// One place in the grid: an emoji, or an empty cell that ends a category's last column or
-    /// leaves a blank column between categories.
-    private struct Slot: Identifiable {
-        let id: Int
-        let entry: EmojiCatalog.Entry?
-    }
-
     private static let categories = EmojiCatalog.categories
-
-    /// Every category in one grid of identical columns: each filled out to whole columns, then a
-    /// blank column. The grid only builds the columns on screen and estimates the rest from them;
-    /// with every column alike the estimate is exact, so a computed offset always lands where it
-    /// should. (Separate grids per category in a lazy stack were estimated from whichever ones
-    /// were built, so jumps landed short, long, or moved back as more were built.)
-    private static let layout: (slots: [Slot], startColumns: [Int]) = {
-        var slots: [Slot] = []
-        var starts: [Int] = []
-        for category in categories {
-            starts.append(slots.count / Metrics.rows)
-            for entry in category.entries { slots.append(Slot(id: slots.count, entry: entry)) }
-            let filled = (slots.count + Metrics.rows - 1) / Metrics.rows * Metrics.rows + Metrics.rows
-            while slots.count < filled { slots.append(Slot(id: slots.count, entry: nil)) }
-        }
-        return (slots, starts)
-    }()
-
-    private static func start(of index: Int) -> CGFloat {
-        CGFloat(layout.startColumns[index]) * Metrics.column
-    }
+    private static let layout = EmojiCatalog.pickerGrid
 
     var body: some View {
+        let _ = action.update(pick)
         VStack(alignment: .leading, spacing: 0) {
             // The current category's name stays put while its emoji scroll, as on the keyboard.
-            Text(Self.categories.first { $0.id == current }?.name ?? "")
+            Text(Self.categories[current].name)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -80,33 +56,24 @@ struct EmojiPicker: View {
 
     private var grid: some View {
         ScrollView(.horizontal) {
-            LazyHGrid(rows: Array(repeating: GridItem(.fixed(Metrics.cell), spacing: Metrics.spacing), count: Metrics.rows),
-                      spacing: Metrics.spacing) {
-                ForEach(Self.layout.slots) { slot in
-                    if let entry = slot.entry {
-                        cell(entry)
-                    } else {
-                        Color.clear.frame(width: Metrics.cell, height: Metrics.cell)
-                    }
-                }
-            }
-            .padding(.vertical, Metrics.spacing * 2)
+            // Its own view, compared by the selected emoji alone, so a new current category redraws
+            // only the name and the bar, not the grid.
+            EmojiCells(selected: selected, action: action)
+                .equatable()
+                .padding(.vertical, Metrics.spacing * 2)
         }
         .scrollIndicators(.hidden)
         .scrollPosition($scroll)
         .contentMargins(.horizontal, Metrics.margin, for: .scrollContent)
         // The bar follows the category at the grid's leading edge, or the last one once the grid
-        // is scrolled to its end.
-        .onScrollGeometryChange(for: Edge.self) { geometry in
-            let leading = geometry.contentOffset.x + geometry.contentInsets.leading
+        // is scrolled to its end. Reduced to the category, so the action runs only when it changes.
+        .onScrollGeometryChange(for: Int.self) { geometry in
             let end = geometry.contentSize.width + geometry.contentInsets.trailing - geometry.containerSize.width
-            return Edge(leading: leading, atEnd: geometry.contentOffset.x >= end - 1)
-        } action: { _, edge in
-            guard jump == nil else { return }
-            let index = edge.atEnd ? Self.categories.count - 1
-                : Self.categories.indices.last { Self.start(of: $0) <= edge.leading + Metrics.column / 2 } ?? 0
-            let id = Self.categories[index].id
-            if id != current { current = id }
+            if geometry.contentOffset.x >= end - 1 { return Self.categories.count - 1 }
+            let leading = geometry.contentOffset.x + geometry.contentInsets.leading
+            return Self.layout.category(atColumn: Int((leading / Metrics.column).rounded()))
+        } action: { _, category in
+            if jump == nil, category != current { current = category }
         }
         // A jump ends when the grid comes to rest, or when the user takes over.
         .onScrollPhaseChange { _, phase in
@@ -114,51 +81,24 @@ struct EmojiPicker: View {
         }
     }
 
-    private struct Edge: Equatable {
-        let leading: CGFloat
-        let atEnd: Bool
-    }
-
     /// Opens with the room's emoji in view, a couple of columns in from the leading edge.
     private func showSelected() {
-        guard let index = Self.categories.firstIndex(where: { $0.entries.contains { $0.emoji == selected } }),
-              let position = Self.categories[index].entries.firstIndex(where: { $0.emoji == selected }) else { return }
-        let column = position / Metrics.rows
-        current = Self.categories[index].id
-        scroll.scrollTo(x: Self.start(of: index) + CGFloat(max(0, column - Metrics.leadIn)) * Metrics.column)
-    }
-
-    private func cell(_ entry: EmojiCatalog.Entry) -> some View {
-        let isSelected = entry.emoji == selected
-        return Button {
-            pick(entry.emoji)
-        } label: {
-            Text(entry.emoji)
-                .font(.system(size: Metrics.glyph))
-                .frame(width: Metrics.cell, height: Metrics.cell)
-                .overlay {
-                    if isSelected {
-                        Circle().strokeBorder(Color.primary, lineWidth: Metrics.ring)
-                    }
-                }
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(entry.name)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        guard let column = Self.layout.column(of: selected) else { return }
+        current = Self.layout.category(atColumn: column)
+        scroll.scrollTo(x: CGFloat(max(Self.layout.startColumns[current], column - Metrics.leadIn)) * Metrics.column)
     }
 
     /// One symbol per category, spread across the row; the current one in the accent color.
     private var categoryBar: some View {
         HStack(spacing: 0) {
-            ForEach(Self.categories) { category in
-                let isCurrent = category.id == current
+            ForEach(Self.categories.indices, id: \.self) { index in
+                let category = Self.categories[index]
+                let isCurrent = index == current
                 Button {
-                    let index = Self.categories.firstIndex { $0.id == category.id } ?? 0
-                    current = category.id
-                    jump = category.id
+                    current = index
+                    jump = index
                     withAnimation(Motion.spring(reduceMotion: reduceMotion)) {
-                        scroll.scrollTo(x: Self.start(of: index))
+                        scroll.scrollTo(x: CGFloat(Self.layout.startColumns[index]) * Metrics.column)
                     }
                 } label: {
                     Image(systemName: category.symbol)
@@ -175,6 +115,56 @@ struct EmojiPicker: View {
         .padding(.horizontal, Metrics.margin / 2)
         .padding(.bottom, Metrics.spacing * 2)
     }
+}
+
+/// The grid's cells: every emoji, in columns of five, with the empty places that end each
+/// category. Lazy, so only the columns on screen are built.
+private struct EmojiCells: View, Equatable {
+    let selected: String
+    let action: PickAction
+    private typealias Metrics = EmojiPicker.Metrics
+    private static let layout = EmojiCatalog.pickerGrid
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.selected == rhs.selected }
+
+    var body: some View {
+        LazyHGrid(rows: Array(repeating: GridItem(.fixed(Metrics.cell), spacing: Metrics.spacing), count: Self.layout.rows),
+                  spacing: Metrics.spacing) {
+            ForEach(Self.layout.slots.indices, id: \.self) { index in
+                if let entry = Self.layout.slots[index] {
+                    cell(entry)
+                } else {
+                    Color.clear.frame(width: Metrics.cell, height: Metrics.cell)
+                }
+            }
+        }
+    }
+
+    private func cell(_ entry: EmojiCatalog.Entry) -> some View {
+        let isSelected = entry.emoji == selected
+        return Button {
+            action.pick(entry.emoji)
+        } label: {
+            Text(entry.emoji)
+                .font(.system(size: Metrics.glyph))
+                .frame(width: Metrics.cell, height: Metrics.cell)
+                .overlay {
+                    if isSelected {
+                        Circle().strokeBorder(Color.primary, lineWidth: Metrics.ring)
+                    }
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(entry.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Holds the picker's current `pick` for cells that are not rebuilt with it.
+private final class PickAction {
+    private(set) var pick: (String) -> Void = { _ in }
+    func update(_ pick: @escaping (String) -> Void) { self.pick = pick }
 }
 
 #if DEBUG
