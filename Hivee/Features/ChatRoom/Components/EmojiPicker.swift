@@ -11,6 +11,9 @@ struct EmojiPicker: View {
     @State private var scroll = ScrollPosition()
     /// The category at the start of the visible grid.
     @State private var current = EmojiCatalog.categories[0].id
+    /// The category a tap on the bar is sliding to: the bar shows it at once and ignores the
+    /// categories scrolled past on the way, or one the grid cannot bring all the way to the edge.
+    @State private var jump: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Metrics {
@@ -20,7 +23,6 @@ struct EmojiPicker: View {
         /// would leave room for too few.
         static let glyph: CGFloat = 30
         static let spacing: CGFloat = 4
-        static let categorySpacing: CGFloat = 16
         static let ring: CGFloat = 2
         /// The side margin, matching the form rows' own.
         static let margin: CGFloat = 20
@@ -30,21 +32,35 @@ struct EmojiPicker: View {
         static var column: CGFloat { cell + spacing }
     }
 
+    /// One place in the grid: an emoji, or an empty cell that ends a category's last column or
+    /// leaves a blank column between categories.
+    private struct Slot: Identifiable {
+        let id: Int
+        let entry: EmojiCatalog.Entry?
+    }
+
     private static let categories = EmojiCatalog.categories
 
-    /// Where each category starts along the grid. Every cell has the same size, so this is known
-    /// without laying anything out: the grid only builds the cells on screen, so an emoji further
-    /// along cannot be scrolled to by name.
-    private static let starts: [CGFloat] = {
-        var x: CGFloat = 0
-        return categories.map { category in
-            defer {
-                let columns = (category.entries.count + Metrics.rows - 1) / Metrics.rows
-                x += CGFloat(columns) * Metrics.column - Metrics.spacing + Metrics.categorySpacing
-            }
-            return x
+    /// Every category in one grid of identical columns: each filled out to whole columns, then a
+    /// blank column. The grid only builds the columns on screen and estimates the rest from them;
+    /// with every column alike the estimate is exact, so a computed offset always lands where it
+    /// should. (Separate grids per category in a lazy stack were estimated from whichever ones
+    /// were built, so jumps landed short, long, or moved back as more were built.)
+    private static let layout: (slots: [Slot], startColumns: [Int]) = {
+        var slots: [Slot] = []
+        var starts: [Int] = []
+        for category in categories {
+            starts.append(slots.count / Metrics.rows)
+            for entry in category.entries { slots.append(Slot(id: slots.count, entry: entry)) }
+            let filled = (slots.count + Metrics.rows - 1) / Metrics.rows * Metrics.rows + Metrics.rows
+            while slots.count < filled { slots.append(Slot(id: slots.count, entry: nil)) }
         }
+        return (slots, starts)
     }()
+
+    private static func start(of index: Int) -> CGFloat {
+        CGFloat(layout.startColumns[index]) * Metrics.column
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -64,9 +80,14 @@ struct EmojiPicker: View {
 
     private var grid: some View {
         ScrollView(.horizontal) {
-            LazyHStack(alignment: .top, spacing: Metrics.categorySpacing) {
-                ForEach(Self.categories) { category in
-                    section(category)
+            LazyHGrid(rows: Array(repeating: GridItem(.fixed(Metrics.cell), spacing: Metrics.spacing), count: Metrics.rows),
+                      spacing: Metrics.spacing) {
+                ForEach(Self.layout.slots) { slot in
+                    if let entry = slot.entry {
+                        cell(entry)
+                    } else {
+                        Color.clear.frame(width: Metrics.cell, height: Metrics.cell)
+                    }
                 }
             }
             .padding(.vertical, Metrics.spacing * 2)
@@ -74,14 +95,28 @@ struct EmojiPicker: View {
         .scrollIndicators(.hidden)
         .scrollPosition($scroll)
         .contentMargins(.horizontal, Metrics.margin, for: .scrollContent)
-        // The bar follows the category at the grid's leading edge.
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            geometry.contentOffset.x + geometry.contentInsets.leading
-        } action: { _, leading in
-            let index = Self.starts.lastIndex { $0 <= leading + Metrics.column / 2 } ?? 0
+        // The bar follows the category at the grid's leading edge, or the last one once the grid
+        // is scrolled to its end.
+        .onScrollGeometryChange(for: Edge.self) { geometry in
+            let leading = geometry.contentOffset.x + geometry.contentInsets.leading
+            let end = geometry.contentSize.width + geometry.contentInsets.trailing - geometry.containerSize.width
+            return Edge(leading: leading, atEnd: geometry.contentOffset.x >= end - 1)
+        } action: { _, edge in
+            guard jump == nil else { return }
+            let index = edge.atEnd ? Self.categories.count - 1
+                : Self.categories.indices.last { Self.start(of: $0) <= edge.leading + Metrics.column / 2 } ?? 0
             let id = Self.categories[index].id
             if id != current { current = id }
         }
+        // A jump ends when the grid comes to rest, or when the user takes over.
+        .onScrollPhaseChange { _, phase in
+            if phase == .idle || phase == .interacting { jump = nil }
+        }
+    }
+
+    private struct Edge: Equatable {
+        let leading: CGFloat
+        let atEnd: Bool
     }
 
     /// Opens with the room's emoji in view, a couple of columns in from the leading edge.
@@ -90,21 +125,7 @@ struct EmojiPicker: View {
               let position = Self.categories[index].entries.firstIndex(where: { $0.emoji == selected }) else { return }
         let column = position / Metrics.rows
         current = Self.categories[index].id
-        scrollTo(Self.starts[index] + CGFloat(max(0, column - Metrics.leadIn)) * Metrics.column)
-    }
-
-    /// Puts a point of the grid at its leading margin.
-    private func scrollTo(_ x: CGFloat) {
-        scroll.scrollTo(x: x)
-    }
-
-    private func section(_ category: EmojiCatalog.Category) -> some View {
-        LazyHGrid(rows: Array(repeating: GridItem(.fixed(Metrics.cell), spacing: Metrics.spacing), count: Metrics.rows),
-                  spacing: Metrics.spacing) {
-            ForEach(category.entries, id: \.emoji) { entry in
-                cell(entry)
-            }
-        }
+        scroll.scrollTo(x: Self.start(of: index) + CGFloat(max(0, column - Metrics.leadIn)) * Metrics.column)
     }
 
     private func cell(_ entry: EmojiCatalog.Entry) -> some View {
@@ -134,7 +155,11 @@ struct EmojiPicker: View {
                 let isCurrent = category.id == current
                 Button {
                     let index = Self.categories.firstIndex { $0.id == category.id } ?? 0
-                    withAnimation(Motion.spring(reduceMotion: reduceMotion)) { scrollTo(Self.starts[index]) }
+                    current = category.id
+                    jump = category.id
+                    withAnimation(Motion.spring(reduceMotion: reduceMotion)) {
+                        scroll.scrollTo(x: Self.start(of: index))
+                    }
                 } label: {
                     Image(systemName: category.symbol)
                         .font(.body)
