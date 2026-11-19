@@ -120,6 +120,7 @@ The intro plays once per launch, when the startup cover lifts (`RoomNavigation.i
   - Rejection sampling with continuous sizes left clumps, overlaps and empty patches.
   - Tests check for no overlaps and a maximum gap over many seeds. Counting centers per region doesn't work as a test, because a big emoji can cover a region while its center sits in the next one.
   - `RoomBackground` is `Equatable` on id, emoji and color, so renaming a room doesn't redraw it.
+  - Depth: one `Canvas` with a `drawLayer` per size tier, farthest first, each with its own blur filter and opacity (small: most blur and faintest; large: least blur and strongest). The emoji is resolved once per tier at that size, rather than scaled, so large ones stay crisp. The tiers come from `EmojiScatter.sizeTiers`. The blur passes run in the render server; the app's own drawing of the background profiled at a few milliseconds per open, the same as the single-blur version.
 - **QR codes.** `QRCodeImage` uses Core Image with medium error correction, drawn black on white.
 
 ## Room edit sheet

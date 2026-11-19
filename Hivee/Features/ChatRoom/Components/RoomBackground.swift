@@ -1,8 +1,10 @@
 #if os(iOS)
 import SwiftUI
 
-/// The room's color, scattered with its emoji at random sizes, softly blurred. Compared by what it
-/// draws, so renaming the room, letter by letter, does not redraw the blurred emoji.
+/// The room's color, scattered with its emoji at random sizes, with depth: the small emojis read
+/// as far away (most blurred and faintest), the large ones as near (sharpest and strongest), and
+/// near ones are drawn over far ones. Compared by what it draws, so renaming the room, letter by
+/// letter, does not redraw the blurred emoji.
 struct RoomBackground: View, Equatable {
     let room: Room
     @Environment(\.colorScheme) private var colorScheme
@@ -11,26 +13,49 @@ struct RoomBackground: View, Equatable {
         lhs.room.id == rhs.room.id && lhs.room.emoji == rhs.room.emoji && lhs.room.paletteIndex == rhs.room.paletteIndex
     }
 
-    private enum Appearance {
-        static let emojiOpacity = 0.45
-        static let blurRadius: CGFloat = 3
+    /// How each of the scatter's emoji sizes is drawn, far (smallest) to near (largest).
+    private struct Depth {
+        let size: CGFloat
+        let blur: CGFloat
+        let opacity: Double
+    }
+
+    /// Blur and opacity from the farthest size to the nearest, one per size the scatter makes.
+    private static let depthLooks: [(blur: CGFloat, opacity: Double)] = [(5, 0.35), (3, 0.45), (1, 0.55)]
+
+    private static let depths: [Depth] = zip(EmojiScatter.sizeTiers.map(\.size).sorted(), depthLooks).map {
+        Depth(size: $0, blur: $1.blur, opacity: $1.opacity)
+    }
+
+    /// The depth whose size is closest.
+    private static func depthIndex(for size: CGFloat) -> Int {
+        depths.indices.min { abs(depths[$0].size - size) < abs(depths[$1].size - size) } ?? 0
     }
 
     var body: some View {
         let seed = EmojiScatter.seed(for: room.id)
         BubbleAppearance.gradient(index: room.paletteIndex, dark: colorScheme == .dark)
             .overlay {
-                // One drawing surface rather than a view per emoji.
+                // One drawing surface rather than a view per emoji, with one blurred layer per depth.
                 Canvas { context, size in
-                    context.opacity = Appearance.emojiOpacity
-                    for stamp in EmojiScatter.stamps(in: size, seed: seed) {
-                        var stampContext = context
-                        stampContext.translateBy(x: stamp.center.x, y: stamp.center.y)
-                        stampContext.rotate(by: .degrees(stamp.rotationDegrees))
-                        stampContext.draw(Text(room.emoji).font(.system(size: stamp.size)), at: .zero)
+                    let stamps = EmojiScatter.stamps(in: size, seed: seed)
+                    for (index, depth) in Self.depths.enumerated() {
+                        let inDepth = stamps.filter { Self.depthIndex(for: $0.size) == index }
+                        guard !inDepth.isEmpty else { continue }
+                        // Resolved once per size, at that size, so emoji are never scaled up blurry.
+                        let emoji = context.resolve(Text(room.emoji).font(.system(size: depth.size)))
+                        context.drawLayer { layer in
+                            layer.addFilter(.blur(radius: depth.blur))
+                            layer.opacity = depth.opacity
+                            for stamp in inDepth {
+                                var stampContext = layer
+                                stampContext.translateBy(x: stamp.center.x, y: stamp.center.y)
+                                stampContext.rotate(by: .degrees(stamp.rotationDegrees))
+                                stampContext.draw(emoji, at: .zero)
+                            }
+                        }
                     }
                 }
-                .blur(radius: Appearance.blurRadius)
             }
             .clipped()
             .ignoresSafeArea()
