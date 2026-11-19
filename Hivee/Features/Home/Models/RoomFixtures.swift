@@ -10,7 +10,7 @@ extension Room {
                 createdAt: Date(timeIntervalSince1970: Double(index)),
                 name: RoomNameGenerator.fixture(at: index),
                 emoji: emojis[index % emojis.count],
-                paletteIndex: index % 8
+                paletteIndex: index % paletteCount
             )
         }
     }

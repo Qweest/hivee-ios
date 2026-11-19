@@ -7,7 +7,9 @@ struct Room: Identifiable, Hashable, Codable {
     let emoji: String
     /// Encoded local image bytes; nil keeps the emoji avatar.
     let photo: Data?
+    /// The room's color, as a place in the app's palette of `paletteCount` colors.
     let paletteIndex: Int
+    static let paletteCount = 12
 
     init(id: UUID, createdAt: Date, name: String, emoji: String, photo: Data? = nil, paletteIndex: Int) {
         self.id = id
@@ -41,7 +43,7 @@ struct Room: Identifiable, Hashable, Codable {
 
     static func random(createdAt: Date = Date(), excludingNames: Set<String> = []) -> Room {
         Room(id: UUID(), createdAt: createdAt, name: RoomNameGenerator.random(excluding: excludingNames),
-                 emoji: EmojiCatalog.forNewRooms.randomElement() ?? emojis[0], paletteIndex: Int.random(in: 0..<8))
+                 emoji: EmojiCatalog.forNewRooms.randomElement() ?? emojis[0], paletteIndex: Int.random(in: 0..<paletteCount))
     }
 }
 

@@ -308,3 +308,11 @@ final class HoneycombTests: XCTestCase {
         XCTAssertEqual(same.placements.map(\.cell), layout.placements.map(\.cell))
     }
 }
+
+final class RoomPaletteTests: XCTestCase {
+    func testNewRoomsUseEveryPaletteColorAndNoOther() {
+        let indices = Set((0..<400).map { _ in Room.random().paletteIndex })
+        XCTAssertEqual(indices, Set(0..<Room.paletteCount))
+        XCTAssertEqual(Set(Room.fixtures(count: 24).map(\.paletteIndex)), Set(0..<Room.paletteCount))
+    }
+}

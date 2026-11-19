@@ -6,7 +6,7 @@ Home is the app's room overview. It presents rooms as a field of circular bubble
 
 Each room is represented by an emoji on a soft colored circle, or by a circular photo when the room has one. Room names are not displayed beneath the bubbles. There are no badges or previews on Home.
 
-The background follows the system's light or dark appearance. Room colors become darker in dark appearance, while photos retain their own colors. Room bubbles are solid surfaces, not glass.
+The background follows the system's light or dark appearance. Room colors are soft tints in light appearance and deep shades of the same colors in dark appearance (see [Appearance and accessibility](appearance-and-accessibility.md)), while photos retain their own colors. Room bubbles are solid surfaces, not glass.
 
 Add is a circular control with a plus symbol. It uses Liquid Glass on newer iOS versions and a material surface on older supported versions.
 
@@ -31,7 +31,7 @@ When the user taps Add:
 3. Home pans to bring the new room into view.
 4. Home stays open.
 
-The new room receives a random local name, emoji, and color. Names come from a built-in word list, such as “Misty Speakeasy”, and a new room never reuses a name already on Home until every combination has been used. The emoji is picked at random from over 800: animals and plants, food and drink, places, transport and weather, activities, and everyday objects, plus a few cheerful faces, hearts and waving or clapping hands in the default yellow. Faces and people in general, symbols and flags are not handed out (many faces are moods a new room should not start with, and people carry a skin tone, gender or job the app should not choose for someone), nor are weapons, death and illness, pests, bathroom items, clock faces and a few gloomy or double-meaning ones. Any emoji can still be chosen in the room's settings. Emojis and colors can repeat. There is no naming or appearance-selection step during creation; the name, emoji and color can be changed later from the room (see [Editing the room](chat-room.md#editing-the-room)), and its bubble changes with it. Repeated completed taps create separate rooms, in the order they were tapped.
+The new room receives a random local name, emoji, and one of the twelve room colors. Names come from a built-in word list, such as “Misty Speakeasy”, and a new room never reuses a name already on Home until every combination has been used. The emoji is picked at random from over 800: animals and plants, food and drink, places, transport and weather, activities, and everyday objects, plus a few cheerful faces, hearts and waving or clapping hands in the default yellow. Faces and people in general, symbols and flags are not handed out (many faces are moods a new room should not start with, and people carry a skin tone, gender or job the app should not choose for someone), nor are weapons, death and illness, pests, bathroom items, clock faces and a few gloomy or double-meaning ones. Any emoji can still be chosen in the room's settings. Emojis and colors can repeat. There is no naming or appearance-selection step during creation; the name, emoji and color can be changed later from the room (see [Editing the room](chat-room.md#editing-the-room)), and its bubble changes with it. Repeated completed taps create separate rooms, in the order they were tapped.
 
 ### Behind the scenes
 

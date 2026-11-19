@@ -56,8 +56,9 @@ struct RoomEditSheet: View {
         }
         static let dotOutline: CGFloat = 0.35
         static let dotGap: CGFloat = 8
-        static let swatch: CGFloat = 44
-        static let swatchSpacing: CGFloat = 12
+        static let swatch: CGFloat = 36
+        static let swatchSpacing: CGFloat = 6
+        static let swatchLineSpacing: CGFloat = 10
         static let ring: CGFloat = 3
         static let ringGap: CGFloat = 3
         /// The colors' side margin, matching the rows' own.
@@ -65,7 +66,7 @@ struct RoomEditSheet: View {
         static let colorsPadding: CGFloat = 8
         /// How many colors a line holds, most first: all of them in one line where there is room,
         /// otherwise lines of equal length.
-        static let colorsPerLine = [8, 4, 2]
+        static let colorsPerLine = [12, 6, 4, 3]
     }
 
     var body: some View {
@@ -209,9 +210,9 @@ struct RoomEditSheet: View {
     }
 
     private func colorGrid(perLine: Int) -> some View {
-        let indices = Array(BubbleAppearance.hues.indices)
+        let indices = Array(BubbleAppearance.palette.indices)
         let lines = stride(from: 0, to: indices.count, by: perLine).map { Array(indices[$0..<min($0 + perLine, indices.count)]) }
-        return Grid(horizontalSpacing: Metrics.swatchSpacing, verticalSpacing: Metrics.swatchSpacing) {
+        return Grid(horizontalSpacing: Metrics.swatchSpacing, verticalSpacing: Metrics.swatchLineSpacing) {
             ForEach(lines, id: \.self) { line in
                 GridRow {
                     ForEach(line, id: \.self) { index in
@@ -245,7 +246,7 @@ struct RoomEditSheet: View {
     }
 
     /// The room's color as a place in the palette.
-    private var colorIndex: Int { room.paletteIndex % BubbleAppearance.hues.count }
+    private var colorIndex: Int { BubbleAppearance.paletteIndex(room.paletteIndex) }
 
     /// Closes the keyboard: the name field is a UIKit field, outside SwiftUI's focus.
     private func endTyping() {

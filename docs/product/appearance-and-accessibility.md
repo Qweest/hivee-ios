@@ -24,7 +24,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 
 The app follows the system appearance. There is no in-app light/dark selector.
 
-Home and the plain startup background adapt to the system background. Room palette colors become darker in dark appearance, keeping each room's local color identity. Photos keep their own colors.
+Home and the plain startup background adapt to the system background. Rooms take one of twelve colors: coral, peach, sand, olive, sage, mint, teal, sky, periwinkle, lavender, rose and slate. Each is chosen by hand for both appearances rather than derived from one formula: a soft tint in light appearance, light enough for dark text and the room's emoji, and a deep shade of the same color in dark appearance (wine, rust, ochre, forest, navy and so on), so every room keeps its identity and the colors differ in warmth and depth, not only in hue. Photos keep their own colors.
 
 ## Text size and layout
 
@@ -64,7 +64,7 @@ The startup cover has no progress or entrance animation, and returning to the fo
 | --- | --- |
 | Room bubble | Room name and emoji, then its unread count when it has one (“1 unread message”, “3 unread messages”), as a button with the hint “Opens the room” |
 | Chat room name | Room name, as the screen's heading and a button, with the hint “Edits the room” |
-| Room colors in the edit sheet | The color's name (“Orange”, “Yellow”, “Green”, “Mint”, “Cyan”, “Blue”, “Purple”, “Pink”), the current one as selected |
+| Room colors in the edit sheet | The color's name (“Coral”, “Peach”, “Sand”, “Olive”, “Sage”, “Mint”, “Teal”, “Sky”, “Periwinkle”, “Lavender”, “Rose”, “Slate”), the current one as selected |
 | Emoji picker in the edit sheet | Each emoji by its Unicode name (“baby chick”), the room's emoji as selected; each category symbol by its category's name (“Food & Drink”), the current one as selected; the category name above the grid as a heading |
 | Chat room options | “Room Options” button opening the room menu |
 | Add | “Add room”, with an “Adds a room” hint |
