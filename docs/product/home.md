@@ -39,7 +39,7 @@ The app creates and saves only the local room bubble. The room appears immediate
 
 ## Exploring the field
 
-The user can pan horizontally, vertically, or diagonally with native scrolling, inertia, and bounce. There are no visible scroll bars or pinch-to-zoom controls. The changing bubble sizes are a visual response to their position on screen, not a user-controlled zoom level.
+The user can pan horizontally, vertically, or diagonally with native scrolling, inertia, and bounce. While the user scrolls, including the coast after letting go, each time a different bubble (a room or Add) becomes the one nearest the middle of the screen there is a light tick, like the detents of Apple Watch's Digital Crown or a picker wheel on iPhone. A hard fling ticks no faster than about 25 times a second, so it taps rather than buzzes. Home moving by itself, to bring a new room into view or after rotation, does not tick. There are no visible scroll bars or pinch-to-zoom controls. The changing bubble sizes are a visual response to their position on screen, not a user-controlled zoom level.
 
 The scrollable area grows with the collection. Even outer rooms can be brought into the central, full-size area. An empty or small collection can still bounce, without opening a large area of blank space.
 
@@ -47,7 +47,7 @@ Starting a drag on Add should pan the field and cancel the tap. It should not cr
 
 ### Add while panning
 
-When the center of the field moves toward or beyond the visible area, Add follows the nearest safe edge and becomes a smaller floating circle. It stays fully visible and tappable, with clearance from the navigation area and home indicator.
+When the center of the field moves toward or beyond the visible area, Add follows the nearest safe edge and becomes a smaller floating circle. It stays fully visible and tappable, a small gap inside the screen's own safe edges: just below the status bar at the top (Home's navigation bar is empty, so Add does not wait below it), above the home indicator with a little extra room at the bottom, and clear of rounded corners and the sides.
 
 Its pinned position depends on where the center of the field is relative to the screen. It can sit along a side, top, bottom, or corner; it is not permanently attached to one bottom corner.
 

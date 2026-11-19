@@ -50,6 +50,13 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     private var adjusting = false
     private var notificationScheduled = false
     private var focusedRoomID: UUID?
+    /// A light tick each time another bubble comes to the middle of the screen while the user
+    /// scrolls, like the Digital Crown's detents on Apple Watch or a picker wheel on iPhone.
+    private let detent = UISelectionFeedbackGenerator()
+    private var centeredCell: HoneycombCell?
+    private var lastDetent: TimeInterval = 0
+    /// Ticks closer together than this are skipped, so a hard fling taps rather than buzzes.
+    private static let detentInterval: TimeInterval = 0.04
 
     init(configuration: BubbleScrollView) {
         self.configuration = configuration
@@ -76,6 +83,11 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         scroll.backgroundColor = .clear
         view.addSubview(scroll)
         host = UIHostingController(rootView: content)
+        // The field places bubbles in its own coordinates. Left on, the host's safe area (status
+        // bar and empty navigation bar above, home indicator below) centered the whole field in
+        // what remained, drawing every bubble 41 points below where the scroll math put it, so
+        // pinned Add sat that much too low at the top and past its spot at the bottom.
+        host.safeAreaRegions = []
         host.view.backgroundColor = .clear
         host.view.isOpaque = false
         addChild(host)
@@ -126,12 +138,24 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         publishViewport()
     }
 
+    /// What the field keeps clear of: the status bar, the home indicator and rounded or notched
+    /// edges, from the window. Not SwiftUI's safe area, which also counts Home's empty navigation
+    /// bar and pinned Add almost a bar's height lower than the status bar needs.
+    private var screenInsets: UIEdgeInsets {
+        if let window = view.window { return window.safeAreaInsets }
+        let insets = configuration.safeAreaInsets
+        return UIEdgeInsets(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing)
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        updateGeometry()
+    }
+
     @discardableResult
     private func updateGeometry() -> Bool {
         let size = view.bounds.size
-        let insets = configuration.safeAreaInsets
-        let usable = view.bounds.inset(by: UIEdgeInsets(top: insets.top, left: insets.leading,
-                                                      bottom: insets.bottom, right: insets.trailing))
+        let usable = view.bounds.inset(by: screenInsets)
         guard size.width > 0, size.height > 0 else { return false }
         guard size != lastSize || usable != lastUsableRect || appliedRevision != configuration.layout.revision else { return false }
         adjusting = true
@@ -182,6 +206,27 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard !adjusting else { return }
         publishViewport()
+        tickIfCenterChanged()
+    }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        detent.prepare()
+    }
+
+    /// Only the user's own scrolling ticks (dragging, and the coast after letting go), never the
+    /// field moving by itself to a new room or after a resize.
+    private func tickIfCenterChanged() {
+        let world = CGPoint(x: scroll.contentOffset.x - origin.x + lastUsableRect.midX,
+                            y: scroll.contentOffset.y - origin.y + lastUsableRect.midY)
+        guard let cell = configuration.layout.nearestCell(to: world), cell != centeredCell else { return }
+        let first = centeredCell == nil
+        centeredCell = cell
+        guard !first, scroll.isTracking || scroll.isDecelerating else { return }
+        let now = CACurrentMediaTime()
+        guard now - lastDetent >= Self.detentInterval else { return }
+        lastDetent = now
+        detent.selectionChanged()
+        detent.prepare()
     }
 
     private func publishViewport() {

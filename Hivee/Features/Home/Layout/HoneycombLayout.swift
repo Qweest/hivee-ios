@@ -69,6 +69,15 @@ struct HoneycombLayout {
         return HoneycombLayout(placements: changed, revision: revision + 1, insertedRoomID: nil)
     }
 
+    /// The bubble (a room or Add) whose center is nearest a point of the field; nil when empty.
+    func nearestCell(to point: CGPoint) -> HoneycombCell? {
+        placements.min { lhs, rhs in
+            let a = lhs.point, b = rhs.point
+            return (a.x - point.x) * (a.x - point.x) + (a.y - point.y) * (a.y - point.y)
+                < (b.x - point.x) * (b.x - point.x) + (b.y - point.y) * (b.y - point.y)
+        }?.cell
+    }
+
     /// Preserve every slot except one adjacent chain connecting Add to the frontier.
     func inserting(_ room: Room) -> HoneycombLayout {
         guard !placements.contains(where: { $0.room?.id == room.id }) else { return self }

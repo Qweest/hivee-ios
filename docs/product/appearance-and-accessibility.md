@@ -73,7 +73,7 @@ Rooms too small at the edge to interact with are excluded from accessibility unt
 
 ## Touch and haptics
 
-Starting to pan Home on top of a room or Add cancels the tap, so scrolling never creates or opens a room by accident. Tapping a room opens its chat room without a haptic. A completed Add tap has a soft haptic on supported devices.
+Starting to pan Home on top of a room or Add cancels the tap, so scrolling never creates or opens a room by accident. Tapping a room opens its chat room without a haptic. A completed Add tap has a soft haptic on supported devices. Scrolling Home gives a light selection tick each time another bubble reaches the middle of the screen (see [Home](home.md#exploring-the-field)). Haptics follow the system's vibration settings.
 
 ## Liquid Glass
 

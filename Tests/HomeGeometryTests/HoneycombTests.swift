@@ -316,3 +316,16 @@ final class RoomPaletteTests: XCTestCase {
         XCTAssertEqual(Set(Room.fixtures(count: 24).map(\.paletteIndex)), Set(0..<Room.paletteCount))
     }
 }
+
+final class HoneycombNearestCellTests: XCTestCase {
+    func testNearestCellIsTheBubbleClosestToAPoint() {
+        let layout = HoneycombLayout(rooms: Room.fixtures(count: 12))
+        XCTAssertEqual(layout.nearestCell(to: .zero), HoneycombLayout.centerCell)
+        for placement in layout.placements {
+            let nudged = CGPoint(x: placement.point.x + 3, y: placement.point.y - 2)
+            XCTAssertEqual(layout.nearestCell(to: nudged), placement.cell)
+        }
+        // With no rooms, Add alone is the nearest bubble everywhere.
+        XCTAssertEqual(HoneycombLayout(rooms: []).nearestCell(to: CGPoint(x: 500, y: -300)), HoneycombLayout.centerCell)
+    }
+}
