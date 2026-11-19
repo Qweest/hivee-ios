@@ -78,12 +78,12 @@ struct RowField: UIViewRepresentable {
 /// A text field filling its form row: the text sits where a form row's own content would, and
 /// taps anywhere in the row land on the field.
 private final class RowTextField: UITextField {
-    /// The row's own margins, moved inside the field.
+    /// The row's own margins, moved inside the field. The placeholder is not inset separately:
+    /// UIKit places it from `textRect`, so insetting it too pushed it a second margin to the right.
     private static let insets = UIEdgeInsets(top: 0, left: 20, bottom: 0, right: 20)
 
     override func textRect(forBounds bounds: CGRect) -> CGRect { super.textRect(forBounds: bounds.inset(by: Self.insets)) }
     override func editingRect(forBounds bounds: CGRect) -> CGRect { super.editingRect(forBounds: bounds.inset(by: Self.insets)) }
-    override func placeholderRect(forBounds bounds: CGRect) -> CGRect { super.placeholderRect(forBounds: bounds.inset(by: Self.insets)) }
     override func clearButtonRect(forBounds bounds: CGRect) -> CGRect { super.clearButtonRect(forBounds: bounds.inset(by: Self.insets)) }
 }
 
