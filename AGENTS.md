@@ -1,12 +1,12 @@
 # Hivee guidelines
 
-Hivee is a standalone iOS app (iOS 27+) on the unchanged SimpleX engine. What the app does is specified in `docs/product`; setup, previews and validation are in README.
+Hivee is a standalone iOS app (iOS 27+) on the unchanged SimpleX engine. What the app does is specified in `docs/product`, how the code works in `docs/architecture.md`, and setup in README.
 
 ## Workflow
 
 - Commit directly on `main`, never on separate branches, and only when asked.
 - Run `swift test --scratch-path /tmp/hivee-ui-tests` and build Debug and Release for an ARM64 simulator (`ARCHS=arm64`).
-- Report what was checked on a device or simulator separately from tests and builds.
+- Report what was checked on a device or simulator separately from tests and builds. Put that report (devices, what was seen or measured, what wasn't checked) in the commit message, not in the repo.
 - After finishing a feature or fix, leave the final build of the real app (not a temporary demo build) installed and running on the booted simulators, so it can be tried straight away.
 - Hivee is pre-release: breaking changes, including to saved data, need no migration.
 
@@ -18,7 +18,29 @@ Hivee is a standalone iOS app (iOS 27+) on the unchanged SimpleX engine. What th
 4. **Any screen size.** Lay out by available space, never by device model. Check UI changes on a small and a large iPhone, the iPhone Duo and an iPad, in portrait and landscape, at the largest text size.
 5. **Liquid Glass.** Group related glass in one GlassEffectContainer.
 6. **Shared motion.** Animations use `Motion.spring` (movement) and `Motion.gentle` (fades) from `Shared/Support/Motion.swift`, with their Reduce Motion variants. Home's honeycomb keeps its own springs. Prefer visual animations (offset, opacity, scale) over animating layout: give a view its space from the first frame and move only its drawing, so nothing around it shifts.
-7. **Document every change** in the same commit: the owning spec in `docs/product` for anything user-visible or behind the scenes, and README for engineering notes, previews and validation. Specs are written for a product manager (looks, states, interactions, animation, behavior), without class names, file lists or tuning numbers. Keep current behavior, proposals and known gaps apart.
+
+## Documentation
+
+Docs are part of the change: update them in the same commit. Each kind of note has one home:
+
+| Where | What goes in | Update when |
+| --- | --- | --- |
+| `docs/product/*.md` | How each screen looks and behaves, written for a product manager: appearance, states, interactions, animation, background work in plain terms, current limits. No class names, file paths, API calls or tuning numbers. | Anything user-visible or behind the scenes changes, including existing behavior you notice is missing. |
+| `docs/architecture.md` | How the code works now and why: module ownership, engine protocol, data flow, and non-obvious decisions with the alternatives that failed, so nobody retries them. | Structure, engine integration or a hard-won technique changes. |
+| `README.md` | The repo's front page: what Hivee is, requirements, setup, tests, previews, layout, release. Keep it short. | Setup, commands, layout or release steps change. Not for features. |
+| Commit message | What was checked and measured on which device, and what wasn't checked. | Every commit that ran a check. |
+
+- Docs are descriptions for people, not instructions. Write "X does Y because Z", never "don't do X" or "always do Y". Rules for contributors and agents live only in this file.
+- Describe the present. No dated entries, changelogs or "before/after" narratives in any doc; git history keeps those. Keep a rejected alternative only as a one-line reason in `docs/architecture.md`.
+- Don't list every preview. The rule above says they exist; the file shows them.
+
+Writing a spec in `docs/product`:
+
+- Cover what applies: appearance, interactions and states (loading, success, failure), animation and how it feels, background work, variations (dark appearance, larger text, Reduce Motion, VoiceOver), and current limits.
+- Describe background work in product terms, for example "The app saves the room's name, emoji and color on the device."
+- Keep current behavior, proposals and known gaps in separate sections.
+- Put a rule that applies app-wide in the index's "Across the app" section, and put accessibility details next to the feature they belong to.
+- Give a topic its own document once it's substantial, add it to the index, and link to it instead of repeating it.
 
 ## Code ownership
 

@@ -8,7 +8,7 @@ Each room is represented by its emoji on a circle of its color. Room names are n
 
 The background follows the system's light or dark appearance. Room colors are soft tints in light appearance and deep shades of the same colors in dark appearance (see [Appearance and accessibility](appearance-and-accessibility.md)). Room bubbles are solid surfaces, not glass.
 
-Add is a circular control with a plus symbol. It uses Liquid Glass on newer iOS versions and a material surface on older supported versions.
+Add is a circular Liquid Glass control with a plus symbol.
 
 ## Empty and populated Home
 
@@ -43,7 +43,7 @@ The user can pan horizontally, vertically, or diagonally with native scrolling, 
 
 The scrollable area grows with the collection. Even outer rooms can be brought into the central, full-size area. An empty or small collection can still bounce, without opening a large area of blank space.
 
-Starting a drag on Add should pan the field and cancel the tap. It should not create a room accidentally.
+Starting a drag on Add pans the field and cancels the tap, so it never creates a room by accident.
 
 ### Add while panning
 

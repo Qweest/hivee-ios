@@ -1,0 +1,237 @@
+# Architecture
+
+How Hivee's code is organized and why it's built the way it is. For what the app does, read the [product specs](product/index.md). For setup, read the [README](../README.md).
+
+This file describes the code as it is now. Where a decision was hard-won, it also names the alternative that failed and why.
+
+## Overview
+
+```
+Application  ── composes ──▶  Features/Home, Features/ChatRoom  ── use ──▶  Shared
+     │                                   ▲
+     └── owns ──▶  Engine/Services ──────┘  (presentation types only)
+                        │
+                   Engine/Runtime  ──▶  Engine/Bridge  ──▶  SimpleX C library (Libraries/)
+```
+
+- **Application** handles startup, the startup cover and navigation. `RoomNavigation` composes Home and the chat room for both the app and `DemoHomePreview`. Its path holds copies of open rooms, so a deleted room's screen keeps its content through the zoom back. `RoomBubbleStore.removeRoom` removes the data, and `vanishRoom` removes the bubble afterwards.
+- **Features** each live in their own folder, with Models, Layout, Components and Support. Views take app-owned presentation types, never engine payloads.
+- **Shared** holds `RoomAvatar`, `GlassActivityIndicator` and `Motion`, which more than one feature uses.
+- **Engine** owns everything that talks to SimpleX (see below).
+
+The Swift package (`Package.swift`) compiles the pure parts of each feature as separate targets, so `swift test` runs without the app or the engine.
+
+## Engine
+
+### Library
+
+`scripts/setup-engine.sh` installs the checksum-pinned SimpleX engine 7.1.0.9 (source `ffcc2258cc28755ac6e2f5eeea588e6fc9139680`, build 2215204) into the ignored `Libraries/` folder. `setup-manifest.json` records where the libraries came from and their checksums. There is no Intel simulator slice. Changing the Haskell engine requires a matching rebuilt archive. No original SimpleX Swift framework is linked.
+
+### Runtime
+
+- `Engine/Bridge` owns the C bindings and decodes responses. The `*Wire` files are pure and tested in `EngineWireTests`.
+- `Engine/Runtime` owns encrypted app-private storage with a Keychain key, the one controller, and `EngineWorker`, the one serial background queue where every blocking engine call runs.
+- `EngineRuntime` starts, suspends and reactivates the engine with the app lifecycle, and owns the single receiver. It publishes typed events that services subscribe to. Screens never poll the C queue, and nothing starts a second controller.
+- Startup initializes storage, reads the active profile, creates a random nickname only if no profile exists, and starts the engine. The startup cover stays until the engine is first ready (`RoomService.hasStarted`). If startup fails, the cover stays with no error text.
+- The Debug launch argument `--engine-probe` checks that profile startup is idempotent and that the database can suspend and reopen.
+- Hivee logs no engine payloads or keys.
+
+### Rooms and connections (`RoomService`, `InviteWire`, `ConnectionWire`)
+
+Each saved room may hold a `RoomConnection`: user id, pending connection id, contact id, link, a creator flag, and a stage (`invited`, `connecting`, `ready`, `left`).
+
+- **Creating an invite.** A creator's first open runs `/_connect <userId> incognito=off`. The reply's short link, or the full link as a fallback, is shared as `hivee://invite?link=<base64url engine link>`.
+- **Joining.** `onOpenURL` adds a room at once and asks navigation to open it. In the background, `/_connect plan` resolves short links. Hivee refuses its own or already known links, and a link this device already has a room for opens that room. Then `/_connect <userId> incognito=off <full> <short>` must reply `sentConfirmation` or `sentInvitation`. Any failure removes the room and reports a join problem.
+- **Reopening an invite you already have** opens the existing room and leaves it alone if it's already open. Popping and pushing the open room left a blank screen.
+- **Catch-up.** Events that carry a contact are matched to rooms by connection id or contact id. `contactConnected` counts as ready. `contactConnecting`, `contactConnected`, `contactSndReady` and every engine activation trigger a catch-up through `/_get chats <userId> pcc=on`. The catch-up also runs while any room is ready, so a missed deletion still gets marked.
+- **Deleting.**
+  - An unused invitation uses `/_delete :<connectionId>`, confirmed by `contactConnectionDeleted`.
+  - A ready room uses `/_delete @<contactId> full notify=on`, confirmed by `contactDeleted`.
+  - A room that's still connecting or already left uses `notify=off`.
+  - If the delete fails, the room is restored.
+- **Being deleted by the other person.** The engine sends the deletion message only for a ready, active contact. The receiving engine keeps the contact, marks it `"deleted"`, and emits `contactDeletedByContact`. Hivee then saves the `left` stage. A late `contactConnected` can't undo that.
+- Engine work waits up to 10 seconds for the engine to be running.
+- `ChatRoomStore` publishes each room's `RoomConnectionState`, background problems (invite, join, delete) and rooms to open. Navigation closes an open room before showing its alert.
+- Joining only progresses while the creator's app is in the foreground. With two simulators, the join waits until the creator's app is brought forward.
+- Hivee registers only its own `hivee://` scheme. It doesn't register the SimpleX scheme or claim SimpleX's universal-link domains.
+
+### Messages (`MessageWire`, `ConversationService`, `Conversation`)
+
+- **Commands.**
+  - Send: `/_send @<contactId> json [...]`. The stored item comes back in the `newChatItems` reply.
+  - History: `/_get chat @<contactId> count=200`.
+  - Delete: `/_delete item @<contactId> <ids> internal`, which deletes on this device only and is confirmed by `chatItemsDeleted`.
+  - Mark read: `/_read chat items @<contact> <ids>`.
+- **Live updates** come from `newChatItems`, `chatItemsStatusesUpdated` and `chatItemUpdated`, matched to rooms by contact id and profile.
+- **Failures.** Only `sndError` (and the deprecated `sndErrorAuth`) count as failed. The engine retries `sndWarning` itself.
+- **Unread counts.** Home's counts come from `chatStats.unreadCount` in the `/_get chats` reply. Messages are marked read as they pop into view. The count drops at once, and then the counts are read again.
+- **`Conversation`** is a pure model, tested in `ChatRoomTests`.
+  - A message written here gets a local id and keeps it once the engine stores it.
+  - Reloading history keeps message identities and anything newer than what was loaded.
+  - Removals can be undone.
+- **`ConversationService`** loads a room when it becomes ready or left, and reloads open rooms on every activation. It sends, retries and deletes optimistically, and reverts a delete the engine refuses.
+- **`MessageActions`** is how the room screen reaches the service, or `DemoHomePreview` in previews. The demo partner replies to every message and fails any message containing "fail", which is handy for seeing failure states.
+
+## Saved data
+
+- Room appearance and connection stages live in protected `Application Support/Hivee/rooms.json`. The engine's encrypted database holds the profile and messages.
+- Records are decoded one by one, and invalid or duplicate ones are dropped. An unreadable file is copied aside and never overwritten.
+- Snapshots are encoded on the main actor and written in order on a serial background queue. A failed write keeps the rooms in memory and retries on the next save or foreground activation.
+- Edits update the UI at once, but the disk write waits 600 ms (`editSaveDelay`), so typing a name doesn't write once per letter. `saveNow()` flushes a waiting write when the app goes to the background.
+- The `Application Support/Hivee` folder is excluded from backups like the engine storage, so a restore never brings back rooms without their profile. The exclusion is set at launch and on every save, because atomic writes replace the file.
+- Hivee is pre-release, so saved-data changes need no migration.
+
+## Home
+
+### Layout
+
+- `HoneycombLayout` handles placement, insertion, removal (one inward chain is pulled into the gap) and culling. It's pure and tested in `HomeGeometryTests`. Geometry is tuned in `BubbleMetrics`, and look and springs in `BubbleAppearance`.
+- Edits to a room don't move `revision`. They advance a separate `detailsVersion`, and `BubbleScrollController` refreshes on either one. Moving `revision` on edits sprang every bubble, could shrink the camera bounds, and changed the next insertion angle, which is seeded from `revision`. A test guards this.
+
+### Scrolling (`BubbleScrollView`)
+
+- **Safe area.** The usable area comes from the window's safe area (`viewSafeAreaInsetsDidChange`), not SwiftUI's. SwiftUI's also counts the empty navigation bar, about 54 pt at the top. Pinned Add sits the same distance inside the safe area at every edge.
+- **`safeAreaRegions = []`** on the field's hosting controller. Without it, the host applies its own safe area and draws every bubble offset from where the scroll math puts it. `MessageCollection`'s hosts do the same.
+- **Viewport publishing.** `scrollViewDidScroll` publishes immediately. Deferring it drew pinned Add one frame behind the field, and Add shook. The deferred, coalesced path stays only for calls made during a SwiftUI update (`isUpdating`) and from layout.
+- **Camera clamp.** When the layout changes without a resize, for example after a deletion, the offset first stays on the same world point and then moves with `setContentOffset(_:animated: true)`. A drag interrupts it natively. A `CADisplayLink` stepping a spring looked slightly nicer but took about 50 more lines. The first layout, rotation, resizes and Reduce Motion stay instant.
+- **Performance.** `RoomBubble` and `EmergingRoomBubble` are `Equatable` on what they show and used with `.equatable()`, so their bodies only run for bubbles coming into view.
+  - Their actions are left out of equality.
+  - Edge scale, fade, hit testing and position are applied outside the equatable wrapper.
+  - Home's own math profiled under 0.5%, so it isn't the bottleneck. The rest is SwiftUI moving about 90 bubbles; going further would mean drawing the field in Core Animation.
+- **Scroll ticks.** A selection haptic plays when the cell nearest the screen's center changes. It plays only while dragging or decelerating, at most once every 40 ms.
+
+### Intro
+
+The intro plays once per launch, when the startup cover lifts (`RoomNavigation.isHomeRevealed`). Bubbles pop in ring by ring (`HoneycombCell.ringFromCenter`) on `BubbleAppearance.insertionSpring`. With Reduce Motion, the field fades in instead.
+
+## Room appearance
+
+- **Colors.** `BubbleAppearance.palette` has 12 hand-picked colors, each with a light and a dark value. They replaced a single hue formula, which made every room either washed out or muddy.
+  - `Room.paletteCount` repeats the palette size, because the model target can't see `BubbleAppearance`. An assertion and `RoomPaletteTests` keep the two in sync.
+  - `paletteIndex(_:)` maps any saved number into range.
+- **Gradients.** `gradient(index:dark:)` fills avatars, the room background and the edit sheet. `color(index:dark:)` stays solid, because the zoom transition's source only accepts a `Color`.
+- **Emoji catalog.** `EmojiCatalog.swift` is generated by `scripts/generate-emoji-catalog.py` from Unicode's `emoji-test.txt`.
+  - It stores one string per subgroup to keep compile times low.
+  - Updating it means running the script on a newer list, then confirming that iOS draws that emoji version.
+  - New rooms draw from `EmojiCatalog.forNewRooms`. `Room.emojis` is a fixed set for fixtures.
+- **Room background scatter (`EmojiScatter`).**
+  - Three size tiers (40, 56 and 84 pt, weighted toward small), tilts within ±40°, and about one emoji per 140×140 pt.
+  - Best-candidate placement: 40 random candidates per emoji, largest emoji first, keeping the candidate with the widest gap to its neighbors.
+  - Rejection sampling with continuous sizes left clumps, overlaps and empty patches.
+  - Tests check for no overlaps and a maximum gap over many seeds. Counting centers per region doesn't work as a test, because a big emoji can cover a region while its center sits in the next one.
+  - `RoomBackground` is `Equatable` on id, emoji and color, so renaming a room doesn't redraw it.
+- **QR codes.** `QRCodeImage` uses Core Image with medium error correction, drawn black on white.
+
+## Room edit sheet
+
+- **Zoom source.** The sheet zooms from the pill view inside the toolbar item. A `.principal` `ToolbarItem` can't be found as a `matchedTransitionSource`.
+- **Height.** Plain `.medium`/`.large` detents, with a scrolling form. Measured `.height` detents grew late or added complexity. An opening panel scrolls into view with `Motion.spring` instead.
+- **One panel at a time** (emoji or colors). Opening one ends text editing, and typing closes the open panel.
+- **Name cap.** `RowTextField`'s delegate refuses the change before it happens.
+  - Trimming in `onChange` drew the extra letters for a frame.
+  - Trimming in the binding stopped capping, because SwiftUI never pushed back a value equal to the stored one.
+  - Marked text is allowed through and trimmed when it's committed.
+- **Placeholder.** `RowTextField` insets only `textRect`. UIKit places the placeholder from it, so also overriding `placeholderRect` inset it twice. The opening name is kept in `@State` as the fallback for an emptied field.
+- **Rows.**
+  - They use the form's default button style. `.plain` loses the press highlight.
+  - `.tint(.primary)` stops the titles from turning the accent color.
+  - Values use `@ScaledMetric` and move under the title at accessibility sizes.
+- **Color grid.** `ViewThatFits` over 12, 6, 4 or 3 colors per line. The selection ring is drawn inside the swatch. Every swatch has a faint outline, so the room's own color doesn't vanish against the sheet.
+
+## Emoji picker
+
+- **One grid.** The picker is a single `LazyHGrid` of identical columns. Each category is padded to whole columns plus a blank one, so a category starts at its column times the column width. The layout is pure (`EmojiCatalog.pickerGrid`) and tested.
+  - Per-category grids in a `LazyHStack` landed off target, because the stack estimates unbuilt sections from built ones.
+- **Scrolling by offset.** `scrollTo(id)` ignores cells that aren't built yet, and `scrollPosition(id:)` overrode the opening scroll. `ScrollPosition.scrollTo(x:)` already counts the content margin.
+- **Category bar.** A tapped category shows at once, and scroll-driven updates are ignored until scrolling goes idle or the user drags.
+- **Stale closures.** An `.equatable()` view keeps the closures it was first built with. `EmojiCells` calls through a `PickAction` holder that the picker refreshes, otherwise it could write an old room back. The same applies to any equatable view that holds actions.
+
+## Chat room
+
+### Conversation list (`MessageCollection`)
+
+The conversation is a UIKit `UICollectionView` in a `UIViewControllerRepresentable`.
+
+- **Why not SwiftUI.** A SwiftUI `ScrollView` couldn't follow a keyboard dragged away interactively, sometimes skipped the scroll animation, and jumped when deleting at the end. A `List` opened short of the end and couldn't scroll to offsets.
+- **Bottom bar.** It's a `UIHostingController` pinned to `view.keyboardLayoutGuide`, so it follows the keyboard every frame, including interactive dismissal.
+  - The list's insets track the bar. At the end, the list stays at the end. Elsewhere, the content moves with the bar.
+  - During an animated scroll to the end, a bar change re-aims it with `setContentOffset(_:animated:)`, because setting the offset directly cancelled the scroll.
+  - `automaticallyAdjustsScrollIndicatorInsets` is off, since the insets already include the safe area.
+- **Row heights.** `MessageStackLayout` stacks rows at heights measured once per message, text, spacing, width and text size, using an off-screen sizing host.
+  - Self-sizing cells re-estimated rows during updates. The offset jumped, gaps appeared and reused rows drew at the wrong height.
+  - The sizer never sees SwiftUI's text size, so `dynamicTypeSize` is injected and rows re-measure when it changes.
+- **Updates.** A diffable data source keyed by message id. A row is reconfigured when it changes, or when the row above it changes (that affects its spacing and tail). Only removals animate.
+- **Deleting.** It starts 0.35 s after the menu action, roughly the menu's closing time. Otherwise the slide plays hidden under the menu's preview. A snapshot slides and shrinks to the edge while the real row is removed.
+- **Scrolling to new messages.** The list opens at the end before the first frame. A just-sent message always scrolls to the end. An arriving one does only when the list is within 80 pt of the end. The list follows `Conversation.newMessageCount`, which history loads never raise.
+- **Pop-in.** Only live arrivals pop in (`ChatMessage.arrivedLive`), and only the first time their row is set up.
+  - Messages present at the first real update count as seen. An empty stand-in applied in `viewDidLoad` made stored messages pop in again.
+  - Waiting rows reveal as their top rises above the bar, 40 ms apart.
+  - The bubble draws itself offset and scaled from 0.4 and springs into place. With Reduce Motion it only fades.
+- **Unread count.** `ChatRoomStore.openRoomID` records the unread count in `willSet`, because by `didSet` the service has already cleared it.
+- **Dates.** `MessageDay.label` asks the relative formatter about the real today and yesterday. Rows regroup on day-change and time-change notifications.
+- **"Left the room".** It's a row appended while the room is `left`. Leaving is always the last event.
+- **Bubble width.** Capped at 520 pt by a small `Layout`. A `maxWidth` frame stretches short bubbles.
+- **Connection panel.** The invite or spinner sits in its own `ScrollView` over the conversation, so it can cross-fade out when the room connects.
+
+### Footer and composer
+
+- **The footer is never removed.** Once a room connects, the footer always holds the composer and keeps its height. Showing and hiding only move its drawing (`BarAway`): it scales first, then slides past the screen's bottom edge, measured in window coordinates. While it's away it takes no touches and is hidden from VoiceOver.
+  - Mounting and unmounting the bar failed: removal transitions never played in its hosting view, and the conversation jumped by the bar's height.
+- **Text view.** `ComposerTextView` is a `UITextView`, not a `TextField`, because `TextField` has no inner content inset.
+  - Padding clipped its scrolling, and wrapping it in a `ScrollView` left selection handles showing outside the field.
+  - It grows up to five lines of body text, then scrolls.
+  - It decides whether to scroll only from the width it's actually given, because the host also measures it at a huge width, and toggling scrolling then reset the scroll position.
+- **Clearing.** Clearing inside `updateUIView` first delivers any pending keystrokes, which then reach the binding after the update. Sending clears inside `withAnimation(Motion.spring)`, so the field, the bar and the list inset shrink together.
+- **Send button.**
+  - The field and the button share a `GlassEffectContainer` with `glassEffectID`s, so the button's glass morphs out of the field's.
+  - It has no insertion transition: a scale on top of the morph grew it from its corner. It fades on removal, so the glass has something to merge back into.
+  - Send ignores taps when there's nothing to send.
+  - A field holding only whitespace empties itself on blur.
+- **Send animation.** `MessageComposer` reports a `ComposerField`: the field's frame, corner radius and text insets. `ChatRoomView.send` holds it briefly in `SendLaunch`, unless Reduce Motion is on.
+  - The new bubble measures its own frame for 0.05 s, because the list settles a new row over a frame or two.
+  - Each measurement subtracts the offset already applied and ignores changes under half a point. Without that, the main thread spun.
+  - The bubble draws itself on the field at the field's size and shape, at least as tall as its own text, and then lets go: y on `Motion.spring`, and x, size and shape on `Motion.gentle`. One spring for both axes overshot past the screen edge.
+- **Tail.** `BubbleShape` builds the tail as a true `Path.union` with the rounded rectangle, because mirroring reverses the hook's winding.
+- **Share button.** A `ShareLink` with `.glassProminent`. The `AccentColor` asset is empty, so it's system blue.
+
+## Motion
+
+`Shared/Support/Motion.swift` defines:
+
+- `spring`: 0.4 s with 0.3 bounce
+- `gentle`: the same with no bounce
+- `reduced`: a 0.2 s fade for Reduce Motion
+
+Home's honeycomb keeps its own springs in `BubbleAppearance`.
+
+## Build settings
+
+- The deployment target is iOS 27.0, so there are no fallbacks for older versions.
+- `LM_SKIP_METADATA_EXTRACTION=YES` turns off App Intents metadata extraction, because Hivee defines no intents. It becomes unnecessary once Hivee has App Intents.
+
+## Checking UI changes
+
+- **Frame by frame.** Record with `xcrun simctl io <device> recordVideo` and locate an element in each frame. This is how jitter, jumps and animation start points are measured.
+- **Slow motion.** Temporarily set the shared spring to 2–6 s to read morphs and transitions, then restore it.
+- **Profiling.** Use temporary body-evaluation counters plus an `xctrace` Time Profiler recording of a scripted scroll, and watch the AttributeGraph share.
+- **States the engine can't produce on demand** (failed sends, Retry, leaving): use a temporary Debug-only screen that cycles through them.
+- **Simulator limits.**
+  - No haptics.
+  - A press highlight can't be screenshotted.
+  - Rapid typed keystrokes get dropped, so paste long text instead.
+  - A hardware keyboard means no software keyboard.
+  - Reduce Motion can't be forced in previews; only the system setting turns it on.
+
+## Not yet verified
+
+- **Home:** landscape and iPad for pinned Add, the camera clamp with two or more rooms, Reduce Motion for the intro and the camera move, scroll performance on a device.
+- **Chat room:**
+  - VoiceOver and Reduce Motion
+  - iPad, landscape and the largest text for unread and pop-in
+  - More unread messages than the 200 loaded
+  - A failed read, and a real engine send failure with Retry
+  - Catching up after the background, including a deletion while backgrounded
+  - Crossing midnight or changing time zones
+- **Engine:** the join failure alert, cold launch from a link, link creation failing and delete revert while offline, scanning the QR code with another device.
+- **Saved data:** backup exclusion and the save retry on a device.
+- **Release:** an actual TestFlight upload and its processing.

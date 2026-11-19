@@ -38,7 +38,7 @@ When room details cannot be saved, the current session keeps its rooms as they a
 
 ## Damaged room details
 
-If individual saved room records are invalid or duplicated, the app keeps the valid ones and discards the rest. One damaged record should not hide every valid room. If the room file cannot be read at all, Home starts empty. The unreadable file is copied aside first and is never overwritten, so no saved room is lost to a temporary read problem.
+If individual saved room records are invalid or duplicated, the app keeps the valid ones and discards the rest. One damaged record doesn't hide every valid room. If the room file cannot be read at all, Home starts empty. The unreadable file is copied aside first and is never overwritten, so no saved room is lost to a temporary read problem.
 
 ## Unavailable protected messaging data
 
