@@ -4,7 +4,7 @@ Home is the app's room overview. It presents rooms as a field of circular bubble
 
 ## Appearance
 
-Each room is represented by its emoji on a circle of its color. Room names are not displayed beneath the bubbles. There are no badges or previews on Home.
+Each room is represented by its emoji on a circle filled with a gentle gradient of its color. Room names are not displayed beneath the bubbles. A room with unread messages shows a count badge (see [Unread messages](#unread-messages)); there are no message previews on Home.
 
 The background follows the system's light or dark appearance. Room colors are soft tints in light appearance and deep shades of the same colors in dark appearance (see [Appearance and accessibility](appearance-and-accessibility.md)). Room bubbles are solid surfaces, not glass.
 
@@ -91,9 +91,9 @@ If individual saved room records are damaged or duplicated, the app keeps the va
 
 - **Dark appearance:** the background and room palette adapt.
 - **Larger text:** room circles, emojis, and the plus symbol keep their sizes. Unread badges grow with the text size up to a limit, so they stay inside the bubble's corner. There are no visible room-name labels to enlarge on Home.
-- **VoiceOver:** each room is a button identified by its name and emoji, followed by its unread count (“3 unread messages”) when it has one, with the hint “Opens the room”; Add is identified as “Add room.” Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
+- **VoiceOver:** each room is a button identified by its name and emoji, followed by its unread count (“3 unread messages”) when it has one, with the hint “Opens the room”; Add is identified as “Add room”, with the hint “Adds a room”. Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
 - **Reduce Motion:** the field fades in at once when Home first appears, without the ripple; new rooms appear without travelling or springing out of Add; automatic panning is immediate; rooms open with the standard navigation instead of zooming out of their bubble; unread badges fade in and out instead of springing. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
 
 ## Current limits
 
-Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. A room's name, emoji and color are changed only from inside the chat room; there is no photo selection, and rooms can only be deleted from inside the chat room. There is no messaging in the current product.
+Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. A room's name, emoji and color are changed only from inside the chat room; there is no photo selection, and rooms can only be deleted from inside the chat room.

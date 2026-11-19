@@ -1,6 +1,6 @@
 # Hivee guidelines
 
-Hivee is a standalone iOS app (iOS 27+) on the unchanged SimpleX engine. What the app does is specified in `docs/product`, how the code works in `docs/architecture.md`, and setup in README.
+Hivee is a standalone iOS app (iOS 27+) on the unchanged SimpleX engine. What the app does is specified in `docs/product`, its exact values in `docs/reference.md`, how the code works in `docs/architecture.md`, and setup in README.
 
 ## Workflow
 
@@ -27,6 +27,7 @@ Docs are part of the change: update them in the same commit. Each kind of note h
 | --- | --- | --- |
 | `docs/product/*.md` | How each screen looks and behaves, written for a product manager: appearance, states, interactions, animation, background work in plain terms, current limits. No class names, file paths, API calls or tuning numbers. | Anything user-visible or behind the scenes changes, including existing behavior you notice is missing. |
 | `docs/architecture.md` | How the code works now and why: module ownership, engine protocol, data flow, and non-obvious decisions with the alternatives that failed, so nobody retries them. | Structure, engine integration or a hard-won technique changes. |
+| `docs/reference.md` | The exact values behind the specs: palette, name and emoji lists, layout math, springs and timings, sizes, the engine contract, the saved format, and what each iOS-only feature does, so the app could be rebuilt on another platform. | Any of those values, lists or formats change in code. |
 | `README.md` | The repo's front page: what Hivee is, requirements, setup, tests, previews, layout, release. Keep it short. | Setup, commands, layout or release steps change. Not for features. |
 | Commit message | What was checked and measured on which device, and what wasn't checked. | Every commit that ran a check. |
 

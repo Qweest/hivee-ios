@@ -7,6 +7,7 @@ Hivee is a small iPhone and iPad app for private one-to-one rooms. Each room is 
 | Where | What it covers | Who it's for |
 | --- | --- | --- |
 | [docs/product](docs/product/index.md) | What every screen looks like and how it behaves, in plain language | Anyone: product, design, QA, engineers |
+| [docs/reference.md](docs/reference.md) | Exact values: colors, name and emoji lists, layout math, timings, the engine contract, saved format | Anyone matching the app exactly, such as a port to another platform |
 | [docs/architecture.md](docs/architecture.md) | How the code is organized and why it's built the way it is | Engineers |
 | [AGENTS.md](AGENTS.md) | Working rules for contributors and AI agents | Anyone changing the code |
 

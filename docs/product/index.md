@@ -32,4 +32,5 @@ The app uses native navigation and controls. Glass is used for controls and supp
 ## Related
 
 - [README](../../README.md): setting up and building the project
+- [Reference values](../reference.md): the exact colors, lists, sizes and timings behind these descriptions
 - [Architecture](../architecture.md): how the code works

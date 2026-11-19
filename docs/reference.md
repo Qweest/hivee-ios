@@ -1,0 +1,275 @@
+# Reference values
+
+The exact numbers, lists and formats behind the [product specs](product/index.md). The specs say how Hivee looks and behaves in words. This file has the values needed to reproduce it exactly, for example in a port to another platform.
+
+Sizes are in points (iOS) and map one to one to density-independent pixels (Android). Durations are in seconds.
+
+## Room colors
+
+Twelve colors, in the order the edit sheet shows them. A room saves its color as a position in this list (0–11), and any other saved number wraps into range.
+
+| # | Name | Light | Dark |
+| --- | --- | --- | --- |
+| 0 | Coral | `#F5C6B8` | `#5C2F2A` |
+| 1 | Peach | `#F7D8B5` | `#5E3D22` |
+| 2 | Sand | `#F0E1AE` | `#504424` |
+| 3 | Olive | `#DCE0B2` | `#3E4325` |
+| 4 | Sage | `#CDE0C4` | `#2F4431` |
+| 5 | Mint | `#BFE5D6` | `#22463A` |
+| 6 | Teal | `#BDDEE1` | `#1F4247` |
+| 7 | Sky | `#C5DCF2` | `#22394F` |
+| 8 | Periwinkle | `#CBD2F4` | `#2B3158` |
+| 9 | Lavender | `#DCCFF1` | `#3A2C55` |
+| 10 | Rose | `#F3CBDB` | `#552A3D` |
+| 11 | Slate | `#D3D9E0` | `#2F353D` |
+
+A new room gets a uniformly random color.
+
+**Gradient.** Bubbles, the room background and the edit sheet are filled with a linear gradient from the top-leading corner to the bottom-trailing one, rather than the flat color. Both ends are worked out from the color in HSB (hue, saturation and brightness, each 0–1):
+
+| | Start (top leading) | End (bottom trailing) |
+| --- | --- | --- |
+| Hue | h − slide | h + slide |
+| Saturation | s × 0.88 | min(1, s × 1.15 + 0.03) |
+| Brightness | min(1, b + lighten) | max(0, b − deepen) |
+
+| | slide | lighten | deepen |
+| --- | --- | --- | --- |
+| Light | 0.03 | 0.035 | 0.06 |
+| Dark | 0.035 | 0.07 | 0.05 |
+
+Hue wraps around 0–1. The zoom transition's source uses the flat color.
+
+## Room names
+
+A new name is "Adjective Place", from 104 adjectives × 104 places (10,816 names). The generator starts at a random combination and steps forward until it finds a name no existing room has. Combinations are numbered so that the adjective changes fastest: number *n* is `adjectives[n % 104] + " " + places[n / 104]`. Only when every name is taken does it reuse one. Names are labels, never identity.
+
+**Adjectives:** Purple, Quiet, Misty, Golden, Hidden, Sleepy, Cosmic, Wild, Moonlit, Mossy, Frozen, Sunny, Stormy, Silver, Amber, Emerald, Crimson, Indigo, Scarlet, Violet, Coral, Azure, Copper, Jade, Neon, Chrome, Glitched, Synthetic, Electric, Digital, Quantum, Pixelated, Holographic, Cyber, Binary, Analog, Encrypted, Anonymous, Rogue, Rootless, Shadowy, Secret, Wireless, Offline, Recursive, Unlisted, Ghostly, Forbidden, Velvet, Sultry, Wicked, Smoky, Midnight, Silken, Magnetic, Intimate, Restless, Untamed, Lavish, Afterhours, Crooked, Tiny, Sticky, Suspicious, Wobbly, Awkward, Lazy, Grumpy, Curious, Lucky, Lost, Strange, Royal, Haunted, Infinite, Phantom, Ancient, Floating, Dreamy, Celestial, Lunar, Solar, Astral, Radiant, Hollow, Forgotten, Impossible, Enchanted, Rusty, Dusty, Cozy, Warm, Chilly, Breezy, Salty, Sweet, Bitter, Spicy, Feral, Reckless, Daring, Silent, Echoing, Distant.
+
+**Places:** Forest, Meadow, Harbor, Valley, Garden, Island, Lagoon, Canyon, Orchard, Grove, Glacier, Desert, Oasis, Waterfall, Marsh, Reef, Beach, Mountain, Prairie, Tundra, Mainframe, Rooftop, Terminal, Megacity, Arcade, Grid, Circuit, Datacenter, Satellite, Spaceport, Reactor, Lab, Proxy, Shell, Sandbox, Server, Backdoor, Firewall, Cache, Network, Vault, Console, Portal, Gateway, Lounge, Motel, Bedroom, Speakeasy, Penthouse, Nightclub, Cabaret, Bar, Terrace, Balcony, Boudoir, Hideaway, Table, Kitchen, Elevator, Laundromat, Couch, Pantry, Closet, Attic, Basement, Garage, Hallway, Staircase, Bathtub, Fridge, Bookshelf, Doorway, Palace, White House, Cathedral, Observatory, Void, Castle, Citadel, Temple, Library, Museum, Theater, Planetarium, Station, Subway, Airport, Diner, Bodega, Bakery, Workshop, Studio, Carnival, Circus, Labyrinth, Bunker, Outpost, Lighthouse, Windmill, Greenhouse, Treehouse, Cabin, Courtyard, Bridge.
+
+A typed name has spaces and new lines trimmed from both ends and is capped at **40 characters**. A name that is empty after trimming keeps the room's current name.
+
+## New-room emoji
+
+The emoji data is Unicode's `emoji-test.txt` (version 16.0 at the time of writing), fully qualified entries only, without skin-tone variants. A new room's emoji is picked uniformly from:
+
+- **Every emoji in these groups:** Animals & Nature, Food & Drink, Travel & Places, Activities, Objects.
+- **Except** the subgroups `place-religious` and `medical`, the 24 clock faces (names ending "o'clock" or "-thirty"), and these by Unicode name: water pistol, bomb, dagger, crossed swords, kitchen knife, axe, bow and arrow, boomerang, chains, military helmet, firecracker, coffin, funeral urn, headstone, cigarette, microbe, cockroach, mosquito, fly, worm, wilted flower, petri dish, test tube, dna, x-ray, crutch, toilet, plunger, razor, mouse trap, roll of paper, wastebasket, derelict house, oil drum, low battery, muted speaker, bell with slash, chart decreasing, broken chain, eggplant.
+- **Plus these faces, hearts and hands:** 😀 😃 😄 😁 😆 😊 😇 🙂 😉 😍 🥰 😘 😋 😎 🤩 🥳 🤠 🤗 🤓 😺 😸 😻 👻 👽 🤖 👾 ❤️ 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍 🩷 💖 💗 💓 💞 💕 💝 👋 ✌️ 🤙 👍 🙌 👏 🫶 🤞
+
+A room's own settings accept any single emoji.
+
+## Home
+
+### Bubbles
+
+| | Value |
+| --- | --- |
+| Bubble diameter (room and centered Add) | 140 |
+| Gap between bubbles | 6, so centers are 146 apart (the pitch) |
+| Room emoji size | 59.5 |
+| Add plus symbol size | 45.5 |
+| Pinned Add diameter | 80 |
+| Unread badge | minimum 28 tall, 7 horizontal padding, 3 ring, "99+" above 99; centered on the bubble's rim at 45° (upper right) |
+
+### The honeycomb
+
+Rooms sit on a hexagonal grid in axial coordinates (q, r), with Add at (0, 0). A cell's center is x = pitch × (q + r/2), y = pitch × r × √3/2. Its distance from the center is measured as q² + qr + r².
+
+- **Starting layout** (launch): cells are sorted by that distance, then by r, then by q. The newest room takes the first cell after Add, the next newest the second, and so on.
+- **Adding a room:**
+  1. Find the empty cells touching occupied ones, and take the nearest to the center.
+  2. Ties go to the cell furthest along a direction that turns by the golden angle (2.39996 radians) with each change, so new rooms don't keep landing on one side.
+  3. Find the shortest chain of occupied cells from Add to that cell, stepping only outward.
+  4. Every room on the chain moves one cell outward, and the new room takes the cell next to Add.
+- **Removing a room:** from the removed cell, find the outermost room that can be reached by outward steps through rooms. Every room on that chain moves one cell inward. All other rooms stay put.
+
+### Edge shrinking
+
+For a point in the visible area, *d* is its distance from the center as a fraction of the half-width and half-height, so 1 is the edge of an ellipse touching the screen's sides. With t = clamp((d − 0.35) / 0.65, 0, 1) and smoothstep(t) = t²(3 − 2t):
+
+- **visibility** = 1 − smoothstep(t)
+- **scale** = 0.5 + 0.5 × visibility
+- **opacity** = 0.25 + 0.75 × visibility
+- A bubble below 0.55 scale can't be tapped and is hidden from VoiceOver.
+- **Spacing compression:** each bubble is drawn pulled toward the center by distance / d × 0.5 × F × 0.85, where F = 0.65 × (t³ − 0.5 t⁴) + max(0, d − 1). Bubbles toward the edge close up as they shrink.
+
+### Pinned Add
+
+Add slides along a rounded rectangle inset by 40 + 12 from the safe area on every side, with corner radius 28. As its natural position nears that boundary, it blends over the last 48 points (smoothstep) toward the pinned look: scale 80/140 and full opacity.
+
+### Scrolling
+
+The camera can move so that every room can reach the full-size middle area: the reach on each axis is half the screen × 0.35 / √2, minus 24. Small groups stay centered and only bounce. A selection tick plays when the bubble nearest the screen's center changes, only while dragging or decelerating, at most once every 0.04 s.
+
+## Motion
+
+| Name | Curve | Used for |
+| --- | --- | --- |
+| Shared spring | spring, duration 0.4, bounce 0.3 | most movement |
+| Gentle | spring, duration 0.35, bounce 0 | fades and subtle changes |
+| Reduced | ease-out 0.2 | every animation with Reduce Motion |
+| Home layout | spring, response 0.48, damping 0.78 | bubbles moving to new cells |
+| Home insertion | spring, response 0.65, damping 0.58 | a new bubble growing from 0.15 scale |
+| Home reduced | ease-out 0.15 | Home with Reduce Motion |
+| Bubble vanish | smooth 0.35 | a deleted bubble shrinking before the gap closes |
+| Composer bar | spring, duration 0.7, bounce 0.3, after 0.1 | the bar rising (no delay when it leaves) |
+
+Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and damping" are the classic form: response is the period in seconds, damping is the damping ratio. A duration-and-bounce spring is the same as response = duration and damping = 1 − bounce. On Android the classic form converts to stiffness = (2π / response)² and dampingRatio = damping, with mass 1.
+
+| Timing | Value |
+| --- | --- |
+| Home intro, delay per ring outward | 0.09 |
+| Home intro, total window | 1.2 |
+| New room: bubble emerges, then zoom opens | 0.7 |
+| Delete from message menu, wait for menu to close | 0.35 |
+| Pop-in stagger between messages | 0.04 |
+| Send animation, measuring the new row before take-off | 0.05 |
+| Room edit, delay before saving to disk | 0.6 |
+| Engine ready wait before giving up | 10 |
+
+## Chat room
+
+| | Value |
+| --- | --- |
+| Background emoji sizes, with share of emoji | 40 (50%), 56 (32%), 84 (18%) |
+| Background emoji blur and opacity by size | 40: blur 5, 35%; 56: blur 3, 45%; 84: blur 1, 55% |
+| Background once connected | a further blur of 5 over the whole emoji layer (not the color), eased in with the gentle animation when the room connects |
+| Background emoji tilt | uniform within ±40° |
+| Background density | one emoji per 140 × 140 of area, including a bleed of 42 past each edge |
+| Background placement | largest first; 40 random candidates each, keeping the one with the widest edge-to-edge gap to its nearest neighbor |
+| Background randomness | seeded per room from its id (FNV-1a 64 of the id string), with SplitMix64 per emoji, so a room always looks the same |
+| QR code | 220 square on a white plate inset 12, in a glass card inset 10 with corner radius 36; medium error correction |
+
+## Messages
+
+| | Value |
+| --- | --- |
+| Bubble corner radius | 18 |
+| Bubble text insets | 9 top and bottom, 14 sides |
+| Bubble maximum width | 520, and at least 48 from the opposite side |
+| Screen side margin | 12 |
+| Gap, same sender within 60 s of the previous message | 1 (same run, tail only on the last) |
+| Gap, same sender after a longer pause | 6 |
+| Gap, other sender or a pill | 12 |
+| Tail | reaches 5 past the side, spans 28 up the side and along the bottom, curls up 3.5 |
+| Failed message wash | 55% |
+| Pop-in | from 0.4 scale at the bottom corner on the sender's side, one bubble-width out |
+| Removal | slides to the side while shrinking to 0.4 |
+| Auto-scroll for an arriving message | when within 80 of the end |
+| First unread message on opening | placed 100 above the composer |
+| Messages loaded per room | the latest 200 |
+
+## Composer
+
+| | Value |
+| --- | --- |
+| Field minimum height | 44 |
+| Field corner radius | 22 |
+| Field text insets | 11 top and bottom, 16 sides |
+| Gap to the send button | 8 |
+| Growth | up to 5 lines of body text, then scrolls |
+| Bar hidden | 0.4 scale about its bottom center, below the screen's bottom edge |
+
+## Haptics
+
+| Moment | iOS | Android equivalent |
+| --- | --- | --- |
+| Tapping Add | soft impact, intensity 0.65 | `HapticFeedbackConstants.CONFIRM` or a light `EFFECT_TICK` |
+| Scroll tick on Home | selection changed | `HapticFeedbackConstants.SEGMENT_FREQUENT_TICK` or `CLOCK_TICK` |
+
+No other action plays a haptic.
+
+## Engine contract
+
+Hivee runs the SimpleX chat core **7.1.0.9** (source `ffcc2258cc28755ac6e2f5eeea588e6fc9139680`), sending text commands and reading JSON replies and events. SimpleX's own Android app drives the same Haskell core through JNI with the same command strings, so an Android build of the same version speaks the same dialect. Rooms on different platforms can talk to each other as long as both use compatible engine versions.
+
+### Profile
+
+On first launch, when no profile exists:
+
+```
+/_create user {"pastTimestamp":false,"profile":{"displayName":"Hivee<10 hex>","fullName":""}}
+```
+
+The display name is "Hivee" plus the first 10 hex characters of a random UUID without dashes, for example `Hivee3f9a1c02be`. The other person's engine can see it. Then `/_start main=on snd_files=off`, which must reply `chatStarted` or `chatRunning`.
+
+### Invite link
+
+```
+hivee://invite?link=<engine link>
+```
+
+Opening a link first looks for a saved room with the same engine link, or one already joining it, and opens that room instead. Otherwise a new room opens at once and joins in the background (see the table below). Any failure removes the room and shows the join alert.
+
+The engine link is UTF-8 bytes in URL-safe base64 (`-` and `_`), with the `=` padding removed. Decoders add the padding back and refuse any other characters, any path, or a query with more than the one `link` item. The shared engine link is the invitation's short link when the engine made one, otherwise its full link.
+
+### Commands and what they must return
+
+| Purpose | Command | Expected reply |
+| --- | --- | --- |
+| Active profile | `/u` | profile with `userId`, `displayName` |
+| Create invite | `/_connect <userId> incognito=off` | `invitation`: `connection.pccConnId`, `connLinkInvitation.connFullLink`, `connShortLink` |
+| Check a link (only links not starting `simplex:/invitation#`) | `/_connect plan <userId> <link>` | `connectionPlan`: `connLink.connFullLink` and `connShortLink`; `invitationLink.invitationLinkPlan` holding `ownLink`, `known` or `connecting` fails the join, anything else proceeds |
+| Join | `/_connect <userId> incognito=off <full> [<short>]` | `sentConfirmation` or `sentInvitation` with `connection.pccConnId` |
+| Catch up | `/_get chats <userId> pcc=on` | `apiChats`: per chat, `chatInfo` (`direct` → `contact`) and `chatStats.unreadCount` |
+| Send | `/_send @<contactId> json [{"mentions":{},"msgContent":{"text":"…","type":"text"}}]` | `newChatItems` |
+| History | `/_get chat @<contactId> count=200` | `apiChat`: `chat.chatItems` |
+| Mark read | `/_read chat items @<contactId> <id>,<id>` | `itemsReadForChat` |
+| Delete message here | `/_delete item @<contactId> <id>,<id> internal` | `chatItemsDeleted` |
+| Delete unused invite | `/_delete :<connectionId>` | `contactConnectionDeleted` |
+| Delete room | `/_delete @<contactId> full notify=on` (ready) or `notify=off` (otherwise) | `contactDeleted` |
+
+JSON is written with sorted keys. A chat item is a text message when its `content` is tagged `sndMsgContent` (outgoing) or `rcvMsgContent` (incoming), with `msgContent.type` `"text"`, and `meta.itemDeleted` is absent. Its id is `meta.itemId` and its time is `meta.itemTs`. It counts as failed when `meta.itemStatus` is tagged `sndError` or `sndErrorAuth`.
+
+### Events
+
+| Event | Effect |
+| --- | --- |
+| `contactConnecting`, `contactSndReady` | catch up |
+| `contactConnected` | room becomes ready (never undoes `left`), then catch up |
+| `contactDeletedByContact` | room becomes left |
+| `newChatItems`, `chatItemsStatusesUpdated`, `chatItemUpdated` | messages added or updated, matched by contact id and `user.userId` |
+
+## Saved rooms
+
+`rooms.json` is a JSON array of records. Records are decoded one at a time, and invalid ones or repeated ids are skipped:
+
+```json
+[{
+  "room": {
+    "id": "UUID",
+    "createdAt": 785000000.0,
+    "name": "Misty Speakeasy",
+    "emoji": "🦊",
+    "paletteIndex": 4
+  },
+  "connection": {
+    "userID": 1,
+    "connectionID": 12,
+    "contactID": 7,
+    "link": "the engine link",
+    "isCreator": true,
+    "stage": "invited | connecting | ready | left"
+  }
+}]
+```
+
+`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection` and `contactID` may be missing. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
+
+## Platform-specific pieces
+
+Some parts of Hivee are built from iOS system features. This is what each one does, so another platform can reproduce the effect with its own tools.
+
+| iOS feature | What it does in Hivee | Closest equivalent elsewhere |
+| --- | --- | --- |
+| Liquid Glass | Controls float over content as translucent, blurred surfaces that pick up the colors beneath them. Glass shapes that sit close together merge and flow into each other, as when the send button grows out of the composer field. Room bubbles, backgrounds and messages are never glass. | Android: a translucent blurred surface (`RenderEffect` blur, or Material 3 surfaces with tonal elevation) for the same controls, plus a shared-bounds animation where one shape grows out of another |
+| Zoom navigation transition | Opening a room grows the screen out of the tapped bubble; going back shrinks it into the bubble, which stays on Home as the landing spot. The edit sheet grows out of the room-name pill the same way. | Compose shared-element transitions (`sharedBounds`) from the bubble to the screen and from the pill to the sheet |
+| Sheet with medium and large heights | The room edit sheet opens at half height and can be dragged to full height; its form scrolls. | `ModalBottomSheet` with partial and full expansion |
+| System share button | Opens the system share sheet with the Hivee link. | `Intent.ACTION_SEND` with a chooser |
+| Custom URL scheme | `hivee://invite` links open Hivee, and only Hivee claims this scheme. | An intent filter for the `hivee` scheme, `invite` host |
+| Haptics | See [Haptics](#haptics). | `HapticFeedbackConstants` |
+| Keychain and file protection | The engine database key lives in the Keychain, available after the first unlock and never leaving the device. Saved files are encrypted until the first unlock after a restart. The data folders are excluded from backups. | Android Keystore for the key, with storage readable only after the first unlock (credential-encrypted storage); app-private files under `noBackupFilesDir`, or excluded from Auto Backup |
+| Dynamic Type, Reduce Motion, VoiceOver | Text follows the system size. Reduce Motion turns movement into short fades. VoiceOver labels and hints are listed in the specs. | Font scale, the "Remove animations" setting (animator duration scale 0), TalkBack with the same labels as `contentDescription` and `stateDescription` |
+| System emoji keyboard layout | The edit sheet's emoji picker mirrors the iOS emoji keyboard: categories in Unicode order, five rows. | The same layout drawn with the platform's emoji font; which emoji show depends on the font's Unicode version |

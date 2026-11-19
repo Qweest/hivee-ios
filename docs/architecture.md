@@ -1,6 +1,6 @@
 # Architecture
 
-How Hivee's code is organized and why it's built the way it is. For what the app does, read the [product specs](product/index.md). For setup, read the [README](../README.md).
+How Hivee's code is organized and why it's built the way it is. For what the app does, read the [product specs](product/index.md). For exact values (colors, names, layout math, timings, the engine contract and the saved format), see the [reference](reference.md). For setup, read the [README](../README.md).
 
 This file describes the code as it is now. Where a decision was hard-won, it also names the alternative that failed and why.
 
@@ -176,7 +176,7 @@ The conversation is a UIKit `UICollectionView` in a `UIViewControllerRepresentab
 
 ### Footer and composer
 
-- **The footer is never removed.** Once a room connects, the footer always holds the composer and keeps its height. Showing and hiding only move its drawing (`BarAway`): it scales first, then slides past the screen's bottom edge, measured in window coordinates. While it's away it takes no touches and is hidden from VoiceOver.
+- **The footer is never removed.** Once a room connects, the footer always holds the composer and keeps its height. Showing and hiding only move its drawing (`BarAway`): it scales to 0.4 about its bottom center and slides past the screen's bottom edge together, in one animation. The scale is applied before the offset so the slide distance isn't scaled, and the edge is measured in window coordinates. While it's away it takes no touches and is hidden from VoiceOver.
   - Mounting and unmounting the bar failed: removal transitions never played in its hosting view, and the conversation jumped by the bar's height.
 - **Text view.** `ComposerTextView` is a `UITextView`, not a `TextField`, because `TextField` has no inner content inset.
   - Padding clipped its scrolling, and wrapping it in a `ScrollView` left selection handles showing outside the field.
@@ -200,7 +200,7 @@ The conversation is a UIKit `UICollectionView` in a `UIViewControllerRepresentab
 `Shared/Support/Motion.swift` defines:
 
 - `spring`: 0.4 s with 0.3 bounce
-- `gentle`: the same with no bounce
+- `gentle`: 0.35 s with no bounce
 - `reduced`: a 0.2 s fade for Reduce Motion
 
 Home's honeycomb keeps its own springs in `BubbleAppearance`.

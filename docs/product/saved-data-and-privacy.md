@@ -11,7 +11,7 @@ Saving happens without a separate screen. There is no save button, “Saved” i
 | Messaging profile | The app reuses the saved profile instead of creating a new identity on every launch |
 | Rooms | Saved rooms return to Home |
 | Local room appearance | Each room's name, emoji and color are saved locally |
-| Room connections | Each room's invite link, once created, or the link it was joined with, and how far its connection has got (invited, connecting or ready), are saved with the room |
+| Room connections | Each room's invite link, once created, or the link it was joined with, and how far its connection has got (invited, connecting, ready, or left once the other person deleted it), are saved with the room |
 
 These depend on saving succeeding and the local data still being available.
 
