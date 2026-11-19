@@ -2,25 +2,27 @@ import XCTest
 @testable import RoomBubbleGeometry
 
 final class HoneycombTests: XCTestCase {
-    func testPhotoMetadataSurvivesInsertion() {
-        let fixture = Room.fixtures(count: 1)[0]
-        let room = Room(id: fixture.id, createdAt: fixture.createdAt, name: fixture.name,
-                            emoji: fixture.emoji, photo: Data([1, 2, 3]), paletteIndex: fixture.paletteIndex)
+    func testARoomKeepsItsDetailsThroughLaterInsertions() {
+        let room = Room.fixtures(count: 1)[0].edited(name: "Kitchen", emoji: "🦊", paletteIndex: 7)
         var layout = HoneycombLayout(rooms: [])
         layout = layout.inserting(room)
         for next in Room.fixtures(count: 40).dropFirst() { layout = layout.inserting(next) }
         XCTAssertEqual(layout.placements.first { $0.room?.id == room.id }?.room, room)
-        XCTAssertNil(fixture.photo)
     }
 
-    func testEditingARoomKeepsItsPlaceAndMovesTheRevision() {
+    func testEditingARoomKeepsItsPlaceAndOnlyMovesTheDetailsVersion() {
         let rooms = Room.fixtures(count: 7)
-        let layout = HoneycombLayout(rooms: rooms)
+        let layout = HoneycombLayout(rooms: rooms).inserting(Room.fixtures(count: 8)[7])
         let edited = rooms[3].edited(name: "Kitchen", paletteIndex: 5)
         let changed = layout.replacing(edited)
         XCTAssertEqual(changed.placements.map(\.cell), layout.placements.map(\.cell))
         XCTAssertEqual(changed.placements.first { $0.room?.id == edited.id }?.room, edited)
-        XCTAssertEqual(changed.revision, layout.revision + 1)
+        // No layout spring, the newest room stays the newest, and the next room goes where it would have.
+        XCTAssertEqual(changed.revision, layout.revision)
+        XCTAssertEqual(changed.detailsVersion, layout.detailsVersion + 1)
+        XCTAssertEqual(changed.insertedRoomID, layout.insertedRoomID)
+        let next = Room.fixtures(count: 9)[8]
+        XCTAssertEqual(changed.inserting(next).placements.map(\.cell), layout.inserting(next).placements.map(\.cell))
         XCTAssertEqual(edited.emoji, rooms[3].emoji)
         XCTAssertEqual(edited.createdAt, rooms[3].createdAt)
     }

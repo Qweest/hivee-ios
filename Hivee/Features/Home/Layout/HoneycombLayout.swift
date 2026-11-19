@@ -26,13 +26,18 @@ struct RoomPlacement: Identifiable {
     var point: CGPoint { cell.point }
 }
 
-/// Calculated only on collection changes. Positions use a stable world origin.
+/// Where every room sits, worked out again only when rooms are added, removed or edited, never
+/// while scrolling. Positions use a stable world origin, with Add at the center.
 struct HoneycombLayout {
     static let centerCell = HoneycombCell(q: 0, r: 0)
     let placements: [RoomPlacement]
     let addPoint: CGPoint
-    let radius: CGFloat
+    /// Moves on when rooms are added or removed: Home lays the field out again and springs the
+    /// bubbles to their new places. It also turns the side a new room is added on.
     let revision: Int
+    /// Moves on when a room's details change (its name, emoji or color), so Home redraws its
+    /// bubble, without the layout spring or any change to where rooms go.
+    let detailsVersion: Int
     let insertedRoomID: UUID?
 
     init(rooms: [Room], insertedRoomID: UUID? = nil) {
@@ -50,23 +55,25 @@ struct HoneycombLayout {
             result.append(RoomPlacement(room: room, cell: cell))
         }
         placements = result
-        radius = max(BubbleMetrics.pitch, result.map { hypot($0.point.x, $0.point.y) }.max() ?? 0)
+        detailsVersion = 0
     }
 
-    private init(placements: [RoomPlacement], revision: Int, insertedRoomID: UUID?) {
+    private init(placements: [RoomPlacement], revision: Int, detailsVersion: Int, insertedRoomID: UUID?) {
         self.placements = placements
         self.revision = revision
+        self.detailsVersion = detailsVersion
         self.insertedRoomID = insertedRoomID
         addPoint = Self.centerCell.point
-        radius = max(BubbleMetrics.pitch, placements.map { hypot($0.point.x, $0.point.y) }.max() ?? 0)
     }
 
-    /// The same layout with a room's details changed (its name or color), in the same place. The
-    /// revision moves on so Home redraws the bubble.
+    /// The same layout with a room's details changed (its name, emoji or color), in the same place.
+    /// Only the details version moves on: nothing springs, the newest room stays the newest, and
+    /// where the next room goes is unchanged.
     func replacing(_ room: Room) -> HoneycombLayout {
         guard placements.contains(where: { $0.room?.id == room.id }) else { return self }
         let changed = placements.map { $0.room?.id == room.id ? RoomPlacement(room: room, cell: $0.cell) : $0 }
-        return HoneycombLayout(placements: changed, revision: revision + 1, insertedRoomID: nil)
+        return HoneycombLayout(placements: changed, revision: revision, detailsVersion: detailsVersion + 1,
+                               insertedRoomID: insertedRoomID)
     }
 
     /// The bubble (a room or Add) whose center is nearest a point of the field; nil when empty.
@@ -117,7 +124,9 @@ struct HoneycombLayout {
                 queue.append(next)
             }
         }
-        // Compact nearest-shell layouts always have an outward path from the center.
+        // The target is a nearest open cell, so every cell closer to the center is occupied, and
+        // every cell has a neighbor closer to the center: an outward chain to it always exists, even
+        // after removals have left holes further out.
         precondition(parent[target] != nil, "Missing insertion path through compact honeycomb")
         var moves: [HoneycombCell: HoneycombCell] = [:]
         var destination = target
@@ -129,7 +138,7 @@ struct HoneycombLayout {
             RoomPlacement(room: placement.room, cell: moves[placement.cell] ?? placement.cell)
         }
         return HoneycombLayout(placements: shifted + [RoomPlacement(room: room, cell: destination)],
-                               revision: revision + 1, insertedRoomID: room.id)
+                               revision: revision + 1, detailsVersion: detailsVersion, insertedRoomID: room.id)
     }
 
     /// The inverse of insertion: one chain of neighbors slides inward to fill the gap, ending at
@@ -168,7 +177,8 @@ struct HoneycombLayout {
         let remaining = placements.filter { $0.room?.id != id }.map { placement in
             RoomPlacement(room: placement.room, cell: moves[placement.cell] ?? placement.cell)
         }
-        return HoneycombLayout(placements: remaining, revision: revision + 1, insertedRoomID: nil)
+        return HoneycombLayout(placements: remaining, revision: revision + 1, detailsVersion: detailsVersion,
+                               insertedRoomID: nil)
     }
 
     static func cells(count: Int) -> [HoneycombCell] {
@@ -203,7 +213,7 @@ struct HoneycombLayout {
     func visible(in viewport: CGRect, retainingRoomID: UUID? = nil) -> [RoomPlacement] {
         let buffered = viewport.insetBy(dx: -BubbleMetrics.renderMargin, dy: -BubbleMetrics.renderMargin)
         return placements.filter {
-            $0.room == nil || $0.room?.id == insertedRoomID || ($0.room != nil && $0.room?.id == retainingRoomID)
+            $0.room == nil || $0.room?.id == insertedRoomID || $0.room?.id == retainingRoomID
                 || buffered.contains(BubbleMetrics.displayPoint($0.point, viewport: viewport))
         }
     }

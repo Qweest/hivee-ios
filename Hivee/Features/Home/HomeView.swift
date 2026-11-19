@@ -16,13 +16,11 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GeometryReader { geometry in
-            BubbleScrollView(layout: rooms.layout, safeAreaInsets: geometry.safeAreaInsets,
-                             transitionNamespace: transitionNamespace, transitionRoomID: transitionRoomID,
-                             vanishingRoomIDs: rooms.vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro,
-                             reduceMotion: reduceMotion, addRoom: addRoom, openRoom: openRoom)
+        BubbleScrollView(layout: rooms.layout,
+                         transitionNamespace: transitionNamespace, transitionRoomID: transitionRoomID,
+                         vanishingRoomIDs: rooms.vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro,
+                         reduceMotion: reduceMotion, addRoom: addRoom, openRoom: openRoom)
             .ignoresSafeArea(.container)
-        }
         // Once per launch: Home stays in place under an open room, so coming back does not replay it.
         .task(id: isRevealed) {
             guard isRevealed, intro == .waiting else { return }

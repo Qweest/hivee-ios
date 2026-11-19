@@ -9,7 +9,6 @@ struct RoomBubble: View {
     var transitionNamespace: Namespace.ID? = nil
     /// Opens the room, or adds one for the Add bubble.
     let action: () -> Void
-    @State private var addTaps = 0
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -25,17 +24,7 @@ struct RoomBubble: View {
             .accessibilityHint("Opens the room")
             .accessibilityIdentifier("room-\(room.id.uuidString)")
         } else {
-            Button {
-                addTaps += 1
-                action()
-            } label: {
-                addLabel
-            }
-            .buttonStyle(.plain)
-            .sensoryFeedback(BubbleAppearance.addFeedback, trigger: addTaps)
-            .accessibilityLabel("Add room")
-            .accessibilityHint("Adds a room")
-            .accessibilityIdentifier("add-room")
+            AddButton(action: action)
         }
     }
 
@@ -50,9 +39,25 @@ struct RoomBubble: View {
         default: return label + ", \(unreadCount) unread messages"
         }
     }
+}
 
-    private var addLabel: some View {
-        plusLabel.glassEffect(.regular.interactive(), in: .circle)
+/// Add, with the soft haptic on each completed tap; only Add needs the tap count behind it.
+private struct AddButton: View {
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            plusLabel.glassEffect(.regular.interactive(), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(BubbleAppearance.addFeedback, trigger: taps)
+        .accessibilityLabel("Add room")
+        .accessibilityHint("Adds a room")
+        .accessibilityIdentifier("add-room")
     }
 
     private var plusLabel: some View {
@@ -63,6 +68,7 @@ struct RoomBubble: View {
             .contentShape(Circle())
     }
 }
+
 
 /// The number of unread messages, up to 99+, in white on a red capsule ringed with the
 /// background color, like an app icon badge. It springs in from nothing and the number rolls as it

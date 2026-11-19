@@ -14,7 +14,6 @@ enum BubbleMetrics {
     // Accumulate the shrinkage of inward neighbors; 0 disables compression, 1 fully follows scale.
     static let compressionStrength: CGFloat = 0.85
     static let minimumOpacity: CGFloat = 0.25
-    static let minimumInteractiveOpacity: CGFloat = 0.1
     static let fullScaleRadius: CGFloat = 0.35
     static let renderMargin: CGFloat = pitch * 2
     static let scrollEdgeAllowance: CGFloat = 24
@@ -90,7 +89,7 @@ enum BubbleMetrics {
         let qy = abs(natural.y - boundary.midY) - (boundary.height / 2 - radius)
         let signedDistance = hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius
         let t = min(1, max(0, 1 + signedDistance / stickyBlendDistance))
-        let blend = t * t * (3 - 2 * t)
+        let blend = smoothstep(t)
         let normalScale = scale(at: point, viewport: viewport)
         let normalOpacity = opacity(at: point, viewport: viewport)
         return AddPresentation(point: clamped,
@@ -102,6 +101,11 @@ enum BubbleMetrics {
         let distance = normalizedDistance(point, viewport: viewport)
         guard distance.isFinite else { return 0 }
         let t = min(1, max(0, (distance - fullScaleRadius) / (1 - fullScaleRadius)))
-        return 1 - t * t * (3 - 2 * t)
+        return 1 - smoothstep(t)
+    }
+
+    /// Eases a 0…1 value in and out, so a change starts and ends gently.
+    private static func smoothstep(_ t: CGFloat) -> CGFloat {
+        t * t * (3 - 2 * t)
     }
 }

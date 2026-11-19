@@ -16,7 +16,6 @@ private final class BubbleUIScrollView: UIScrollView {
 
 struct BubbleScrollView: UIViewControllerRepresentable {
     let layout: HoneycombLayout
-    let safeAreaInsets: EdgeInsets
     let transitionNamespace: Namespace.ID
     let transitionRoomID: UUID?
     let vanishingRoomIDs: Set<UUID>
@@ -108,6 +107,7 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
 
     func update(configuration: BubbleScrollView) {
         let needsContent = configuration.layout.revision != self.configuration.layout.revision
+            || configuration.layout.detailsVersion != self.configuration.layout.detailsVersion
             || configuration.reduceMotion != self.configuration.reduceMotion
             || configuration.transitionRoomID != self.configuration.transitionRoomID
             || configuration.vanishingRoomIDs != self.configuration.vanishingRoomIDs
@@ -131,20 +131,17 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
               let id = configuration.layout.insertedRoomID, id != focusedRoomID,
               let placement = configuration.layout.placements.first(where: { $0.room?.id == id }) else { return }
         focusedRoomID = id
-        let point = placement.point
-        scroll.setContentOffset(CGPoint(x: point.x + origin.x - lastSize.width / 2,
-                                        y: point.y + origin.y - lastSize.height / 2),
-                                animated: !configuration.reduceMotion)
+        scroll.setContentOffset(offset(centeredOn: placement.point, size: lastSize), animated: !configuration.reduceMotion)
         publishViewport()
     }
 
     /// What the field keeps clear of: the status bar, the home indicator and rounded or notched
     /// edges, from the window. Not SwiftUI's safe area, which also counts Home's empty navigation
-    /// bar and pinned Add almost a bar's height lower than the status bar needs.
+    /// bar and pinned Add almost a bar's height lower than the status bar needs. Before the view
+    /// has a window there is nothing to keep clear of; the geometry is worked out again once it
+    /// has one.
     private var screenInsets: UIEdgeInsets {
-        if let window = view.window { return window.safeAreaInsets }
-        let insets = configuration.safeAreaInsets
-        return UIEdgeInsets(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing)
+        view.window?.safeAreaInsets ?? .zero
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -216,8 +213,9 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     /// Only the user's own scrolling ticks (dragging, and the coast after letting go), never the
     /// field moving by itself to a new room or after a resize.
     private func tickIfCenterChanged() {
-        let world = CGPoint(x: scroll.contentOffset.x - origin.x + lastUsableRect.midX,
-                            y: scroll.contentOffset.y - origin.y + lastUsableRect.midY)
+        // The screen's center, the same one bubbles grow toward, so the tick follows the largest bubble.
+        let world = CGPoint(x: scroll.contentOffset.x - origin.x + lastSize.width / 2,
+                            y: scroll.contentOffset.y - origin.y + lastSize.height / 2)
         guard let cell = configuration.layout.nearestCell(to: world), cell != centeredCell else { return }
         let first = centeredCell == nil
         centeredCell = cell

@@ -24,7 +24,6 @@ struct BubbleFieldContent: View {
                 let scale = placement.room == nil ? add.scale : BubbleMetrics.scale(at: placement.point, viewport: viewport.rect)
                 let opacity = placement.room == nil ? add.opacity : BubbleMetrics.opacity(at: placement.point, viewport: viewport.rect)
                 let interactive = placement.room == nil || scale >= BubbleMetrics.minimumInteractiveScale
-                    && opacity >= BubbleMetrics.minimumInteractiveOpacity
                 EmergingRoomBubble(room: placement.room,
                                    startsAtAdd: placement.room?.id == layout.insertedRoomID && placement.room != nil,
                                    sourceOffset: CGSize(

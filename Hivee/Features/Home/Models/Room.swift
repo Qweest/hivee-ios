@@ -5,18 +5,15 @@ struct Room: Identifiable, Hashable, Codable {
     let createdAt: Date
     let name: String
     let emoji: String
-    /// Encoded local image bytes; nil keeps the emoji avatar.
-    let photo: Data?
     /// The room's color, as a place in the app's palette of `paletteCount` colors.
     let paletteIndex: Int
     static let paletteCount = 12
 
-    init(id: UUID, createdAt: Date, name: String, emoji: String, photo: Data? = nil, paletteIndex: Int) {
+    init(id: UUID, createdAt: Date, name: String, emoji: String, paletteIndex: Int) {
         self.id = id
         self.createdAt = createdAt
         self.name = name
         self.emoji = emoji
-        self.photo = photo
         self.paletteIndex = paletteIndex
     }
 
@@ -25,7 +22,7 @@ struct Room: Identifiable, Hashable, Codable {
 
     /// The same room with a new name, emoji or color.
     func edited(name: String? = nil, emoji: String? = nil, paletteIndex: Int? = nil) -> Room {
-        Room(id: id, createdAt: createdAt, name: name ?? self.name, emoji: emoji ?? self.emoji, photo: photo,
+        Room(id: id, createdAt: createdAt, name: name ?? self.name, emoji: emoji ?? self.emoji,
              paletteIndex: paletteIndex ?? self.paletteIndex)
     }
 
@@ -38,7 +35,8 @@ struct Room: Identifiable, Hashable, Codable {
     }
 
     /// A small fixed set for previews and tests, which need the same rooms every time. New rooms
-    /// get theirs from `EmojiCatalog.forNewRooms`.
+    /// get theirs from `EmojiCatalog.forNewRooms`, falling back to the first of these only if that
+    /// list were ever empty.
     static let emojis = ["🍋", "🌿", "🪐", "🦊", "🌊", "🍑", "🪴", "🐳", "🌼", "🍵", "🎨", "🦋"]
 
     static func random(createdAt: Date = Date(), excludingNames: Set<String> = []) -> Room {

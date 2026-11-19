@@ -4,9 +4,9 @@ Home is the app's room overview. It presents rooms as a field of circular bubble
 
 ## Appearance
 
-Each room is represented by an emoji on a soft colored circle, or by a circular photo when the room has one. Room names are not displayed beneath the bubbles. There are no badges or previews on Home.
+Each room is represented by its emoji on a circle of its color. Room names are not displayed beneath the bubbles. There are no badges or previews on Home.
 
-The background follows the system's light or dark appearance. Room colors are soft tints in light appearance and deep shades of the same colors in dark appearance (see [Appearance and accessibility](appearance-and-accessibility.md)), while photos retain their own colors. Room bubbles are solid surfaces, not glass.
+The background follows the system's light or dark appearance. Room colors are soft tints in light appearance and deep shades of the same colors in dark appearance (see [Appearance and accessibility](appearance-and-accessibility.md)). Room bubbles are solid surfaces, not glass.
 
 Add is a circular control with a plus symbol. It uses Liquid Glass on newer iOS versions and a material surface on older supported versions.
 
@@ -81,7 +81,7 @@ Rotation and window-size changes aim to preserve the part of the field the user 
 
 ## Behind the scenes: restoration and availability
 
-Saved rooms return after restarting the app. Their names, emojis, photos, and colors are local data. Exact bubble positions and the user's last scroll position are not saved, so the field can be arranged differently after relaunch: it is rebuilt as a compact honeycomb with the newest rooms closest to Add and older rooms further out.
+Saved rooms return after restarting the app. Their names, emojis and colors are local data. Exact bubble positions and the user's last scroll position are not saved, so the field can be arranged differently after relaunch: it is rebuilt as a compact honeycomb with the newest rooms closest to Add and older rooms further out.
 
 At cold startup, a blank cover remains until the messaging engine first becomes ready. Home cannot be used through that cover. If the engine later becomes unavailable, the startup cover does not return and Home stays fully usable: panning and adding rooms keep working.
 
@@ -89,7 +89,7 @@ If individual saved room records are damaged or duplicated, the app keeps the va
 
 ## Appearance and accessibility variations
 
-- **Dark appearance:** the background and room palette adapt; photos remain unchanged.
+- **Dark appearance:** the background and room palette adapt.
 - **Larger text:** room circles, emojis, and the plus symbol keep their sizes. Unread badges grow with the text size up to a limit, so they stay inside the bubble's corner. There are no visible room-name labels to enlarge on Home.
 - **VoiceOver:** each room is a button identified by its name and emoji, followed by its unread count (“3 unread messages”) when it has one, with the hint “Opens the room”; Add is identified as “Add room.” Rooms too far toward the edge to interact with are also excluded from accessibility until brought closer.
 - **Reduce Motion:** the field fades in at once when Home first appears, without the ripple; new rooms appear without travelling or springing out of Add; automatic panning is immediate; rooms open with the standard navigation instead of zooming out of their bubble; unread badges fade in and out instead of springing. The field still responds spatially to manual scrolling, including edge shrinking and sticky Add.
