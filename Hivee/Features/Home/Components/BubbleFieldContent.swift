@@ -24,12 +24,13 @@ struct BubbleFieldContent: View {
                 let scale = placement.room == nil ? add.scale : BubbleMetrics.scale(at: placement.point, viewport: viewport.rect)
                 let opacity = placement.room == nil ? add.opacity : BubbleMetrics.opacity(at: placement.point, viewport: viewport.rect)
                 let interactive = placement.room == nil || scale >= BubbleMetrics.minimumInteractiveScale
+                let startsAtAdd = placement.room?.id == layout.insertedRoomID && placement.room != nil
                 EmergingRoomBubble(room: placement.room,
-                                   startsAtAdd: placement.room?.id == layout.insertedRoomID && placement.room != nil,
-                                   sourceOffset: CGSize(
-                                    width: add.point.x - point.x,
-                                    height: add.point.y - point.y),
-                                   edgeScale: scale,
+                                   startsAtAdd: startsAtAdd,
+                                   // Only a new room travels from Add; it is in the bubble's own units,
+                                   // since the edge scale is applied around it.
+                                   sourceOffset: startsAtAdd ? CGSize(width: (add.point.x - point.x) / max(scale, 0.01),
+                                                                      height: (add.point.y - point.y) / max(scale, 0.01)) : .zero,
                                    vanishing: placement.room.map { vanishingRoomIDs.contains($0.id) } ?? false,
                                    unreadCount: placement.room.flatMap { unreadCounts[$0.id] } ?? 0,
                                    introDelay: intro == .done ? nil : Double(placement.cell.ringFromCenter) * HomeIntro.ringDelay,
@@ -38,6 +39,10 @@ struct BubbleFieldContent: View {
                                    reduceMotion: reduceMotion) {
                     if let room = placement.room { openRoom(room) } else { addRoom() }
                 }
+                // Compared without the values below, so a scroll frame only moves, scales and fades
+                // each bubble rather than rebuilding it.
+                .equatable()
+                .scaleEffect(scale)
                 .opacity(Double(opacity))
                 .allowsHitTesting(interactive)
                 .accessibilityHidden(!interactive)
@@ -54,10 +59,10 @@ struct BubbleFieldContent: View {
 }
 
 /// Explicit appearance state survives hosting-controller updates and rapid additions.
-private struct EmergingRoomBubble: View {
+private struct EmergingRoomBubble: View, Equatable {
     let room: Room?
+    let startsAtAdd: Bool
     let sourceOffset: CGSize
-    let edgeScale: CGFloat
     /// The room was deleted; the bubble shrinks (or, with Reduce Motion, fades) in place.
     let vanishing: Bool
     let unreadCount: Int
@@ -71,12 +76,12 @@ private struct EmergingRoomBubble: View {
     /// Popped in for the intro, or never part of it.
     @State private var isIntroduced: Bool
 
-    init(room: Room?, startsAtAdd: Bool, sourceOffset: CGSize, edgeScale: CGFloat, vanishing: Bool, unreadCount: Int,
+    init(room: Room?, startsAtAdd: Bool, sourceOffset: CGSize, vanishing: Bool, unreadCount: Int,
          introDelay: TimeInterval?, introPlays: Bool,
          transitionNamespace: Namespace.ID?, reduceMotion: Bool, action: @escaping () -> Void) {
         self.room = room
+        self.startsAtAdd = startsAtAdd
         self.sourceOffset = sourceOffset
-        self.edgeScale = edgeScale
         self.vanishing = vanishing
         self.unreadCount = unreadCount
         self.introDelay = introDelay
@@ -88,9 +93,17 @@ private struct EmergingRoomBubble: View {
         _arrived = State(initialValue: !startsAtAdd || reduceMotion)
     }
 
+    /// Everything it shows except its action, which only opens its own room or adds one.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.room == rhs.room && lhs.startsAtAdd == rhs.startsAtAdd && lhs.sourceOffset == rhs.sourceOffset
+            && lhs.vanishing == rhs.vanishing && lhs.unreadCount == rhs.unreadCount
+            && lhs.introDelay == rhs.introDelay && lhs.introPlays == rhs.introPlays
+            && lhs.transitionNamespace == rhs.transitionNamespace && lhs.reduceMotion == rhs.reduceMotion
+    }
+
     var body: some View {
         RoomBubble(room: room, unreadCount: unreadCount, transitionNamespace: transitionNamespace, action: action)
-            .scaleEffect(edgeScale)
+            .equatable()
             .scaleEffect(arrived ? 1 : BubbleAppearance.insertionScale)
             .offset(arrived ? .zero : sourceOffset)
             .animation(reduceMotion ? BubbleAppearance.reducedMotion : BubbleAppearance.insertionSpring,

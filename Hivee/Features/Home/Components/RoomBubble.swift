@@ -1,7 +1,10 @@
 #if os(iOS)
 import SwiftUI
 
-struct RoomBubble: View {
+/// Compared by what it shows, not by its action, so the field can redraw every bubble's position,
+/// size and fade on each scroll frame without SwiftUI re-checking what is inside each bubble. The
+/// action only opens the room it was built with, or adds one, so an older copy acts the same.
+struct RoomBubble: View, Equatable {
     let room: Room?
     /// Unread messages, shown as a badge on the bubble's rim; zero shows none.
     var unreadCount = 0
@@ -10,6 +13,10 @@ struct RoomBubble: View {
     /// Opens the room, or adds one for the Add bubble.
     let action: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.room == rhs.room && lhs.unreadCount == rhs.unreadCount && lhs.transitionNamespace == rhs.transitionNamespace
+    }
 
     var body: some View {
         if let room {
