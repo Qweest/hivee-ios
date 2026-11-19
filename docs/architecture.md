@@ -121,6 +121,7 @@ The intro plays once per launch, when the startup cover lifts (`RoomNavigation.i
   - Tests check for no overlaps and a maximum gap over many seeds. Counting centers per region doesn't work as a test, because a big emoji can cover a region while its center sits in the next one.
   - `RoomBackground` is `Equatable` on id, emoji and color, so renaming a room doesn't redraw it.
   - Depth: one `Canvas` with a `drawLayer` per size tier, farthest first, each with its own blur filter and opacity (small: most blur and faintest; large: least blur and strongest). The emoji is resolved once per tier at that size, rather than scaled, so large ones stay crisp. The tiers come from `EmojiScatter.sizeTiers`. The blur passes run in the render server; the app's own drawing of the background profiled at a few milliseconds per open, the same as the single-blur version.
+  - Connected rooms get one more blur (`connectedBlur`) over the whole emoji canvas, not the color, animated with `Motion.gentle` on `isConnected`. It is a view blur on the finished canvas, so the emoji layers are not redrawn. Gaussian blurs combine by root sum of squares, so each tier softens a little and the depth stays. Softening only the near tier was tried; it needed two canvases cross-fading, since a blur inside a `Canvas` can't animate.
 - **QR codes.** `QRCodeImage` uses Core Image with medium error correction, drawn black on white.
 
 ## Room edit sheet

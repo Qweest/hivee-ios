@@ -3,14 +3,23 @@ import SwiftUI
 
 /// The room's color, scattered with its emoji at random sizes, with depth: the small emojis read
 /// as far away (most blurred and faintest), the large ones as near (sharpest and strongest), and
-/// near ones are drawn over far ones. Compared by what it draws, so renaming the room, letter by
-/// letter, does not redraw the blurred emoji.
+/// near ones are drawn over far ones. Once the room is connected, the whole emoji picture goes a
+/// little further out of focus, easing in when it connects, so the conversation stands in front.
+/// Compared by what it draws, so renaming the room, letter by letter, does not redraw the blurred
+/// emoji.
 struct RoomBackground: View, Equatable {
     let room: Room
+    /// The room has a conversation in front of the background.
+    var isConnected = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The extra blur over every depth once the room is connected.
+    private static let connectedBlur: CGFloat = 2
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.room.id == rhs.room.id && lhs.room.emoji == rhs.room.emoji && lhs.room.paletteIndex == rhs.room.paletteIndex
+            && lhs.isConnected == rhs.isConnected
     }
 
     /// How each of the scatter's emoji sizes is drawn, far (smallest) to near (largest).
@@ -56,6 +65,9 @@ struct RoomBackground: View, Equatable {
                         }
                     }
                 }
+                // Over the finished picture, so the depths soften together; the color stays as is.
+                .blur(radius: isConnected ? Self.connectedBlur : 0)
+                .animation(Motion.gentle(reduceMotion: reduceMotion), value: isConnected)
             }
             .clipped()
             .ignoresSafeArea()
@@ -71,6 +83,15 @@ struct RoomBackground: View, Equatable {
 
 #Preview("Dark") {
     RoomBackground(room: Room.fixtures(count: 4)[3])
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Connected") {
+    RoomBackground(room: Room.fixtures(count: 1)[0], isConnected: true)
+}
+
+#Preview("Connected, dark") {
+    RoomBackground(room: Room.fixtures(count: 4)[3], isConnected: true)
         .preferredColorScheme(.dark)
 }
 
