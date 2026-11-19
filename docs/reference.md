@@ -135,7 +135,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | --- | --- |
 | Background emoji sizes, with share of emoji | 40 (50%), 56 (32%), 84 (18%) |
 | Background emoji blur and opacity by size | 40: blur 5, 35%; 56: blur 3, 45%; 84: blur 1, 55% |
-| Background once connected | a further blur of 5 over the whole emoji layer (not the color), eased in with the gentle animation when the room connects |
+| Background once connected | the 84 emojis' blur goes from 1 to 3, matching the 56 ones; other blurs, all opacities and the color stay the same. The two drawings cross-fade with the gentle animation when the room connects |
 | Background emoji tilt | uniform within ±40° |
 | Background density | one emoji per 140 × 140 of area, including a bleed of 42 past each edge |
 | Background placement | largest first; 40 random candidates each, keeping the one with the widest edge-to-edge gap to its nearest neighbor |
