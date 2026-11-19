@@ -48,6 +48,8 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     private var appliedRevision = -1
     private var adjusting = false
     private var notificationScheduled = false
+    /// SwiftUI is updating the representable; publishing now would change state mid-update.
+    private var isUpdating = false
     private var focusedRoomID: UUID?
     /// A light tick each time another bubble comes to the middle of the screen while the user
     /// scrolls, like the Digital Crown's detents on Apple Watch or a picker wheel on iPhone.
@@ -106,6 +108,8 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     }
 
     func update(configuration: BubbleScrollView) {
+        isUpdating = true
+        defer { isUpdating = false }
         let needsContent = configuration.layout.revision != self.configuration.layout.revision
             || configuration.layout.detailsVersion != self.configuration.layout.detailsVersion
             || configuration.reduceMotion != self.configuration.reduceMotion
@@ -202,7 +206,11 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard !adjusting else { return }
-        publishViewport()
+        // Published at once while scrolling, so what is drawn from the visible area (pinned Add,
+        // edge sizes) moves in the same frame as the field. Deferred to the next turn, pinned Add
+        // was drawn one frame behind the field on every frame of a drag and snapped back,
+        // jittering about a frame's travel.
+        publishViewport(immediately: !isUpdating)
         tickIfCenterChanged()
     }
 
@@ -227,20 +235,28 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         detent.prepare()
     }
 
-    private func publishViewport() {
-        // Defer out of representable updates; coalesce callbacks to one per run-loop turn.
+    /// Tells the field what is visible. From layout and representable updates it is deferred to
+    /// the next run-loop turn (and coalesced), since SwiftUI may be mid-update.
+    private func publishViewport(immediately: Bool = false) {
+        if immediately {
+            applyViewport()
+            return
+        }
         guard !notificationScheduled else { return }
         notificationScheduled = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.notificationScheduled = false
-            let rect = CGRect(x: self.scroll.contentOffset.x - self.origin.x,
-                              y: self.scroll.contentOffset.y - self.origin.y,
-                              width: self.lastSize.width, height: self.lastSize.height)
-            let stickyRect = self.lastUsableRect.offsetBy(dx: rect.minX, dy: rect.minY)
-            if self.viewport.stickyRect != stickyRect { self.viewport.stickyRect = stickyRect }
-            if self.viewport.rect != rect { self.viewport.rect = rect }
+            self.applyViewport()
         }
+    }
+
+    private func applyViewport() {
+        let rect = CGRect(x: scroll.contentOffset.x - origin.x, y: scroll.contentOffset.y - origin.y,
+                          width: lastSize.width, height: lastSize.height)
+        let stickyRect = lastUsableRect.offsetBy(dx: rect.minX, dy: rect.minY)
+        if viewport.stickyRect != stickyRect { viewport.stickyRect = stickyRect }
+        if viewport.rect != rect { viewport.rect = rect }
     }
 }
 
