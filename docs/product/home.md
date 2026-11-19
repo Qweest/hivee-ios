@@ -47,7 +47,7 @@ Starting a drag on Add should pan the field and cancel the tap. It should not cr
 
 ### Add while panning
 
-When the center of the field moves toward or beyond the visible area, Add follows the nearest safe edge and becomes a smaller floating circle. It stays fully visible and tappable, a small gap inside the screen's own safe edges: just below the status bar at the top (Home's navigation bar is empty, so Add does not wait below it), above the home indicator with a little extra room at the bottom, and clear of rounded corners and the sides.
+When the center of the field moves toward or beyond the visible area, Add follows the nearest safe edge and becomes a smaller floating circle. It stays fully visible and tappable, a small gap inside the screen's own safe edges: just below the status bar at the top (Home's navigation bar is empty, so Add does not wait below it), above the home indicator at the bottom with the same gap as at the top, and clear of rounded corners and the sides.
 
 Its pinned position depends on where the center of the field is relative to the screen. It can sit along a side, top, bottom, or corner; it is not permanently attached to one bottom corner.
 

@@ -17,7 +17,6 @@ enum BubbleMetrics {
     static let fullScaleRadius: CGFloat = 0.35
     static let renderMargin: CGFloat = pitch * 2
     static let scrollEdgeAllowance: CGFloat = 24
-    static let stickyBottomExtra: CGFloat = 24
     static let stickyEdgeGap: CGFloat = 12
     static let stickyCornerRadius: CGFloat = 28
     static let stickyBlendDistance: CGFloat = 48
@@ -72,8 +71,8 @@ enum BubbleMetrics {
         // The pinned control has its own diameter, independent of room size.
         let insetX = min(stickyAddDiameter / 2 + stickyEdgeGap, safeViewport.width / 2)
         let insetY = min(stickyAddDiameter / 2 + stickyEdgeGap, safeViewport.height / 2)
-        var boundary = safeViewport.insetBy(dx: insetX, dy: insetY)
-        boundary.size.height -= min(stickyBottomExtra, boundary.height)
+        // The same gap on every side, inside the screen's safe edges.
+        let boundary = safeViewport.insetBy(dx: insetX, dy: insetY)
         let radius = min(stickyCornerRadius, min(boundary.width, boundary.height) / 2)
         let core = boundary.insetBy(dx: radius, dy: radius)
         let nearest = CGPoint(x: min(core.maxX, max(core.minX, natural.x)),

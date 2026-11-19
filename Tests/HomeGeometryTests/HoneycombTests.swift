@@ -79,7 +79,7 @@ final class HoneycombTests: XCTestCase {
         let top = BubbleMetrics.addPresentation(at: CGPoint(x: 200, y: -2000), viewport: screen, stickyViewport: safe)
         let bottom = BubbleMetrics.addPresentation(at: CGPoint(x: 200, y: 2000), viewport: screen, stickyViewport: safe)
         XCTAssertEqual(top.point.y, safe.minY + BubbleMetrics.stickyAddDiameter / 2 + BubbleMetrics.stickyEdgeGap)
-        XCTAssertEqual(bottom.point.y, safe.maxY - BubbleMetrics.stickyAddDiameter / 2 - BubbleMetrics.stickyEdgeGap - BubbleMetrics.stickyBottomExtra)
+        XCTAssertEqual(bottom.point.y, safe.maxY - BubbleMetrics.stickyAddDiameter / 2 - BubbleMetrics.stickyEdgeGap)
     }
 
     func testLocalInsertionMovesOnlyOneNeighborChain() {
@@ -236,7 +236,7 @@ final class HoneycombTests: XCTestCase {
         let viewport = CGRect(origin: .zero, size: size)
         let bottom = BubbleMetrics.addPresentation(at: CGPoint(x: 200, y: 2000), viewport: viewport)
         XCTAssertEqual(bottom.point.y + halfBubble,
-                       viewport.maxY - BubbleMetrics.stickyEdgeGap - BubbleMetrics.stickyBottomExtra, accuracy: 0.001)
+                       viewport.maxY - BubbleMetrics.stickyEdgeGap, accuracy: 0.001)
     }
 
     func testCullingRemainsBoundedForLargeCollections() {
