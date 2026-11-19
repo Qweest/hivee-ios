@@ -49,6 +49,9 @@ final class ConversationService: ObservableObject {
               let history = try? MessageWire.history(reply) else { return }
         // Failing quietly keeps what the room already shows; the next opening tries again.
         store.updateConversation(id) { $0.load(history.map(Self.chatMessage)) }
+        // Catches hidden items that arrived while nothing was listening, such as during startup.
+        let hidden = MessageWire.hiddenUnread(inHistory: reply)
+        if !hidden.isEmpty { markHiddenRead([contact.contactID: hidden]) }
     }
 
     private func receive(_ event: EngineReply) {
@@ -66,7 +69,13 @@ final class ConversationService: ObservableObject {
             guard store.hasConversation(id) else { continue }
             store.updateConversation(id) { $0.apply(messages.map(Self.chatMessage)) }
         }
-        if countsChanged { refreshUnread() }
+        let hidden = MessageWire.hiddenUnread(in: event, userID: profile.userID)
+        if !hidden.isEmpty {
+            // Re-read once they are marked, so the badge never counts them.
+            markHiddenRead(hidden)
+        } else if countsChanged {
+            refreshUnread()
+        }
     }
 
     // MARK: Unread messages
@@ -108,6 +117,19 @@ final class ConversationService: ObservableObject {
         Task {
             try? MessageWire.validateRead(try await runtime.command(
                 MessageWire.readCommand(contactID: contact.contactID, itemIDs: itemIDs)))
+            refreshUnread()
+        }
+    }
+
+    /// Marks read the received items no room shows, such as a message that could not be
+    /// decrypted: nobody can see them, so they would otherwise stay unread for good. Then the
+    /// counts are read again.
+    private func markHiddenRead(_ itemIDs: [Int64: [Int64]]) {
+        Task {
+            for (contactID, ids) in itemIDs {
+                try? MessageWire.validateRead(try await runtime.command(
+                    MessageWire.readCommand(contactID: contactID, itemIDs: ids)))
+            }
             refreshUnread()
         }
     }

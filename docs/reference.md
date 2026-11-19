@@ -221,7 +221,7 @@ The engine link is UTF-8 bytes in URL-safe base64 (`-` and `_`), with the `=` pa
 | Delete unused invite | `/_delete :<connectionId>` | `contactConnectionDeleted` |
 | Delete room | `/_delete @<contactId> full notify=on` (ready) or `notify=off` (otherwise) | `contactDeleted` |
 
-JSON is written with sorted keys. A chat item is a text message when its `content` is tagged `sndMsgContent` (outgoing) or `rcvMsgContent` (incoming), with `msgContent.type` `"text"`, and `meta.itemDeleted` is absent. Its id is `meta.itemId` and its time is `meta.itemTs`. It counts as failed when `meta.itemStatus` is tagged `sndError` or `sndErrorAuth`.
+JSON is written with sorted keys. A chat item is a text message when its `content` is tagged `sndMsgContent` (outgoing) or `rcvMsgContent` (incoming), with `msgContent.type` `"text"`, and `meta.itemDeleted` is absent. Its id is `meta.itemId` and its time is `meta.itemTs`. It counts as failed when `meta.itemStatus` is tagged `sndError` or `sndErrorAuth`. Any other item whose `meta.itemStatus` is tagged `rcvNew` is a hidden unread item: it is marked read with the Mark read command when an event or a history load brings it, before the counts are read again.
 
 ### Events
 

@@ -65,6 +65,7 @@ Each saved room may hold a `RoomConnection`: user id, pending connection id, con
 - **Live updates** come from `newChatItems`, `chatItemsStatusesUpdated` and `chatItemUpdated`, matched to rooms by contact id and profile.
 - **Failures.** Only `sndError` (and the deprecated `sndErrorAuth`) count as failed. The engine retries `sndWarning` itself.
 - **Unread counts.** Home's counts come from `chatStats.unreadCount` in the `/_get chats` reply. Messages are marked read as they pop into view. The count drops at once, and then the counts are read again.
+- **Hidden unread items.** The engine's count includes every received item still `rcvNew`, not only the text messages rooms show (decryption and skipped-message errors, deleted and non-text items). Those can never pop into view, so one would keep its room's badge at 1 for good and put "New" on an already-read message. Each one is marked read when an event brings it, before the counts are re-read so the badge never shows it, and when a room loads its history. Counting only shown messages in Hivee instead would need every room's history loaded for Home, and the engine's count has no filter.
 - **`Conversation`** is a pure model, tested in `ChatRoomTests`.
   - A message written here gets a local id and keeps it once the engine stores it.
   - Reloading history keeps message identities and anything newer than what was loaded.

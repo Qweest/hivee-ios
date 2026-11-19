@@ -81,4 +81,27 @@ final class MessageWireTests: XCTestCase {
         XCTAssertNoThrow(try MessageWire.validateRead(reply("itemsReadForChat", "{}")))
         XCTAssertThrowsError(try MessageWire.validateRead(reply("chatCmdError", "{}")))
     }
+
+    func testHiddenUnreadItems() {
+        let rcvNew = #"{"rcvNew":{}}"#
+        let undecryptable = #"{"meta":{"itemId":3,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
+            + #""content":{"rcvDecryptionError":{}}}"#
+        let readEvent = #"{"meta":{"itemId":6,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvRead":{}}},"#
+            + #""content":{"rcvDirectEvent":{}}}"#
+        let items = [item(id: 1), item(id: 2, direction: "rcvMsgContent", status: rcvNew), undecryptable,
+                     item(id: 4, direction: "rcvMsgContent", status: rcvNew, deleted: #"{"deleted":{}}"#),
+                     item(id: 5, direction: "sndMsgContent", deleted: #"{"deleted":{}}"#), readEvent]
+        let history = reply("apiChat", #"{"chat":{"chatItems":["# + items.joined(separator: ",") + "]}}")
+        // Shown messages, sent items and items already read are left alone.
+        XCTAssertEqual(MessageWire.hiddenUnread(inHistory: history), [3, 4])
+        XCTAssertEqual(MessageWire.hiddenUnread(inHistory: reply("chatCmdError", "{}")), [])
+
+        let event = #"{"user":{"userId":1},"chatItems":["# + [wrapped(undecryptable, contactID: 9),
+            wrapped(item(id: 2, direction: "rcvMsgContent", status: rcvNew), contactID: 9),
+            wrapped(item(id: 4, direction: "rcvMsgContent", status: rcvNew, deleted: #"{"deleted":{}}"#), contactID: 10)]
+            .joined(separator: ",") + "]}"
+        XCTAssertEqual(MessageWire.hiddenUnread(in: reply("newChatItems", event), userID: 1), [9: [3], 10: [4]])
+        XCTAssertEqual(MessageWire.hiddenUnread(in: reply("newChatItems", event), userID: 2), [:])
+        XCTAssertEqual(MessageWire.hiddenUnread(in: reply("contactConnected", event), userID: 1), [:])
+    }
 }

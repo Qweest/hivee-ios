@@ -41,6 +41,36 @@ nonisolated enum MessageWire {
         return items.compactMap { message($0, contactID: nil) }
     }
 
+    /// Received items the rooms do not show, still unread, in the conversation's history.
+    static func hiddenUnread(inHistory reply: EngineReply) -> [Int64] {
+        guard reply.name == "apiChat", let chat = try? object(reply.payload)?["chat"] as? Object,
+              let items = chat["chatItems"] as? [Object] else { return [] }
+        return items.compactMap(hiddenUnreadID)
+    }
+
+    /// Received items the rooms do not show, still unread, that an event carries for the given
+    /// profile, per contact.
+    static func hiddenUnread(in event: EngineReply, userID: Int64) -> [Int64: [Int64]] {
+        guard messageEvents.contains(event.name), let root = try? object(event.payload),
+              (root["user"] as? Object)?["userId"] as? Int64 == userID,
+              let wrapped = try? wrappers(in: event) else { return [:] }
+        var byContact: [Int64: [Int64]] = [:]
+        for (item, contactID) in wrapped {
+            guard let contactID, let id = hiddenUnreadID(item) else { continue }
+            byContact[contactID, default: []].append(id)
+        }
+        return byContact
+    }
+
+    /// The item's ID when it was received, is still unread, and is not a text message a room shows:
+    /// a message that could not be decrypted, a skipped-messages notice, a deleted message, or any
+    /// other kind. The engine counts it as unread, but nobody can see it to read it.
+    private static func hiddenUnreadID(_ item: Object) -> Int64? {
+        guard let meta = item["meta"] as? Object, let id = meta["itemId"] as? Int64,
+              tagged(meta["itemStatus"])?.tag == "rcvNew", message(item, contactID: nil) == nil else { return nil }
+        return id
+    }
+
     /// Events that carry new messages or changes to existing ones.
     static let messageEvents: Set<String> = ["newChatItems", "chatItemsStatusesUpdated", "chatItemUpdated"]
 
@@ -91,12 +121,17 @@ nonisolated enum MessageWire {
 
     /// Items as the engine wraps them in replies and events: each with its chat and the item.
     private static func items(in reply: EngineReply) throws -> [EngineMessage] {
+        try wrappers(in: reply).compactMap { message($0.item, contactID: $0.contactID) }
+    }
+
+    /// The items a reply or event carries, each with its contact when it is a direct chat.
+    private static func wrappers(in reply: EngineReply) throws -> [(item: Object, contactID: Int64?)] {
         guard let root = try object(reply.payload) else { throw EngineFailure.unsupportedResponse }
         let wrapped = root["chatItems"] as? [Object] ?? (root["chatItem"] as? Object).map { [$0] } ?? []
         return wrapped.compactMap { wrapper in
             guard let item = wrapper["chatItem"] as? Object else { return nil }
             let contact = tagged(wrapper["chatInfo"]).flatMap { $0.tag == "direct" ? $0.body["contact"] as? Object : nil }
-            return message(item, contactID: contact?["contactId"] as? Int64)
+            return (item, contact?["contactId"] as? Int64)
         }
     }
 
