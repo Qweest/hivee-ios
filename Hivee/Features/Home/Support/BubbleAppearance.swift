@@ -46,6 +46,36 @@ enum BubbleAppearance {
                      blue: Double(rgb & 0xFF) / 255)
     }
 
+    /// The room's color as a gentle diagonal gradient within the same color: a touch lighter at the
+    /// top leading corner and a touch deeper at the bottom trailing one, the hue sliding a few
+    /// degrees between them, so a room reads as one color with some life in it, not a flat fill.
+    static func gradient(index: Int, dark: Bool) -> LinearGradient {
+        let stops = gradientStops[paletteIndex(index)]
+        return LinearGradient(colors: dark ? stops.dark : stops.light,
+                              startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// Each palette color's two gradient ends, worked out once: the hue slides a few degrees each
+    /// way and brightness and saturation shift a little, more in the dark shade, where the same
+    /// shift shows less.
+    private static let gradientStops: [(light: [Color], dark: [Color])] = palette.map { entry in
+        (light: ends(of: entry.light, hueSlide: 0.03, lighten: 0.035, deepen: 0.06),
+         dark: ends(of: entry.dark, hueSlide: 0.035, lighten: 0.07, deepen: 0.05))
+    }
+
+    private static func ends(of rgb: UInt32, hueSlide: CGFloat, lighten: CGFloat, deepen: CGFloat) -> [Color] {
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
+            .getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        func wrap(_ value: CGFloat) -> Double { Double(value - floor(value)) }
+        let start = Color(hue: wrap(hue - hueSlide), saturation: Double(saturation * 0.88),
+                          brightness: Double(min(1, brightness + lighten)))
+        let end = Color(hue: wrap(hue + hueSlide), saturation: Double(min(1, saturation * 1.15 + 0.03)),
+                        brightness: Double(max(0, brightness - deepen)))
+        return [start, end]
+    }
+
     /// A room's saved color as a place in the palette; any number lands on one.
     static func paletteIndex(_ index: Int) -> Int {
         ((index % palette.count) + palette.count) % palette.count

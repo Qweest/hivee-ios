@@ -189,7 +189,7 @@ struct RoomEditSheet: View {
     /// which takes on the room's own color.
     private func dot(_ index: Int) -> some View {
         Circle()
-            .fill(BubbleAppearance.color(index: index, dark: colorScheme == .dark))
+            .fill(BubbleAppearance.gradient(index: index, dark: colorScheme == .dark))
             .overlay { Circle().strokeBorder(Color.primary.opacity(Metrics.dotOutline), lineWidth: 1) }
             .frame(width: valueDot, height: valueDot)
             .padding(.vertical, -Metrics.dotOverhang)
@@ -229,7 +229,7 @@ struct RoomEditSheet: View {
             update(room.edited(paletteIndex: index))
         } label: {
             Circle()
-                .fill(BubbleAppearance.color(index: index, dark: colorScheme == .dark))
+                .fill(BubbleAppearance.gradient(index: index, dark: colorScheme == .dark))
                 // The same faint outline as the dot: the sheet takes on the room's color, so the
                 // room's own circle would otherwise vanish into it.
                 .overlay { Circle().strokeBorder(Color.primary.opacity(Metrics.dotOutline), lineWidth: 1) }

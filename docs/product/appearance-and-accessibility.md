@@ -24,7 +24,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 
 The app follows the system appearance. There is no in-app light/dark selector.
 
-Home and the plain startup background adapt to the system background. Rooms take one of twelve colors: coral, peach, sand, olive, sage, mint, teal, sky, periwinkle, lavender, rose and slate. Each is chosen by hand for both appearances rather than derived from one formula: a soft tint in light appearance, light enough for dark text and the room's emoji, and a deep shade of the same color in dark appearance (wine, rust, ochre, forest, navy and so on), so every room keeps its identity and the colors differ in warmth and depth, not only in hue. Photos keep their own colors.
+Home and the plain startup background adapt to the system background. Rooms take one of twelve colors: coral, peach, sand, olive, sage, mint, teal, sky, periwinkle, lavender, rose and slate. Each is chosen by hand for both appearances rather than derived from one formula: a soft tint in light appearance, light enough for dark text and the room's emoji, and a deep shade of the same color in dark appearance (wine, rust, ochre, forest, navy and so on), so every room keeps its identity and the colors differ in warmth and depth, not only in hue. Wherever a room's color fills a surface (its bubble on Home, its screen behind the conversation, and the color dot and circles in the edit sheet), it is a gentle diagonal gradient within that color: a touch lighter at the top leading corner and a touch deeper at the bottom trailing one, the hue sliding a few degrees between them, so a room reads as one color with some life in it rather than a flat fill. Photos keep their own colors.
 
 ## Text size and layout
 

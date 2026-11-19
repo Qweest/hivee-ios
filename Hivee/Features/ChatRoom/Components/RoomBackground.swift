@@ -18,7 +18,7 @@ struct RoomBackground: View, Equatable {
 
     var body: some View {
         let seed = EmojiScatter.seed(for: room.id)
-        BubbleAppearance.color(index: room.paletteIndex, dark: colorScheme == .dark)
+        BubbleAppearance.gradient(index: room.paletteIndex, dark: colorScheme == .dark)
             .overlay {
                 // One drawing surface rather than a view per emoji.
                 Canvas { context, size in

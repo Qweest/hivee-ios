@@ -26,7 +26,7 @@ struct RoomAvatar: View {
 
     var body: some View {
         Circle()
-            .fill(BubbleAppearance.color(index: room.paletteIndex, dark: colorScheme == .dark))
+            .fill(BubbleAppearance.gradient(index: room.paletteIndex, dark: colorScheme == .dark))
             .overlay {
                 if let photo {
                     Image(uiImage: photo)

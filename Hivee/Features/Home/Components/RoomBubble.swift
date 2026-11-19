@@ -109,6 +109,7 @@ private extension View {
         if let namespace {
             matchedTransitionSource(id: room.id, in: namespace) { source in
                 source
+                    // The zoom's source takes only a solid color; the bubble's gradient is drawn above it.
                     .background(BubbleAppearance.color(index: room.paletteIndex, dark: colorScheme == .dark))
                     // Only rounded rectangles are supported; half the diameter makes a circle.
                     .clipShape(RoundedRectangle(cornerRadius: BubbleMetrics.diameter / 2, style: .circular))
