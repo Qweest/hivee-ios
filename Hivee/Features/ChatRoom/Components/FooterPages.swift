@@ -30,6 +30,10 @@ struct FooterPages<Composer: View>: View {
     var files: () -> Void = {}
     /// The Files button's place, for files sent from it to start there.
     var filesSourceChanged: (LaunchSource) -> Void = { _ in }
+    /// Opens the photo picker.
+    var photos: () -> Void = {}
+    /// The Gallery button's place, for photos sent from it to start there.
+    var photosSourceChanged: (LaunchSource) -> Void = { _ in }
     @ViewBuilder let composer: Composer
     /// The page scrolled to, kept in step with `mode` both ways.
     @State private var page: FooterMode? = .text
@@ -93,7 +97,8 @@ struct FooterPages<Composer: View>: View {
     @ViewBuilder
     private func content(for page: FooterMode) -> some View {
         switch page {
-        case .attachments: AttachmentButtons(files: files, filesSourceChanged: filesSourceChanged)
+        case .attachments: AttachmentButtons(photos: photos, files: files, filesSourceChanged: filesSourceChanged,
+                                             photosSourceChanged: photosSourceChanged)
         case .text: composer
         case .voice: placeholder("Voice recording")
         }

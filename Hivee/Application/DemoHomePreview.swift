@@ -60,7 +60,28 @@ struct DemoHomePreview: View {
                                try? await Task.sleep(for: .seconds(1.5))
                                chatRooms.updateConversation(id) { $0.setFileState(.ready, of: message.id) }
                            }
-                       })
+                       },
+                       sendPhotos: { photos in photos.map { sendPhoto($0, in: id) } })
+    }
+
+    /// Shows a picked photo from a temporary copy and stores it a moment later, as sending does.
+    private func sendPhoto(_ photo: PickedPhoto, in id: UUID) -> String {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
+        try? photo.data.write(to: url)
+        let media = FileAttachment.Media(kind: .photo, preview: photo.preview, aspectRatio: photo.aspectRatio)
+        let file = FileAttachment(name: url.lastPathComponent, size: Int64(photo.data.count), url: url, state: .ready, media: media)
+        let message = ChatMessage.local(file: file)
+        chatRooms.updateConversation(id) { $0.append(message) }
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            let itemID = Int64.random(in: 1...Int64.max / 2)
+            var stored = file
+            stored.fileID = itemID
+            chatRooms.updateConversation(id) {
+                $0.resolve(message.id, with: .stored(itemID: itemID, isOutgoing: true, text: "", date: message.date, file: stored))
+            }
+        }
+        return message.id
     }
 
     @discardableResult
@@ -133,7 +154,8 @@ struct DemoHomePreview: View {
 }
 
 /// Made-up conversations for previews: alternating senders, short and wrapping messages, a
-/// file each way (one sent, one waiting to be downloaded), and the last one failed.
+/// file each way (one sent, one waiting to be downloaded), a large photo from the other person
+/// waiting to be downloaded, and the last one failed.
 enum DemoMessages {
     private static let lines = [
         "Hey! Is this the room?", "Yes, welcome 👋", "It's just us two in here",
@@ -146,9 +168,36 @@ enum DemoMessages {
     /// Lines shown as files instead, by position: a file sent here, and one from the other person
     /// not downloaded yet.
     private static let files: [Int: FileAttachment] = [
+        4: FileAttachment(fileID: 4, name: "IMG_20261115_183012.jpg", size: 2_400_000, state: .offered,
+                          media: FileAttachment.Media(kind: .photo, preview: photoPreview(), aspectRatio: 4.0 / 3)),
         5: FileAttachment(fileID: 5, name: "Weekend at the lake.zip", size: 48_200_000, state: .ready),
         7: FileAttachment(fileID: 7, name: "Thursday menu.pdf", size: 312_000, state: .offered),
     ]
+
+    /// A made-up photo: a sunset over water, as a JPEG of the given size. Small, it stands in for a
+    /// message's preview; large, for the photo itself.
+    static func photoPreview(width: CGFloat = 160, height: CGFloat = 120) -> Data {
+        let size = CGSize(width: width, height: height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.7) { context in
+            let colors = [UIColor.systemOrange.cgColor, UIColor.systemPink.cgColor, UIColor.systemIndigo.cgColor] as CFArray
+            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 0.55, 1])!
+            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            UIColor.systemYellow.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: size.width * 0.6, y: size.height * 0.3,
+                                                     width: size.height * 0.25, height: size.height * 0.25))
+        }
+    }
+
+    /// A made-up photo written to a temporary file, as a photo on this device.
+    static func photoFile(name: String) -> URL {
+        let url = URL.temporaryDirectory.appending(path: name)
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try? photoPreview(width: 1600, height: 1200).write(to: url)
+        }
+        return url
+    }
 
     /// A conversation ending `endingDaysAgo` days before today, spread back over several days so
     /// the date pills show each kind of day: the latest few messages today, a few yesterday, a few

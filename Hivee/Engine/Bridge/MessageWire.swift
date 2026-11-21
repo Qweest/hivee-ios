@@ -27,7 +27,17 @@ nonisolated struct EngineFile: Equatable, Sendable {
     let status: Status
 }
 
-/// A text or file message as far as rooms need it.
+/// A photo or video sent as media: shown from a small preview carried in the message itself, while
+/// the full file goes through the file servers like any file.
+nonisolated struct EngineMedia: Equatable, Sendable {
+    enum Kind: Equatable, Sendable { case photo }
+
+    let kind: Kind
+    /// The preview's image bytes (JPEG or PNG), decoded from the message's data URI.
+    let preview: Data
+}
+
+/// A text, file or media message as far as rooms need it.
 nonisolated struct EngineMessage: Equatable, Sendable {
     let itemID: Int64
     /// The contact the message belongs to; known for event items, nil in a conversation's history.
@@ -37,8 +47,10 @@ nonisolated struct EngineMessage: Equatable, Sendable {
     let date: Date
     /// The engine gave up sending it. A warning, which the engine keeps retrying, is not a failure.
     let isFailed: Bool
-    /// Set for a file message, whose text is not shown.
+    /// Set for a file or media message, whose text is not shown.
     var file: EngineFile?
+    /// Set for a photo, along with its file.
+    var media: EngineMedia?
 }
 
 /// Commands, replies and events for sending, reading and deleting text messages.
@@ -73,6 +85,21 @@ nonisolated enum MessageWire {
         let json = try JSONSerialization.data(withJSONObject: messages, options: [.sortedKeys])
         return "/_send @\(contactID) json " + String(decoding: json, as: UTF8.self)
     }
+
+    /// Sends photos already in the engine's files folder, one message each, in one command. Each
+    /// carries its preview inline as a data URI, so it shows before the photo downloads.
+    static func sendPhotosCommand(contactID: Int64, photos: [(path: String, preview: Data)]) throws -> String {
+        let messages: [Object] = photos.map { photo in
+            ["fileSource": ["filePath": photo.path],
+             "msgContent": ["type": "image", "text": "", "image": previewPrefix + photo.preview.base64EncodedString()],
+             "mentions": [String: Int64]()]
+        }
+        let json = try JSONSerialization.data(withJSONObject: messages, options: [.sortedKeys])
+        return "/_send @\(contactID) json " + String(decoding: json, as: UTF8.self)
+    }
+
+    /// How a preview's data URI starts. Other apps may use another image type; any is read.
+    static let previewPrefix = "data:image/jpg;base64,"
 
     /// Asks for an offered file. The engine downloads it into the files folder as soon as its
     /// link arrives, which can be after the upload finishes. Files on file servers this device does
@@ -209,18 +236,30 @@ nonisolated enum MessageWire {
               let body = content.body["msgContent"] as? Object, let type = body["type"] as? String,
               let text = body["text"] as? String, let date = date(meta["itemTs"]) else { return nil }
         let file: EngineFile?
+        var media: EngineMedia?
         switch type {
         case "text": file = nil
         case "file":
             guard let parsed = Self.file(item["file"]) else { return nil }
             file = parsed
+        case "image":
+            guard let parsed = Self.file(item["file"]), let preview = Self.preview(body["image"]) else { return nil }
+            file = parsed
+            media = EngineMedia(kind: .photo, preview: preview)
         default: return nil
         }
         let status = tagged(meta["itemStatus"])?.tag
         return EngineMessage(itemID: id, contactID: contactID, isOutgoing: content.tag == "sndMsgContent",
                              text: text, date: date,
                              isFailed: ["sndError", "sndErrorAuth"].contains(status ?? "") || file?.status == .uploadFailed,
-                             file: file)
+                             file: file, media: media)
+    }
+
+    /// The image bytes of a data URI such as `data:image/jpg;base64,…`.
+    private static func preview(_ value: Any?) -> Data? {
+        guard let uri = value as? String, uri.hasPrefix("data:image/"),
+              let comma = uri.firstIndex(of: ",") else { return nil }
+        return Data(base64Encoded: String(uri[uri.index(after: comma)...]))
     }
 
     private static func file(_ value: Any?) -> EngineFile? {

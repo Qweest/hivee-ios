@@ -14,6 +14,28 @@ struct FileAttachment: Equatable, Sendable {
         case unavailable
     }
 
+    /// A photo (and, later, a video) shown as itself rather than as a file row.
+    struct Media: Equatable, Sendable {
+        enum Kind: Equatable, Sendable {
+            case photo
+
+            /// Media up to this size downloads on its own when it arrives; larger media waits for a
+            /// tap. Each kind has its own limit. Every photo Hivee sends fits under the photo one: a
+            /// detailed 2048-pixel photo at Hivee's quality measured 1.34 MB.
+            var autoDownloadLimit: Int64 {
+                switch self {
+                case .photo: 2_097_152
+                }
+            }
+        }
+
+        let kind: Kind
+        /// A small image of it, shown blurred until the full one is on this device.
+        let preview: Data
+        /// Width over height, from the preview, so its bubble has its final size from the start.
+        let aspectRatio: Double
+    }
+
     /// The engine's id for the file; nil while it is only on screen.
     var fileID: Int64?
     let name: String
@@ -23,6 +45,14 @@ struct FileAttachment: Equatable, Sendable {
     /// Where the copy on this device is, for opening and sharing it.
     var url: URL?
     var state: State
+    /// Set for a photo; nil for any other file.
+    var media: Media? = nil
+
+    /// Downloads on its own when it arrives, being media small enough.
+    var downloadsOnItsOwn: Bool {
+        guard let media, state == .offered else { return false }
+        return size <= media.kind.autoDownloadLimit
+    }
 
     /// Can be opened: its copy on this device is complete.
     var canOpen: Bool { state == .ready && url != nil }

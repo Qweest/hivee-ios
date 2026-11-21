@@ -17,6 +17,9 @@ struct LaunchSource: Equatable {
         /// Not shown at the source, like a picked file: the contents fade in, clipped to the
         /// growing shape.
         case fadeIn
+        /// A picture, like a picked photo: shown from the start, clipped to the growing shape, which
+        /// it fills at any size.
+        case fill
     }
 }
 

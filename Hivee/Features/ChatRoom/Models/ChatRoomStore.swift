@@ -47,6 +47,9 @@ struct MessageActions {
     var sendFiles: ([PickedFile]) -> [String] = { _ in [] }
     /// Downloads a file the other person sent.
     var download: (ChatMessage) -> Void = { _ in }
+    /// Sends photos picked from the library, already compressed, one message each, and returns
+    /// their ids on screen.
+    var sendPhotos: ([PickedPhoto]) -> [String] = { _ in [] }
 }
 
 /// A file picked to send: where the picker left it, with its name and size. The picker's location
@@ -55,6 +58,14 @@ struct PickedFile: Equatable, Sendable {
     let url: URL
     let name: String
     let size: Int64
+}
+
+/// A photo picked to send, compressed for sending: the JPEG to send, a small preview of it to
+/// carry inline, and its proportions.
+struct PickedPhoto: Equatable, Sendable {
+    let data: Data
+    let preview: Data
+    let aspectRatio: Double
 }
 
 /// Presentation state shared by the chat room screens. The running app's room service and the

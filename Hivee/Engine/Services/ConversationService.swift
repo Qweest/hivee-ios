@@ -1,6 +1,7 @@
 #if os(iOS)
 import Combine
 import Foundation
+import ImageIO
 
 /// Each room's messages with its engine contact: loading the latest history when a room opens,
 /// following new messages and status changes, and sending, retrying and deleting messages
@@ -37,7 +38,8 @@ final class ConversationService: ObservableObject {
                        delete: { [weak self] message in self?.delete(message, in: id) },
                        seen: { [weak self] messages in self?.markSeen(messages, in: id) },
                        sendFiles: { [weak self] files in self?.send(files, in: id) ?? [] },
-                       download: { [weak self] message in self?.download(message, in: id) })
+                       download: { [weak self] message in self?.download(message, in: id) },
+                       sendPhotos: { [weak self] photos in self?.send(photos, in: id) ?? [] })
     }
 
     // MARK: Loading and following
@@ -51,6 +53,7 @@ final class ConversationService: ObservableObject {
               let history = try? MessageWire.history(reply) else { return }
         // Failing quietly keeps what the room already shows; the next opening tries again.
         store.updateConversation(id) { $0.load(history.map(Self.chatMessage)) }
+        downloadSmallMedia(in: id)
         // Catches hidden items that arrived while nothing was listening, such as during startup.
         let hidden = MessageWire.hiddenUnread(inHistory: reply)
         if !hidden.isEmpty { markHiddenRead([contact.contactID: hidden]) }
@@ -70,6 +73,7 @@ final class ConversationService: ObservableObject {
             // Rooms not opened yet load everything when they open.
             guard store.hasConversation(id) else { continue }
             store.updateConversation(id) { $0.apply(messages.map(Self.chatMessage)) }
+            downloadSmallMedia(in: id)
         }
         let hidden = MessageWire.hiddenUnread(in: event, userID: profile.userID)
         if !hidden.isEmpty {
@@ -208,7 +212,75 @@ final class ConversationService: ObservableObject {
             delete(message, in: id)
             return
         }
+        // A photo goes again as a photo, with its preview.
+        if let media = file.media, let data = try? Data(contentsOf: folder.appending(path: path)) {
+            delete(message, in: id)
+            send([PickedPhoto(data: data, preview: media.preview, aspectRatio: media.aspectRatio)], in: id)
+            return
+        }
         send([PickedFile(url: folder.appending(path: path), name: file.name, size: file.size)], in: id, replacing: message)
+    }
+
+    // MARK: Photos
+
+    /// Optimistic: each photo shows at once, sharp, from its own copy, written straight into a
+    /// folder of its own in the engine's files folder (photos are already compressed, so this is
+    /// quick). They are sent together, one message each, carrying their previews. A photo that
+    /// can't be written, or a send the engine refuses, marks its message failed.
+    @discardableResult
+    private func send(_ photos: [PickedPhoto], in id: UUID) -> [String] {
+        guard !photos.isEmpty, let contact = rooms.contact(for: id), let files = Self.filesFolder else { return [] }
+        let stamp = Self.photoNameFormat.string(from: .now)
+        let written = photos.enumerated().map { index, photo in
+            let name = photos.count == 1 ? "IMG_\(stamp).jpg" : "IMG_\(stamp)_\(index + 1).jpg"
+            let path = "\(UUID().uuidString)/\(name)"
+            let url = files.appending(path: path)
+            let saved = (try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: false))
+                .flatMap { try? photo.data.write(to: url) } != nil
+            let media = FileAttachment.Media(kind: .photo, preview: photo.preview, aspectRatio: photo.aspectRatio)
+            let message = ChatMessage.local(file: FileAttachment(name: name, size: Int64(photo.data.count), path: path,
+                                                                 url: saved ? url : nil, state: .ready, media: media))
+            return (message: message, path: saved ? path : nil, preview: photo.preview)
+        }
+        store.updateConversation(id) { conversation in written.forEach { conversation.append($0.message) } }
+        for photo in written where photo.path == nil {
+            store.updateConversation(id) { $0.markFailed(photo.message.id) }
+        }
+        let sent = written.compactMap { photo in photo.path.map { (message: photo.message, path: $0, preview: photo.preview) } }
+        if !sent.isEmpty {
+            Task {
+                do {
+                    let stored = try MessageWire.sentMessages(try await runtime.command(
+                        try MessageWire.sendPhotosCommand(contactID: contact.contactID,
+                                                          photos: sent.map { ($0.path, $0.preview) })))
+                    store.updateConversation(id) { conversation in
+                        for (photo, stored) in zip(sent, stored) {
+                            conversation.resolve(photo.message.id, with: Self.chatMessage(stored))
+                        }
+                    }
+                } catch {
+                    store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.message.id) } }
+                }
+            }
+        }
+        return written.map(\.message.id)
+    }
+
+    /// Photo names, like the camera's: the moment they were sent.
+    private static let photoNameFormat: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyyMMdd_HHmmss"
+        return format
+    }()
+
+    /// Starts downloading the room's media small enough to download on its own, as it arrives or
+    /// is loaded. Each starts once: asking marks it downloading.
+    private func downloadSmallMedia(in id: UUID) {
+        guard let messages = store.conversations[id]?.messages else { return }
+        for message in messages where message.file?.downloadsOnItsOwn == true {
+            download(message, in: id)
+        }
     }
 
     /// Optimistic: the file shows as downloading at once; the engine downloads it when its link
@@ -265,13 +337,14 @@ final class ConversationService: ObservableObject {
 
     private static func chatMessage(_ message: EngineMessage) -> ChatMessage {
         .stored(itemID: message.itemID, isOutgoing: message.isOutgoing, text: message.text,
-                date: message.date, isFailed: message.isFailed, file: message.file.map(attachment))
+                date: message.date, isFailed: message.isFailed,
+                file: message.file.map { attachment($0, media: message.media) })
     }
 
     /// The engine's files folder, looked up once: finding it also creates the engine's folders.
     private static let filesFolder = try? EngineStorage().files
 
-    private static func attachment(_ file: EngineFile) -> FileAttachment {
+    private static func attachment(_ file: EngineFile, media: EngineMedia?) -> FileAttachment {
         let state: FileAttachment.State = switch file.status {
         // Ours looks ready while it uploads; only a failure changes it, through the message.
         case .uploading, .uploaded, .uploadFailed, .downloaded: .ready
@@ -280,7 +353,20 @@ final class ConversationService: ObservableObject {
         case .unavailable: .unavailable
         }
         let url = file.path.flatMap { path in filesFolder?.appending(path: path) }
-        return FileAttachment(fileID: file.fileID, name: file.name, size: file.size, path: file.path, url: url, state: state)
+        return FileAttachment(fileID: file.fileID, name: file.name, size: file.size, path: file.path, url: url, state: state,
+                              media: media.map { FileAttachment.Media(kind: .photo, preview: $0.preview,
+                                                                      aspectRatio: aspectRatio(of: $0.preview)) })
+    }
+
+    /// Width over height of an image, read from its header without decoding it; square if unreadable.
+    private static func aspectRatio(of image: Data) -> Double {
+        guard let source = CGImageSourceCreateWithData(image as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              var width = properties[kCGImagePropertyPixelWidth] as? Double,
+              var height = properties[kCGImagePropertyPixelHeight] as? Double, width > 0, height > 0 else { return 1 }
+        // Orientations 5 to 8 are turned a quarter, so the picture is the other way round.
+        if let orientation = properties[kCGImagePropertyOrientation] as? Int, orientation >= 5 { swap(&width, &height) }
+        return width / height
     }
 }
 #endif

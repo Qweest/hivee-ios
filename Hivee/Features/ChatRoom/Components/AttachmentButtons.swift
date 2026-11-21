@@ -4,14 +4,15 @@ import SwiftUI
 /// The footer's attachments page: three equal Liquid Glass capsules as tall as the send button,
 /// sharing the row's width, left to right for taking a photo with the camera, choosing photos and
 /// videos from the library, and choosing a file, each with its symbol and name in a smaller weight. When the names don't fit (larger text, narrow screens), the buttons
-/// become circles with just the symbol. They respond to touch like the composer's glass but do
-/// nothing yet.
+/// become circles with just the symbol. Files and Gallery open their pickers; Camera does nothing yet.
 struct AttachmentButtons: View {
     var camera: () -> Void = {}
     var photos: () -> Void = {}
     var files: () -> Void = {}
     /// The Files button as files sent from it start: where it is on screen, and its corners.
     var filesSourceChanged: (LaunchSource) -> Void = { _ in }
+    /// The Gallery button, likewise, for photos.
+    var photosSourceChanged: (LaunchSource) -> Void = { _ in }
 
     private enum Metrics {
         /// The send button's size.
@@ -34,6 +35,9 @@ struct AttachmentButtons: View {
         HStack(spacing: Metrics.spacing) {
             button("Camera", symbol: "camera", showsTitle: showsTitles, action: camera)
             button("Gallery", symbol: "photo.on.rectangle.angled", showsTitle: showsTitles, action: photos)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    photosSourceChanged(LaunchSource(frame: frame, cornerRadius: frame.height / 2, contents: .fill))
+                }
             button("Files", symbol: "document", showsTitle: showsTitles, action: files)
                 // Capsule or circle, its corners are half its height either way.
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in

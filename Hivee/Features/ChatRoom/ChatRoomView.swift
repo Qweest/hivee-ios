@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import PhotosUI
 import QuickLook
 import UniformTypeIdentifiers
 
@@ -29,6 +30,9 @@ struct ChatRoomView: View {
     /// Where messages sent from the composer and the Files button start.
     @State private var composerSource: LaunchSource?
     @State private var filesSource: LaunchSource?
+    @State private var photosSource: LaunchSource?
+    @State private var isPickingPhotos = false
+    @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var sendLaunch: SendLaunch?
     @State private var footerMode = FooterMode.text
     @State private var isPickingFiles = false
@@ -101,6 +105,13 @@ struct ChatRoomView: View {
             if picked.count < min(urls.count, Self.maxFilesPerPick) { dropsLargeFiles = true }
             launch(actions.sendFiles(picked), from: filesSource)
         }
+        .photosPicker(isPresented: $isPickingPhotos, selection: $pickedPhotos, maxSelectionCount: Self.maxFilesPerPick,
+                      matching: .images, preferredItemEncoding: .compatible)
+        .onChange(of: pickedPhotos) { _, items in
+            guard !items.isEmpty else { return }
+            pickedPhotos = []
+            Task { await sendPhotos(items) }
+        }
         .alert("Some files weren’t added", isPresented: $dropsLargeFiles) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -129,7 +140,8 @@ struct ChatRoomView: View {
     /// What the footer holds: its modes, with the composer in the middle. Swiping away from the
     /// composer closes the keyboard and keeps the draft.
     private var bar: some View {
-        FooterPages(mode: $footerMode, files: { isPickingFiles = true }, filesSourceChanged: { filesSource = $0 }) {
+        FooterPages(mode: $footerMode, files: { isPickingFiles = true }, filesSourceChanged: { filesSource = $0 },
+                    photos: { isPickingPhotos = true }, photosSourceChanged: { photosSource = $0 }) {
             MessageComposer(send: send, fieldChanged: { composerSource = $0 }, isFocused: $isComposerFocused)
         }
         .onChange(of: footerMode) { _, mode in
@@ -148,6 +160,20 @@ struct ChatRoomView: View {
         guard !reduceMotion, !messageIDs.isEmpty, let source, !source.frame.isEmpty else { return }
         sendLaunch = SendLaunch(messageIDs: messageIDs, source: source)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sendLaunch = nil }
+    }
+
+    /// Loads the picked photos, compresses them off the main thread, and sends them in the order
+    /// picked, starting from the Gallery button. A photo that can't be loaded is left out.
+    private func sendPhotos(_ items: [PhotosPickerItem]) async {
+        var photos: [PickedPhoto] = []
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let photo = await Task.detached(priority: .userInitiated, operation: { PhotoCompression.compress(data) }).value
+            else { continue }
+            photos.append(photo)
+        }
+        guard !photos.isEmpty else { return }
+        launch(actions.sendPhotos(photos), from: photosSource)
     }
 
     /// The room's files that can be opened, oldest first.

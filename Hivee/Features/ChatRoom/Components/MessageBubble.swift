@@ -65,8 +65,10 @@ struct MessageBubble: View {
         var grow: CGSize
         var cornerRadius: CGFloat
         var textShift: CGSize
-        /// The contents fade in, clipped to the shape, rather than travel lined up with the source's.
+        /// The contents fade in, rather than show from the start.
         var fadesIn: Bool
+        /// The contents are clipped to the shape, rather than travel lined up with the source's.
+        var clips: Bool
     }
 
     private enum Metrics {
@@ -104,17 +106,19 @@ struct MessageBubble: View {
         let launchShape = BubbleShape(grow: atField && !isResized ? launch!.grow : .zero,
                                       cornerRadius: atField && !isResized ? launch!.cornerRadius : Metrics.cornerRadius,
                                       tail: tail)
+        let media = message.file?.media
         return content
             .foregroundStyle(message.isOutgoing ? Color.white : Color.primary)
             .offset(atField && !isResized ? launch!.textShift : .zero)
             .opacity(launch?.fadesIn == true && !isResized ? 0 : 1)
-            .padding(Metrics.insets)
+            .padding(media == nil ? Metrics.insets : EdgeInsets())
             .background {
                 launchShape
                     .fill(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
             }
-            // Contents larger than the source it starts from stay inside the growing shape.
-            .modifier(LaunchClip(shape: launch?.fadesIn == true ? launchShape : nil))
+            // Contents larger than the source it starts from stay inside the growing shape, and a
+            // photo always takes the bubble's corners and tail.
+            .modifier(LaunchClip(shape: launch?.clips == true || media != nil ? launchShape : nil))
             .overlay {
                 // Over the text too, but light enough to keep it readable. Fades in when a
                 // message fails while on screen.
@@ -166,13 +170,15 @@ struct MessageBubble: View {
             .accessibilityLabel(message.isOutgoing ? "You: \(spokenContent)" : spokenContent)
             .accessibilityValue(message.isFailed ? "Not sent" : fileStateDescription)
             .accessibilityAddTraits(message.file?.state == .offered || message.file?.canOpen == true ? .isButton : [])
-            .accessibilityHint(message.file?.state == .offered ? "Downloads the file"
-                               : message.file?.canOpen == true ? "Opens the file" : "")
+            .accessibilityHint(message.file?.state == .offered ? "Downloads the \(fileNoun)"
+                               : message.file?.canOpen == true ? "Opens the \(fileNoun)" : "")
     }
 
     @ViewBuilder
     private var content: some View {
-        if let file = message.file {
+        if let file = message.file, let media = file.media {
+            MediaContent(file: file, media: media, download: download)
+        } else if let file = message.file {
             FileRow(file: file, isOutgoing: message.isOutgoing)
         } else {
             Text(message.text)
@@ -181,8 +187,11 @@ struct MessageBubble: View {
 
     private var spokenContent: String {
         guard let file = message.file else { return message.text }
+        if file.media != nil { return "Photo" }
         return "File, \(file.name), \(FileRow.sizeText(file.size))"
     }
+
+    private var fileNoun: String { message.file?.media == nil ? "file" : "photo" }
 
     private var fileStateDescription: String {
         switch message.file?.state {
@@ -218,7 +227,8 @@ struct MessageBubble: View {
                           cornerRadius: source.cornerRadius,
                           textShift: alignedInsets.map { CGSize(width: $0.leading - Metrics.insets.leading,
                                                                 height: $0.top - Metrics.insets.top) } ?? .zero,
-                          fadesIn: alignedInsets == nil)
+                          fadesIn: source.contents == .fadeIn,
+                          clips: alignedInsets == nil)
         // Rounding leaves tiny differences; reacting to them would update forever.
         if let launch, abs(launch.offset.width - next.offset.width) < 0.5,
            abs(launch.offset.height - next.offset.height) < 0.5 { return }
@@ -239,7 +249,7 @@ struct MessageBubble: View {
 /// A file in a bubble: a download arrow while it waits to be downloaded, a spinner while it
 /// downloads, and a document symbol once it is here (yours from the start), beside its name and size. Each change grows the
 /// new symbol in on the shared spring (a fade with Reduce Motion).
-private struct FileRow: View {
+struct FileRow: View {
     let file: FileAttachment
     let isOutgoing: Bool
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 32
@@ -288,7 +298,7 @@ private struct FileRow: View {
 /// tip level with the bottom, and curls back into the corner's own rounding. The tail is drawn
 /// over the plain rounded shape, so the other corners are exactly those of a bubble without one.
 /// It stays within the bubble's height and only reaches into the margin beside it.
-private struct BubbleShape: Shape {
+struct BubbleShape: Shape {
     enum Tail { case none, leading, trailing }
 
     var grow: CGSize
@@ -304,6 +314,9 @@ private struct BubbleShape: Shape {
         /// How high the underside curls up between the tip and the bottom edge.
         static let curl: CGFloat = 3.5
     }
+
+    /// How far the tail reaches past the bubble's side, for contents that fill the bubble.
+    static let tailReach = Metrics.reach
 
     var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
         get { AnimatablePair(AnimatablePair(grow.width, grow.height), cornerRadius) }
@@ -424,7 +437,40 @@ private struct BubblesPreview: View {
     }
 }
 
+private struct PhotoBubblesPreview: View {
+    private let media = FileAttachment.Media(kind: .photo, preview: DemoMessages.photoPreview(), aspectRatio: 4.0 / 3)
+    private let tall = FileAttachment.Media(kind: .photo, preview: DemoMessages.photoPreview(width: 90, height: 160), aspectRatio: 9.0 / 16)
+
+    var body: some View {
+        // Theirs waiting to be downloaded and downloading, then one of ours on this device, a tall
+        // one, and one that failed to send.
+        ScrollView {
+            VStack(spacing: 8) {
+                MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 1, name: "IMG_1.jpg", size: 2_400_000, state: .offered, media: media)))
+                MessageBubble(message: .stored(itemID: 2, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 2, name: "IMG_2.jpg", size: 420_000, state: .downloading, media: media)))
+                MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 3, name: "IMG_3.jpg", size: 420_000,
+                                                                    url: DemoMessages.photoFile(name: "preview-photo.jpg"),
+                                                                    state: .ready, media: media)))
+                MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 4, name: "IMG_4.jpg", size: 380_000, state: .ready, media: tall)))
+                MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate, isFailed: true,
+                                               file: FileAttachment(fileID: 5, name: "IMG_5.jpg", size: 410_000,
+                                                                    url: DemoMessages.photoFile(name: "preview-photo.jpg"),
+                                                                    state: .ready, media: media)))
+            }
+            .padding(12)
+        }
+        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+    }
+}
+
 #Preview("Bubbles") { BubblesPreview() }
+#Preview("Photos") { PhotoBubblesPreview() }
+#Preview("Photos, dark") { PhotoBubblesPreview().preferredColorScheme(.dark) }
+#Preview("Photos, large text") { PhotoBubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
 #Preview("Dark") { BubblesPreview().preferredColorScheme(.dark) }
 #Preview("Large text") { BubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
 #endif

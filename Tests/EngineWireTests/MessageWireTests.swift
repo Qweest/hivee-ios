@@ -175,4 +175,31 @@ final class MessageWireTests: XCTestCase {
             + wrapped(fileItem(id: 6, direction: "rcvMsgContent", status: #"{"rcvComplete":{}}"#)) + "}"
         XCTAssertEqual(MessageWire.messages(in: reply("rcvFileComplete", done), userID: 1).first?.file?.status, .downloaded)
     }
+
+    func testPhotoMessages() throws {
+        let preview = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+        XCTAssertEqual(try MessageWire.sendPhotosCommand(contactID: 9, photos: [(path: "F/IMG.jpg", preview: preview)]),
+                       #"/_send @9 json [{"fileSource":{"filePath":"F\/IMG.jpg"},"mentions":{},"#
+                       + #""msgContent":{"image":"data:image\/jpg;base64,"#
+                       + preview.base64EncodedString().replacingOccurrences(of: "/", with: #"\/"#)
+                       + #"","text":"","type":"image"}}]"#)
+        func photo(_ image: String) -> String {
+            #"{"meta":{"itemId":1,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
+                + #""content":{"rcvMsgContent":{"msgContent":{"type":"image","text":"","image":"\#(image)"}}},"#
+                + #""file":{"fileId":101,"fileName":"IMG.jpg","fileSize":57000,"fileStatus":{"rcvInvitation":{}}}}"#
+        }
+        // The preview's data URI is decoded, whatever image type it names; JSON may escape its slashes.
+        let history = try MessageWire.history(reply("apiChat", #"{"chat":{"chatItems":["#
+            + photo(#"data:image\/png;base64,"# + preview.base64EncodedString()) + "]}}"))
+        XCTAssertEqual(history.first?.media, EngineMedia(kind: .photo, preview: preview))
+        XCTAssertEqual(history.first?.file?.status, .offered)
+        XCTAssertEqual(history.first?.file?.size, 57000)
+        // A photo without a readable preview is not shown, so it stays a hidden unread item.
+        let broken = reply("apiChat", #"{"chat":{"chatItems":["# + photo("not a data uri") + "]}}")
+        XCTAssertEqual(try MessageWire.history(broken), [])
+        XCTAssertEqual(MessageWire.hiddenUnread(inHistory: broken), [1])
+        // A shown photo is no longer a hidden unread item.
+        XCTAssertEqual(MessageWire.hiddenUnread(inHistory: reply("apiChat", #"{"chat":{"chatItems":["#
+            + photo(MessageWire.previewPrefix + preview.base64EncodedString()) + "]}}")), [])
+    }
 }
