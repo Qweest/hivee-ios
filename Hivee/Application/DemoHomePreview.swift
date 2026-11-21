@@ -58,13 +58,20 @@ struct DemoHomePreview: View {
                            chatRooms.updateConversation(id) { $0.setFileState(.downloading, of: message.id) }
                            Task {
                                try? await Task.sleep(for: .seconds(1.5))
-                               chatRooms.updateConversation(id) { $0.setFileState(.ready, of: message.id) }
+                               // A photo arrives as the made-up photo, so it fades in sharp.
+                               var downloaded = message
+                               downloaded.file?.state = .ready
+                               if message.file?.media != nil {
+                                   downloaded.file?.url = DemoMessages.photoFile(name: "demo-photo-\(message.id).jpg")
+                               }
+                               chatRooms.updateConversation(id) { $0.apply([downloaded]) }
                            }
                        },
                        sendPhotos: { photos in photos.map { sendPhoto($0, in: id) } })
     }
 
-    /// Shows a picked photo from a temporary copy and stores it a moment later, as sending does.
+    /// Shows a picked photo from a temporary copy and stores it a moment later, as sending does;
+    /// then the other person answers with a large photo to download.
     private func sendPhoto(_ photo: PickedPhoto, in id: UUID) -> String {
         let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
         try? photo.data.write(to: url)
@@ -80,6 +87,15 @@ struct DemoHomePreview: View {
             chatRooms.updateConversation(id) {
                 $0.resolve(message.id, with: .stored(itemID: itemID, isOutgoing: true, text: "", date: message.date, file: stored))
             }
+            // The other person answers with a large photo of their own, waiting to be downloaded.
+            try? await Task.sleep(for: .seconds(1.5))
+            let reply = FileAttachment(fileID: itemID + 1, name: "IMG_reply.jpg", size: 2_400_000, state: .offered,
+                                       media: FileAttachment.Media(kind: .photo, preview: DemoMessages.photoPreview(),
+                                                                   aspectRatio: 4.0 / 3))
+            chatRooms.updateConversation(id) {
+                $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "", date: .now, file: reply)])
+            }
+            chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
         }
         return message.id
     }
