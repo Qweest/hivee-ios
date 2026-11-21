@@ -175,7 +175,8 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Bar pages | attachments, composer (opening page), voice; each the bar's full width with 12 side padding, paged |
 | Bar padding | 16 above the pages, 26 below them for the page dots |
 | Page dots | system page control, 3 pages; tapping or scrubbing changes the page; VoiceOver adjustable |
-| Attachment buttons | Camera (`camera`), Photos (`photo.on.rectangle.angled`), Files (`document`); interactive glass capsules 44 tall with symbol and name, equal widths filling the row (12 apart), at least 16 side padding, subheadline semibold; when they don't fit, 44 circles with the symbol only; no action yet |
+| Attachment buttons | Camera (`camera`), Gallery (`photo.on.rectangle.angled`), Files (`document`); interactive glass capsules 44 tall with symbol and name, equal widths filling the row (12 apart), at least 16 side padding, subheadline semibold; when they don't fit, 44 circles with the symbol only; Files opens the system file picker (any type, multiple), the others do nothing yet |
+| File bubble row | `document.circle.fill`, hierarchical, 32 (scales with text) or a spinner in its place; 10 to the name (up to 2 lines, truncated in the middle) over the size (caption, 70% opacity, system file byte count); symbol returns with scale 0.3 → 1 and fade on the shared spring |
 | Voice placeholder | secondary body text, at least 44 tall, bottom-aligned with the composer |
 
 ## Haptics
@@ -221,13 +222,15 @@ The engine link is UTF-8 bytes in URL-safe base64 (`-` and `_`), with the `=` pa
 | Join | `/_connect <userId> incognito=off <full> [<short>]` | `sentConfirmation` or `sentInvitation` with `connection.pccConnId` |
 | Catch up | `/_get chats <userId> pcc=on` | `apiChats`: per chat, `chatInfo` (`direct` → `contact`) and `chatStats.unreadCount` |
 | Send | `/_send @<contactId> json [{"mentions":{},"msgContent":{"text":"…","type":"text"}}]` | `newChatItems` |
+| Send files | `/_send @<contactId> json [{"fileSource":{"filePath":"<name>"},"mentions":{},"msgContent":{"text":"","type":"file"}}, …]`, one entry per file, `<name>` inside the files folder | `newChatItems`, one item per file in order |
+| Download a file | `/freceive <fileId> approved_relays=on encrypt=off` | `rcvFileAccepted` with the item |
 | History | `/_get chat @<contactId> count=200` | `apiChat`: `chat.chatItems` |
 | Mark read | `/_read chat items @<contactId> <id>,<id>` | `itemsReadForChat` |
 | Delete message here | `/_delete item @<contactId> <id>,<id> internal` | `chatItemsDeleted` |
 | Delete unused invite | `/_delete :<connectionId>` | `contactConnectionDeleted` |
 | Delete room | `/_delete @<contactId> full notify=on` (ready) or `notify=off` (otherwise) | `contactDeleted` |
 
-JSON is written with sorted keys. A chat item is a text message when its `content` is tagged `sndMsgContent` (outgoing) or `rcvMsgContent` (incoming), with `msgContent.type` `"text"`, and `meta.itemDeleted` is absent. Its id is `meta.itemId` and its time is `meta.itemTs`. It counts as failed when `meta.itemStatus` is tagged `sndError` or `sndErrorAuth`. Any other item whose `meta.itemStatus` is tagged `rcvNew` is a hidden unread item: it is marked read with the Mark read command when an event or a history load brings it, before the counts are read again.
+JSON is written with sorted keys. A chat item is a text message when its `content` is tagged `sndMsgContent` (outgoing) or `rcvMsgContent` (incoming), with `msgContent.type` `"text"`, and `meta.itemDeleted` is absent. With `msgContent.type` `"file"` it is a file message, which also needs the item's `file` (`fileId`, `fileName`, `fileSize`, `fileStatus`, and `fileSource.filePath` once there is a copy here); its text is not shown. Its id is `meta.itemId` and its time is `meta.itemTs`. It counts as failed when `meta.itemStatus` is tagged `sndError` or `sndErrorAuth`, or its file's status is `sndError`, `sndCancelled` or `invalid`. Any other item whose `meta.itemStatus` is tagged `rcvNew` is a hidden unread item: it is marked read with the Mark read command when an event or a history load brings it, before the counts are read again.
 
 ### Events
 
@@ -237,6 +240,21 @@ JSON is written with sorted keys. A chat item is a text message when its `conten
 | `contactConnected` | room becomes ready (never undoes `left`), then catch up |
 | `contactDeletedByContact` | room becomes left |
 | `newChatItems`, `chatItemsStatusesUpdated`, `chatItemUpdated` | messages added or updated, matched by contact id and `user.userId` |
+| `sndFileCompleteXFTP`, `sndFileError`, `sndFileWarning`, `sndFileRcvCancelled`, `rcvFileAccepted`, `rcvFileStart`, `rcvFileComplete`, `rcvFileError`, `rcvFileWarning`, `rcvFileSndCancelled` | the file's message updated, from `chatItem` or `chatItem_` |
+
+### File statuses
+
+| `file.fileStatus` tag | Bubble |
+| --- | --- |
+| `sndStored`, `sndTransfer`, `sndWarning` | spinner (uploading) |
+| `sndComplete` | symbol |
+| `sndError`, `sndCancelled`, `invalid` | symbol, failed (red, Retry) |
+| `rcvInvitation` | symbol, tap downloads |
+| `rcvAccepted`, `rcvTransfer`, `rcvWarning` | spinner (downloading) |
+| `rcvComplete` | symbol |
+| anything else (`rcvCancelled`, `rcvAborted`, `rcvError`) | symbol, not tappable |
+
+Files are copied into the engine's files folder (`Application Support/MessagingEngine/Files`) under their own name, numbered as `name 1.ext`, `name 2.ext` … if taken. A pick sends at most 5 files; files over 1 GB (1024³ bytes, the engine's limit without a badge) are dropped with one alert. Files stay on the file servers about 48 hours.
 
 ## Saved rooms
 

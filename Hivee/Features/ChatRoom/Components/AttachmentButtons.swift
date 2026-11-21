@@ -2,8 +2,8 @@
 import SwiftUI
 
 /// The footer's attachments page: three equal Liquid Glass capsules as tall as the send button,
-/// sharing the row's width, left to right for taking a photo with the camera, choosing from the
-/// photo library, and choosing a file, each with its symbol and name in a smaller weight. When the names don't fit (larger text, narrow screens), the buttons
+/// sharing the row's width, left to right for taking a photo with the camera, choosing photos and
+/// videos from the library, and choosing a file, each with its symbol and name in a smaller weight. When the names don't fit (larger text, narrow screens), the buttons
 /// become circles with just the symbol. They respond to touch like the composer's glass but do
 /// nothing yet.
 struct AttachmentButtons: View {
@@ -31,7 +31,7 @@ struct AttachmentButtons: View {
     private func row(showsTitles: Bool) -> some View {
         HStack(spacing: Metrics.spacing) {
             button("Camera", symbol: "camera", showsTitle: showsTitles, action: camera)
-            button("Photos", symbol: "photo.on.rectangle.angled", showsTitle: showsTitles, action: photos)
+            button("Gallery", symbol: "photo.on.rectangle.angled", showsTitle: showsTitles, action: photos)
             button("Files", symbol: "document", showsTitle: showsTitles, action: files)
         }
     }

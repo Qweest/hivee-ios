@@ -42,6 +42,18 @@ struct MessageActions {
     var delete: (ChatMessage) -> Void = { _ in }
     /// Messages from the other person that have just been seen: they no longer count as unread.
     var seen: ([ChatMessage]) -> Void = { _ in }
+    /// Sends files picked from the Files app, one message each.
+    var sendFiles: ([PickedFile]) -> Void = { _ in }
+    /// Downloads a file the other person sent.
+    var download: (ChatMessage) -> Void = { _ in }
+}
+
+/// A file picked to send: where the picker left it, with its name and size. The picker's location
+/// is only readable while its security scope is open.
+struct PickedFile: Equatable, Sendable {
+    let url: URL
+    let name: String
+    let size: Int64
 }
 
 /// Presentation state shared by the chat room screens. The running app's room service and the

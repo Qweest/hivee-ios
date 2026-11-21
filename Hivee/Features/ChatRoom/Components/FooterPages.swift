@@ -26,6 +26,8 @@ enum FooterMode: Int, CaseIterable, Identifiable {
 /// composer. The attachments page has its buttons; voice is a placeholder for now.
 struct FooterPages<Composer: View>: View {
     @Binding var mode: FooterMode
+    /// Opens the file picker.
+    var files: () -> Void = {}
     @ViewBuilder let composer: Composer
     /// The page scrolled to, kept in step with `mode` both ways.
     @State private var page: FooterMode? = .text
@@ -54,6 +56,16 @@ struct FooterPages<Composer: View>: View {
         .defaultScrollAnchor(.center, for: .initialOffset)
         .scrollPosition(id: $page)
         .scrollIndicators(.hidden)
+        // A touch during a page change stops it, and the bar settles on whichever page is nearest,
+        // without telling the position binding. Once it rests, the mode follows where it is.
+        .onScrollPhaseChange { (_: ScrollPhase, phase: ScrollPhase, context: ScrollPhaseChangeContext) in
+            let geometry = context.geometry
+            guard phase == .idle, geometry.containerSize.width > 0,
+                  let resting = FooterMode(rawValue: Int((geometry.contentOffset.x / geometry.containerSize.width).rounded())),
+                  resting != mode else { return }
+            page = resting
+            mode = resting
+        }
         .overlay(alignment: .bottom) {
             PageDots(count: FooterMode.allCases.count, current: (page ?? mode).rawValue) { index in
                 if let tapped = FooterMode(rawValue: index) { mode = tapped }
@@ -79,7 +91,7 @@ struct FooterPages<Composer: View>: View {
     @ViewBuilder
     private func content(for page: FooterMode) -> some View {
         switch page {
-        case .attachments: AttachmentButtons()
+        case .attachments: AttachmentButtons(files: files)
         case .text: composer
         case .voice: placeholder("Voice recording")
         }

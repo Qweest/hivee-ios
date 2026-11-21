@@ -6,7 +6,11 @@ import UIKit
 /// in white, or a dark gray in dark appearance. The last message of a quick run from one sender has
 /// a tail at its bottom corner on the sender's side. A message that failed to send is washed with
 /// red from the bottom.
-/// Long-pressing opens the native menu: Copy, Retry for a failed message, and Delete.
+/// Long-pressing opens the native menu: Copy (text only), Retry for a failed message, and Delete.
+///
+/// A file message shows the file instead of text: a document symbol, or a spinner while it uploads
+/// or downloads, beside its name and, below it in smaller gray text, its size. Tapping a file from
+/// the other person that is not downloaded yet downloads it.
 ///
 /// A message just sent from the composer starts as the field: on its first frame it is drawn over
 /// the field, at the field's size, then rises into its own place on the shared spring, moving
@@ -16,6 +20,7 @@ struct MessageBubble: View {
     let message: ChatMessage
     var retry: () -> Void = {}
     var delete: () -> Void = {}
+    var download: () -> Void = {}
     /// The composer field's frame on screen, while waiting to start from it.
     @State private var launchSource: ComposerField?
     /// How far the bubble starts from its place, and how much bigger its shape starts.
@@ -33,10 +38,12 @@ struct MessageBubble: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
-         isRevealed: Bool = true, hasTail: Bool = true, launchFrom field: ComposerField? = nil) {
+         download: @escaping () -> Void = {}, isRevealed: Bool = true, hasTail: Bool = true,
+         launchFrom field: ComposerField? = nil) {
         self.message = message
         self.retry = retry
         self.delete = delete
+        self.download = download
         _launchSource = State(initialValue: field)
         self.isRevealed = isRevealed
         self.hasTail = hasTail
@@ -83,7 +90,7 @@ struct MessageBubble: View {
 
     private var bubble: some View {
         let atField = launch != nil
-        return Text(message.text)
+        return content
             .foregroundStyle(message.isOutgoing ? Color.white : Color.primary)
             .offset(atField && !isResized ? launch!.textShift : .zero)
             .padding(Metrics.insets)
@@ -119,16 +126,46 @@ struct MessageBubble: View {
             .opacity(reduceMotion && !isRevealed ? 0 : 1)
             .animation(Motion.spring(reduceMotion: reduceMotion), value: isRevealed)
             .contentShape(.contextMenuPreview, shape)
+            .contentShape(.interaction, shape)
+            .onTapGesture { if message.file?.state == .offered { download() } }
             .contextMenu {
-                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
+                if message.file == nil {
+                    Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
+                }
                 if message.isFailed {
                     Button("Retry", systemImage: "arrow.clockwise", action: retry)
                 }
                 Button("Delete", systemImage: "trash", role: .destructive, action: delete)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(message.isOutgoing ? "You: \(message.text)" : message.text)
-            .accessibilityValue(message.isFailed ? "Not sent" : "")
+            .accessibilityLabel(message.isOutgoing ? "You: \(spokenContent)" : spokenContent)
+            .accessibilityValue(message.isFailed ? "Not sent" : fileStateDescription)
+            .accessibilityAddTraits(message.file?.state == .offered ? .isButton : [])
+            .accessibilityHint(message.file?.state == .offered ? "Downloads the file" : "")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let file = message.file {
+            FileRow(file: file, isOutgoing: message.isOutgoing)
+        } else {
+            Text(message.text)
+        }
+    }
+
+    private var spokenContent: String {
+        guard let file = message.file else { return message.text }
+        return "File, \(file.name), \(FileRow.sizeText(file.size))"
+    }
+
+    private var fileStateDescription: String {
+        switch message.file?.state {
+        case .uploading: "Sending"
+        case .downloading: "Downloading"
+        case .offered: "Not downloaded"
+        case .unavailable: "Unavailable"
+        case .ready, nil: ""
+        }
     }
 
     /// Places the bubble over the field, then lets it go: up on the shared spring, sideways without
@@ -164,6 +201,47 @@ struct MessageBubble: View {
                 withAnimation(Motion.spring) { isMovedUp = true }
                 withAnimation(Motion.gentle) { isMovedAcross = true }
                 withAnimation(Motion.gentle) { isResized = true }
+            }
+        }
+    }
+}
+
+/// A file in a bubble: its symbol, or a spinner while it moves, beside its name and size. When it
+/// finishes moving the symbol grows back in on the shared spring (a fade with Reduce Motion).
+private struct FileRow: View {
+    let file: FileAttachment
+    let isOutgoing: Bool
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 32
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func sizeText(_ size: Int64) -> String {
+        size.formatted(.byteCount(style: .file))
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                if file.isTransferring {
+                    ProgressView()
+                        .tint(isOutgoing ? .white : nil)
+                        .transition(.opacity)
+                } else {
+                    Image(systemName: "document.circle.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .symbolRenderingMode(.hierarchical)
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
+                }
+            }
+            .frame(width: iconSize, height: iconSize)
+            .animation(Motion.spring(reduceMotion: reduceMotion), value: file.isTransferring)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(file.name)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                Text(Self.sizeText(file.size))
+                    .font(.caption)
+                    .opacity(0.7)
             }
         }
     }
@@ -277,6 +355,14 @@ private struct BubblesPreview: View {
             MessageBubble(message: .stored(itemID: 2, isOutgoing: true, text: "Yes 🙌", date: previewDate), hasTail: false)
             MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
             MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true))
+            MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate,
+                                           file: FileAttachment(fileID: 1, name: "Trip plan.pdf", size: 2_400_000, state: .uploading)), hasTail: false)
+            MessageBubble(message: .stored(itemID: 6, isOutgoing: true, text: "", date: previewDate,
+                                           file: FileAttachment(fileID: 2, name: "Budget 2026.numbers", size: 184_000, state: .ready)))
+            MessageBubble(message: .stored(itemID: 7, isOutgoing: false, text: "", date: previewDate,
+                                           file: FileAttachment(fileID: 3, name: "Photos from the weekend with a long name.zip", size: 640_000_000, state: .offered)), hasTail: false)
+            MessageBubble(message: .stored(itemID: 8, isOutgoing: false, text: "", date: previewDate,
+                                           file: FileAttachment(fileID: 4, name: "notes.txt", size: 1_200, state: .downloading)))
         }
         .padding(12)
         .frame(maxHeight: .infinity)

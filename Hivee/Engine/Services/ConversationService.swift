@@ -35,7 +35,9 @@ final class ConversationService: ObservableObject {
                        send: { [weak self] text in self?.send(text, in: id) },
                        retry: { [weak self] message in self?.retry(message, in: id) },
                        delete: { [weak self] message in self?.delete(message, in: id) },
-                       seen: { [weak self] messages in self?.markSeen(messages, in: id) })
+                       seen: { [weak self] messages in self?.markSeen(messages, in: id) },
+                       sendFiles: { [weak self] files in self?.send(files, in: id) },
+                       download: { [weak self] message in self?.download(message, in: id) })
     }
 
     // MARK: Loading and following
@@ -152,8 +154,94 @@ final class ConversationService: ObservableObject {
     }
 
     private func retry(_ message: ChatMessage, in id: UUID) {
+        if let file = message.file {
+            retry(file, of: message, in: id)
+            return
+        }
         delete(message, in: id)
         send(message.text, in: id)
+    }
+
+    // MARK: Files
+
+    /// Optimistic: each file shows at once, uploading. The files are copied into the engine's
+    /// files folder off the main thread (the picker's copies are only readable briefly, and may be
+    /// large), then sent together, one message each. A file that can't be copied, or a send the
+    /// engine refuses, marks its messages failed. A message being replaced (a retried file) is
+    /// deleted once the copies exist, since deleting it deletes the file it was copied from.
+    private func send(_ files: [PickedFile], in id: UUID, replacing old: ChatMessage? = nil) {
+        guard !files.isEmpty, let contact = rooms.contact(for: id) else { return }
+        let messages = files.map { file in
+            ChatMessage.local(file: FileAttachment(name: file.name, size: file.size, state: .uploading))
+        }
+        store.updateConversation(id) { conversation in messages.forEach { conversation.append($0) } }
+        Task {
+            let copies = await Task.detached { files.map(Self.copyIntoFilesFolder) }.value
+            if let old { delete(old, in: id) }
+            let sent = zip(messages, copies).compactMap { message, path in path.map { (message, $0) } }
+            for (message, path) in zip(messages, copies) where path == nil {
+                store.updateConversation(id) { $0.markFailed(message.id) }
+            }
+            guard !sent.isEmpty else { return }
+            do {
+                let stored = try MessageWire.sentMessages(try await runtime.command(
+                    try MessageWire.sendFilesCommand(contactID: contact.contactID, paths: sent.map(\.1))))
+                store.updateConversation(id) { conversation in
+                    for ((message, _), stored) in zip(sent, stored) {
+                        conversation.resolve(message.id, with: Self.chatMessage(stored))
+                    }
+                }
+            } catch {
+                store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.0.id) } }
+            }
+        }
+    }
+
+    /// Sends the failed file again from this device's copy, then removes the failed message.
+    /// The copy is duplicated first: deleting the failed message deletes the file it points to.
+    private func retry(_ file: FileAttachment, of message: ChatMessage, in id: UUID) {
+        guard let path = file.path, let folder = try? EngineStorage().files else {
+            delete(message, in: id)
+            return
+        }
+        send([PickedFile(url: folder.appending(path: path), name: file.name, size: file.size)], in: id, replacing: message)
+    }
+
+    /// Optimistic: the file shows as downloading at once; the engine downloads it when its link
+    /// arrives. If the engine refuses, it is offered again.
+    private func download(_ message: ChatMessage, in id: UUID) {
+        guard let fileID = message.file?.fileID, message.file?.state == .offered else { return }
+        store.updateConversation(id) { $0.setFileState(.downloading, of: message.id) }
+        Task {
+            do {
+                let updated = try MessageWire.receivedFile(try await runtime.command(MessageWire.receiveFileCommand(fileID: fileID)))
+                store.updateConversation(id) { $0.apply([Self.chatMessage(updated)]) }
+            } catch {
+                store.updateConversation(id) { $0.setFileState(.offered, of: message.id) }
+            }
+        }
+    }
+
+    /// Copies a picked file into the engine's files folder under its own name, numbered if that
+    /// name is taken, and returns the name; nil if it can't be read or written.
+    nonisolated private static func copyIntoFilesFolder(_ file: PickedFile) -> String? {
+        guard let folder = try? EngineStorage().files else { return nil }
+        let scoped = file.url.startAccessingSecurityScopedResource()
+        defer { if scoped { file.url.stopAccessingSecurityScopedResource() } }
+        let base = (file.name as NSString).deletingPathExtension
+        let ext = (file.name as NSString).pathExtension
+        var name = file.name
+        var number = 1
+        while FileManager.default.fileExists(atPath: folder.appending(path: name).path) {
+            name = ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)"
+            number += 1
+        }
+        do {
+            try FileManager.default.copyItem(at: file.url, to: folder.appending(path: name))
+            return name
+        } catch {
+            return nil
+        }
     }
 
     /// Optimistic: the message goes at once and comes back if the engine refuses.
@@ -174,7 +262,18 @@ final class ConversationService: ObservableObject {
 
     private static func chatMessage(_ message: EngineMessage) -> ChatMessage {
         .stored(itemID: message.itemID, isOutgoing: message.isOutgoing, text: message.text,
-                date: message.date, isFailed: message.isFailed)
+                date: message.date, isFailed: message.isFailed, file: message.file.map(attachment))
+    }
+
+    private static func attachment(_ file: EngineFile) -> FileAttachment {
+        let state: FileAttachment.State = switch file.status {
+        case .uploading: .uploading
+        case .uploaded, .uploadFailed, .downloaded: .ready
+        case .offered: .offered
+        case .downloading: .downloading
+        case .unavailable: .unavailable
+        }
+        return FileAttachment(fileID: file.fileID, name: file.name, size: file.size, path: file.path, state: state)
     }
 }
 #endif

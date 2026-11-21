@@ -1,6 +1,33 @@
 import Foundation
 
-/// A text message as far as rooms need it.
+/// A file sent in a message, as far as rooms need it.
+nonisolated struct EngineFile: Equatable, Sendable {
+    enum Status: Equatable, Sendable {
+        /// Ours, still going up to the file servers.
+        case uploading
+        /// Ours, on the file servers for the other person to download.
+        case uploaded
+        /// Ours, and the engine gave up uploading it.
+        case uploadFailed
+        /// Theirs, offered but not asked for.
+        case offered
+        /// Theirs, asked for: waiting for its link or downloading.
+        case downloading
+        /// Theirs, on this device.
+        case downloaded
+        /// Theirs, and it can no longer be downloaded (cancelled, failed or expired).
+        case unavailable
+    }
+
+    let fileID: Int64
+    let name: String
+    let size: Int64
+    /// Where it is in the engine's files folder, once there is a copy on this device.
+    let path: String?
+    let status: Status
+}
+
+/// A text or file message as far as rooms need it.
 nonisolated struct EngineMessage: Equatable, Sendable {
     let itemID: Int64
     /// The contact the message belongs to; known for event items, nil in a conversation's history.
@@ -10,6 +37,8 @@ nonisolated struct EngineMessage: Equatable, Sendable {
     let date: Date
     /// The engine gave up sending it. A warning, which the engine keeps retrying, is not a failure.
     let isFailed: Bool
+    /// Set for a file message, whose text is not shown.
+    var file: EngineFile?
 }
 
 /// Commands, replies and events for sending, reading and deleting text messages.
@@ -24,7 +53,38 @@ nonisolated enum MessageWire {
 
     /// The stored message a send created.
     static func sent(_ reply: EngineReply) throws -> EngineMessage {
-        guard reply.name == "newChatItems", let first = try items(in: reply).first else {
+        guard let first = try sentMessages(reply).first else { throw EngineFailure.unsupportedResponse }
+        return first
+    }
+
+    /// The stored messages a send created, in the order they were sent.
+    static func sentMessages(_ reply: EngineReply) throws -> [EngineMessage] {
+        guard reply.name == "newChatItems" else { throw EngineFailure.unsupportedResponse }
+        let messages = try items(in: reply)
+        guard !messages.isEmpty else { throw EngineFailure.unsupportedResponse }
+        return messages
+    }
+
+    /// Sends files already in the engine's files folder, one message each, in one command.
+    static func sendFilesCommand(contactID: Int64, paths: [String]) throws -> String {
+        let messages: [Object] = paths.map { path in
+            ["fileSource": ["filePath": path], "msgContent": ["type": "file", "text": ""], "mentions": [String: Int64]()]
+        }
+        let json = try JSONSerialization.data(withJSONObject: messages, options: [.sortedKeys])
+        return "/_send @\(contactID) json " + String(decoding: json, as: UTF8.self)
+    }
+
+    /// Asks for an offered file. The engine downloads it into the files folder as soon as its
+    /// link arrives, which can be after the upload finishes. Files on file servers this device does
+    /// not use are allowed, since the other person's app picks the servers; they are stored
+    /// unencrypted, so the system can open them.
+    static func receiveFileCommand(fileID: Int64) -> String {
+        "/freceive \(fileID) approved_relays=on encrypt=off"
+    }
+
+    /// The file's message, updated, from the reply to `receiveFileCommand`.
+    static func receivedFile(_ reply: EngineReply) throws -> EngineMessage {
+        guard reply.name == "rcvFileAccepted", let first = try items(in: reply).first else {
             throw EngineFailure.unsupportedResponse
         }
         return first
@@ -72,7 +132,12 @@ nonisolated enum MessageWire {
     }
 
     /// Events that carry new messages or changes to existing ones.
-    static let messageEvents: Set<String> = ["newChatItems", "chatItemsStatusesUpdated", "chatItemUpdated"]
+    static let messageEvents: Set<String> = [
+        "newChatItems", "chatItemsStatusesUpdated", "chatItemUpdated",
+        // A file's progress: each carries its message with the file's new status.
+        "sndFileCompleteXFTP", "sndFileError", "sndFileWarning", "sndFileRcvCancelled",
+        "rcvFileAccepted", "rcvFileStart", "rcvFileComplete", "rcvFileError", "rcvFileWarning", "rcvFileSndCancelled",
+    ]
 
     /// The text messages an event carries for the given profile.
     static func messages(in event: EngineReply, userID: Int64) -> [EngineMessage] {
@@ -127,7 +192,8 @@ nonisolated enum MessageWire {
     /// The items a reply or event carries, each with its contact when it is a direct chat.
     private static func wrappers(in reply: EngineReply) throws -> [(item: Object, contactID: Int64?)] {
         guard let root = try object(reply.payload) else { throw EngineFailure.unsupportedResponse }
-        let wrapped = root["chatItems"] as? [Object] ?? (root["chatItem"] as? Object).map { [$0] } ?? []
+        let wrapped = root["chatItems"] as? [Object]
+            ?? ((root["chatItem"] ?? root["chatItem_"]) as? Object).map { [$0] } ?? []
         return wrapped.compactMap { wrapper in
             guard let item = wrapper["chatItem"] as? Object else { return nil }
             let contact = tagged(wrapper["chatInfo"]).flatMap { $0.tag == "direct" ? $0.body["contact"] as? Object : nil }
@@ -140,11 +206,37 @@ nonisolated enum MessageWire {
               meta["itemDeleted"] == nil || meta["itemDeleted"] is NSNull,
               let content = tagged(item["content"]),
               ["sndMsgContent", "rcvMsgContent"].contains(content.tag),
-              let body = content.body["msgContent"] as? Object, body["type"] as? String == "text",
+              let body = content.body["msgContent"] as? Object, let type = body["type"] as? String,
               let text = body["text"] as? String, let date = date(meta["itemTs"]) else { return nil }
+        let file: EngineFile?
+        switch type {
+        case "text": file = nil
+        case "file":
+            guard let parsed = Self.file(item["file"]) else { return nil }
+            file = parsed
+        default: return nil
+        }
         let status = tagged(meta["itemStatus"])?.tag
         return EngineMessage(itemID: id, contactID: contactID, isOutgoing: content.tag == "sndMsgContent",
-                             text: text, date: date, isFailed: ["sndError", "sndErrorAuth"].contains(status ?? ""))
+                             text: text, date: date,
+                             isFailed: ["sndError", "sndErrorAuth"].contains(status ?? "") || file?.status == .uploadFailed,
+                             file: file)
+    }
+
+    private static func file(_ value: Any?) -> EngineFile? {
+        guard let file = value as? Object, let id = file["fileId"] as? Int64, let name = file["fileName"] as? String,
+              let size = file["fileSize"] as? Int64, let status = tagged(file["fileStatus"])?.tag else { return nil }
+        let mapped: EngineFile.Status = switch status {
+        case "sndStored", "sndTransfer", "sndWarning": .uploading
+        case "sndComplete": .uploaded
+        case "sndError", "sndCancelled", "invalid": .uploadFailed
+        case "rcvInvitation": .offered
+        case "rcvAccepted", "rcvTransfer", "rcvWarning": .downloading
+        case "rcvComplete": .downloaded
+        default: .unavailable
+        }
+        let path = (file["fileSource"] as? Object)?["filePath"] as? String
+        return EngineFile(fileID: id, name: name, size: size, path: path, status: mapped)
     }
 
     /// A tagged value, encoded either as a single-key object or with a "type" field.

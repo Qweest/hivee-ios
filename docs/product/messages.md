@@ -23,6 +23,17 @@ A message that is still on its way looks the same as any other: the messaging en
 
 A failed message stays where it is, and a red wash fades in over it from its bottom edge upward. The wash also covers the text, but lightly enough that the text stays readable. On the accent-colored bubble the red and blue blend into a purple tone.
 
+## Files
+
+Tapping **Files** on the bar's attachments page opens the system file picker, where several files can be picked at once. Each picked file is sent as its own message, in the order picked, and appears at the end of the conversation at once. At most five files are sent from one pick; any beyond the fifth are left out without a message. Files larger than 1 GB can't be sent: they are left out and one alert says “Some files weren't added” with “Files larger than 1 GB can't be sent.”, however many there were, while the others still send.
+
+A file message is a bubble like any other, in the same colors and with the same tail, holding a row: a round document symbol, then the file's name with its extension (on up to two lines, shortened in the middle if longer) and, below it in smaller, dimmer text, its size as the system writes it (“3 MB”, “30 kB”).
+
+- **Sending:** while the file goes up to the file servers, a spinner takes the symbol's place. When it is up, the symbol grows back in on the shared spring (with Reduce Motion it fades in). If the upload fails, the message turns red like a failed text message, and Retry in its long-press menu sends the file again from this device's copy as a new message.
+- **Receiving:** a file from the other person appears at once with its symbol, ready to download. Tapping it starts the download, and a spinner takes the symbol's place until it is on this device, when the symbol grows back in. Tapping it during the upload on the other side works too: the spinner shows until the upload has finished and the download is done. Tapping a downloaded file does nothing yet.
+
+The long-press menu of a file message has no Copy.
+
 ## Long-press menu
 
 Pressing and holding a message lifts it and opens the native menu:
@@ -62,15 +73,15 @@ The messaging engine stores each conversation; Hivee does not keep its own copy.
 
 The engine also keeps which messages from the other person are unread. Each one is marked read when it pops into view, whether it was unread when the room opened or arrived while it was open; Home shows the rest as a badge on each room's bubble. See [Unread messages](home.md#unread-messages).
 
-Sending hands the text to the engine, which delivers it through the relay servers. Deleting asks the engine to delete the message on this device only. Messages only move while Hivee is open on both devices: there is no background delivery or notifications yet.
+Sending hands the text to the engine, which delivers it through the relay servers. A file is first copied into Hivee's own storage on the device, and the engine uploads it, encrypted, to file servers; the message reaches the other person straight away, and their copy can download once the upload has finished. Downloaded files are kept in the same private storage, which isn't visible in the Files app or included in backups, and they are removed when the room is deleted. Deleting asks the engine to delete the message on this device only. Messages only move while Hivee is open on both devices: there is no background delivery or notifications yet.
 
 ## Appearance and accessibility variations
 
 - **Dark appearance:** the other person's bubbles turn dark gray with light text; yours keep the accent color with white text.
 - **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
-- **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
+- **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A file message is read as “File”, its name and size, with “Sending”, “Downloading”, “Not downloaded” or “Unavailable” as its value; a file ready to download is a button with the hint “Downloads the file”. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
 - **Reduce Motion:** a sent message appears in place without starting from the field, a new message from the other person fades in without growing or sliding when first seen, a deleted message disappears at once, and the red wash on a failed message appears with a short plain fade; scrolling follows the system setting.
 
 ## Current limits
 
-Messages are text only. There are no read receipts or delivery marks, no marking messages unread, no reactions, replies, editing or deleting for both people, no attachments, timestamps or links that open, and no loading of messages older than the latest 200. A message that is still sending cannot be cancelled. Retrying a failed message the engine never stored sends it again as a new message, and the failed one is removed.
+Messages are text and files. Photos, videos and voice messages aren't supported yet, and files from the other person in other formats (photos, videos, voice) don't show. Downloaded files can't be opened yet. There is no upload or download progress beyond the spinner, a download can't be cancelled, and a file the other person can no longer download (files stay on the file servers for about two days) has no state of its own yet: it keeps its symbol. There are no read receipts or delivery marks, no marking messages unread, no reactions, replies, editing or deleting for both people, no timestamps or links that open, and no loading of messages older than the latest 200. Uploads and downloads only progress while Hivee is open. A message that is still sending cannot be cancelled. Retrying a failed message the engine never stored sends it again as a new message, and the failed one is removed.

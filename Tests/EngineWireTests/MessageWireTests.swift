@@ -104,4 +104,75 @@ final class MessageWireTests: XCTestCase {
         XCTAssertEqual(MessageWire.hiddenUnread(in: reply("newChatItems", event), userID: 2), [:])
         XCTAssertEqual(MessageWire.hiddenUnread(in: reply("contactConnected", event), userID: 1), [:])
     }
+
+    private func fileItem(id: Int, direction: String, status: String, path: String? = nil) -> String {
+        let source = path.map { #","fileSource":{"filePath":"\#($0)"}"# } ?? ""
+        return #"{"meta":{"itemId":\#(id),"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"sndNew":{}}},"#
+            + #""content":{"\#(direction)":{"msgContent":{"type":"file","text":""}}},"#
+            + #""file":{"fileId":\#(id + 100),"fileName":"plan.pdf","fileSize":2400,"fileStatus":\#(status)\#(source)}}"#
+    }
+
+    func testFileMessagesAndStatuses() throws {
+        let cases: [(String, String, EngineFile.Status, Bool)] = [
+            ("sndMsgContent", #"{"sndStored":{}}"#, .uploading, false),
+            ("sndMsgContent", #"{"sndTransfer":{"sndProgress":1,"sndTotal":2}}"#, .uploading, false),
+            ("sndMsgContent", #"{"sndComplete":{}}"#, .uploaded, false),
+            ("sndMsgContent", #"{"sndError":{"sndFileError":{"other":{"fileError":"x"}}}}"#, .uploadFailed, true),
+            ("rcvMsgContent", #"{"rcvInvitation":{}}"#, .offered, false),
+            ("rcvMsgContent", #"{"rcvAccepted":{}}"#, .downloading, false),
+            ("rcvMsgContent", #"{"rcvTransfer":{"rcvProgress":1,"rcvTotal":2}}"#, .downloading, false),
+            ("rcvMsgContent", #"{"rcvComplete":{}}"#, .downloaded, false),
+            ("rcvMsgContent", #"{"rcvCancelled":{}}"#, .unavailable, false),
+        ]
+        for (index, (direction, status, expected, failed)) in cases.enumerated() {
+            let history = try MessageWire.history(reply("apiChat", #"{"chat":{"chatItems":["#
+                + fileItem(id: index, direction: direction, status: status, path: "plan.pdf") + "]}}"))
+            XCTAssertEqual(history.first?.file?.status, expected, status)
+            XCTAssertEqual(history.first?.isFailed, failed, status)
+            XCTAssertEqual(history.first?.file?.name, "plan.pdf")
+            XCTAssertEqual(history.first?.file?.size, 2400)
+            XCTAssertEqual(history.first?.file?.path, "plan.pdf")
+        }
+        // A file message without its file part, and other kinds of message, are not shown.
+        let bare = #"{"meta":{"itemId":9,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
+            + #""content":{"rcvMsgContent":{"msgContent":{"type":"file","text":""}}}}"#
+        let image = #"{"meta":{"itemId":10,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
+            + #""content":{"rcvMsgContent":{"msgContent":{"type":"image","text":"","image":"data:"}}}}"#
+        let hidden = try MessageWire.history(reply("apiChat", #"{"chat":{"chatItems":["# + bare + "," + image + "]}}"))
+        XCTAssertTrue(hidden.isEmpty)
+        // Shown files are no longer hidden unread items.
+        let offered = reply("apiChat", #"{"chat":{"chatItems":["#
+            + fileItem(id: 1, direction: "rcvMsgContent", status: #"{"rcvInvitation":{}}"#).replacingOccurrences(of: "sndNew", with: "rcvNew") + "]}}")
+        XCTAssertEqual(MessageWire.hiddenUnread(inHistory: offered), [])
+    }
+
+    func testFileCommandsAndReplies() throws {
+        XCTAssertEqual(try MessageWire.sendFilesCommand(contactID: 9, paths: ["a.pdf", "b 1.txt"]),
+                       #"/_send @9 json [{"fileSource":{"filePath":"a.pdf"},"mentions":{},"msgContent":{"text":"","type":"file"}},"#
+                       + #"{"fileSource":{"filePath":"b 1.txt"},"mentions":{},"msgContent":{"text":"","type":"file"}}]"#)
+        XCTAssertEqual(MessageWire.receiveFileCommand(fileID: 7), "/freceive 7 approved_relays=on encrypt=off")
+        let sent = try MessageWire.sentMessages(reply("newChatItems", #"{"user":{"userId":1},"chatItems":["#
+            + wrapped(fileItem(id: 1, direction: "sndMsgContent", status: #"{"sndStored":{}}"#)) + ","
+            + wrapped(fileItem(id: 2, direction: "sndMsgContent", status: #"{"sndStored":{}}"#)) + "]}"))
+        XCTAssertEqual(sent.map(\.itemID), [1, 2])
+        XCTAssertEqual(sent.map(\.file?.fileID), [101, 102])
+        XCTAssertThrowsError(try MessageWire.sentMessages(reply("chatCmdError", "{}")))
+        let accepted = try MessageWire.receivedFile(reply("rcvFileAccepted", #"{"user":{"userId":1},"chatItem":"#
+            + wrapped(fileItem(id: 3, direction: "rcvMsgContent", status: #"{"rcvAccepted":{}}"#)) + "}"))
+        XCTAssertEqual(accepted.file?.status, .downloading)
+        XCTAssertThrowsError(try MessageWire.receivedFile(reply("chatCmdError", "{}")))
+    }
+
+    func testFileEventsCarryTheirMessage() {
+        // Progress events wrap the message as chatItem or chatItem_.
+        let complete = #"{"user":{"userId":1},"chatItem":"#
+            + wrapped(fileItem(id: 4, direction: "sndMsgContent", status: #"{"sndComplete":{}}"#)) + "}"
+        XCTAssertEqual(MessageWire.messages(in: reply("sndFileCompleteXFTP", complete), userID: 1).first?.file?.status, .uploaded)
+        let error = #"{"user":{"userId":1},"chatItem_":"#
+            + wrapped(fileItem(id: 5, direction: "rcvMsgContent", status: #"{"rcvError":{"rcvFileError":{"other":{"fileError":"x"}}}}"#)) + "}"
+        XCTAssertEqual(MessageWire.messages(in: reply("rcvFileError", error), userID: 1).first?.file?.status, .unavailable)
+        let done = #"{"user":{"userId":1},"chatItem":"#
+            + wrapped(fileItem(id: 6, direction: "rcvMsgContent", status: #"{"rcvComplete":{}}"#)) + "}"
+        XCTAssertEqual(MessageWire.messages(in: reply("rcvFileComplete", done), userID: 1).first?.file?.status, .downloaded)
+    }
 }

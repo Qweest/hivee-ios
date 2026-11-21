@@ -1,5 +1,32 @@
 import Foundation
 
+/// A file in a message, as the room shows it.
+struct FileAttachment: Equatable, Sendable {
+    enum State: Equatable, Sendable {
+        /// Ours, on its way to the file servers.
+        case uploading
+        /// Ours and sent, or ours and failed (the message says which); theirs and on this device.
+        case ready
+        /// Theirs, not downloaded yet: tapping downloads it.
+        case offered
+        /// Theirs, asked for: waiting for the upload to finish, or downloading.
+        case downloading
+        /// Theirs, and it can no longer be downloaded.
+        case unavailable
+    }
+
+    /// The engine's id for the file; nil while it is only on screen.
+    var fileID: Int64?
+    let name: String
+    let size: Int64
+    /// Its name in the engine's files folder, once there is a copy on this device.
+    var path: String?
+    var state: State
+
+    /// Shows a spinner instead of its symbol.
+    var isTransferring: Bool { state == .uploading || state == .downloading }
+}
+
 /// A message as the room shows it.
 struct ChatMessage: Identifiable, Equatable, Sendable {
     /// Stable for the message's life on screen, including after a sent message is stored.
@@ -14,15 +41,25 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     /// a history load. Only such messages pop into view; the flag matters only when one first
     /// appears, so later updates and reloads may clear it.
     var arrivedLive = false
+    /// Set for a file message; its text is not shown.
+    var file: FileAttachment?
 
     /// A message just written here, before the engine has stored it.
     static func local(text: String, date: Date = .now) -> ChatMessage {
         ChatMessage(id: "local-\(UUID().uuidString)", itemID: nil, isOutgoing: true, text: text, date: date, isFailed: false)
     }
 
+    /// A file just picked here, before the engine has stored its message.
+    static func local(file: FileAttachment, date: Date = .now) -> ChatMessage {
+        ChatMessage(id: "local-\(UUID().uuidString)", itemID: nil, isOutgoing: true, text: "", date: date,
+                    isFailed: false, file: file)
+    }
+
     /// A message the engine has stored.
-    static func stored(itemID: Int64, isOutgoing: Bool, text: String, date: Date, isFailed: Bool = false) -> ChatMessage {
-        ChatMessage(id: "item-\(itemID)", itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed)
+    static func stored(itemID: Int64, isOutgoing: Bool, text: String, date: Date, isFailed: Bool = false,
+                       file: FileAttachment? = nil) -> ChatMessage {
+        ChatMessage(id: "item-\(itemID)", itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed,
+                    file: file)
     }
 }
 
@@ -89,6 +126,13 @@ struct Conversation: Equatable, Sendable {
     mutating func markFailed(_ id: String) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].isFailed = true
+        if messages[index].file?.state == .uploading { messages[index].file?.state = .ready }
+    }
+
+    /// Sets the file state of the message with the given id, if it has a file.
+    mutating func setFileState(_ state: FileAttachment.State, of id: String) {
+        guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].file != nil else { return }
+        messages[index].file?.state = state
     }
 
     /// Removes a message and returns it with its position, so the removal can be undone. A stored
@@ -120,6 +164,6 @@ struct Conversation: Equatable, Sendable {
 
 private extension ChatMessage {
     func withID(_ id: String) -> ChatMessage {
-        ChatMessage(id: id, itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed)
+        ChatMessage(id: id, itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed, file: file)
     }
 }

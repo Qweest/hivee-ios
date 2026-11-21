@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A room opened from Home: its invite as a QR code with a share button, a spinner while the
 /// invite is created or someone is connecting, and once connected its messages with the
@@ -27,6 +28,9 @@ struct ChatRoomView: View {
     @State private var composerField: ComposerField?
     @State private var sendLaunch: SendLaunch?
     @State private var footerMode = FooterMode.text
+    @State private var isPickingFiles = false
+    /// Some picked files were left out for being too large.
+    @State private var dropsLargeFiles = false
     /// The bottom edge of the screen, in window coordinates: the bar comes from below it.
     @State private var screenBottom: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -37,7 +41,7 @@ struct ChatRoomView: View {
             if isConnected {
                 MessageCollection(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount,
                                   hasLeft: state == .left,
-                                  retry: actions.retry, delete: actions.delete, seen: actions.seen,
+                                  retry: actions.retry, delete: actions.delete, download: actions.download, seen: actions.seen,
                                   launch: sendLaunch,
                                   bar: Footer(isShown: state == .ready, screenBottom: screenBottom) { bar })
                     .ignoresSafeArea()
@@ -83,6 +87,17 @@ struct ChatRoomView: View {
                 .modifier(EditTransition(namespace: editTransition, sourceID: Self.editSourceID))
         }
         .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.paletteIndex)
+        .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            let picked = Self.files(from: urls)
+            if picked.count < min(urls.count, Self.maxFilesPerPick) { dropsLargeFiles = true }
+            actions.sendFiles(picked)
+        }
+        .alert("Some files weren’t added", isPresented: $dropsLargeFiles) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Files larger than 1 GB can’t be sent.")
+        }
         .alert("Delete “\(room.name)”?", isPresented: $confirmsDeletion) {
             Button("Delete", role: .destructive, action: deleteRoom)
             Button("Cancel", role: .cancel) {}
@@ -106,7 +121,7 @@ struct ChatRoomView: View {
     /// What the footer holds: its modes, with the composer in the middle. Swiping away from the
     /// composer closes the keyboard and keeps the draft.
     private var bar: some View {
-        FooterPages(mode: $footerMode) {
+        FooterPages(mode: $footerMode, files: { isPickingFiles = true }) {
             MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
         }
         .onChange(of: footerMode) { _, mode in
@@ -122,6 +137,23 @@ struct ChatRoomView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sendLaunch = nil }
         }
         actions.send(text)
+    }
+
+    /// At most this many files are sent from one pick; any beyond them are left out silently.
+    static let maxFilesPerPick = 5
+    /// The largest file the engine sends without a SimpleX badge.
+    static let maxFileSize: Int64 = 1024 * 1024 * 1024
+
+    /// The first few picked files that can be sent, with their names and sizes.
+    private static func files(from urls: [URL]) -> [PickedFile] {
+        urls.prefix(maxFilesPerPick).compactMap { url in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, Int64(size) <= maxFileSize else {
+                return nil
+            }
+            return PickedFile(url: url, name: url.lastPathComponent, size: Int64(size))
+        }
     }
 
     /// Connected now, or connected until the other person left: the room has messages.
