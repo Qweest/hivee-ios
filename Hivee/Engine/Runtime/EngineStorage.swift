@@ -43,5 +43,23 @@ nonisolated struct EngineStorage {
         guard SecItemAdd(entry as CFDictionary, nil) == errSecSuccess else { throw EngineFailure.keychain }
         return key
     }
+
+    /// Each sent file is copied into a folder of its own in the files folder. The engine deletes a
+    /// file but not its folder, so after deletions, and at launch, the empty folders are removed
+    /// in the background. A folder made in the last minute is kept: a file may be being copied in.
+    static func removeEmptyFileFolders() {
+        Task.detached(priority: .utility) {
+            guard let files = try? EngineStorage().files,
+                  let folders = try? FileManager.default.contentsOfDirectory(
+                    at: files, includingPropertiesForKeys: [.isDirectoryKey, .creationDateKey]) else { return }
+            let recent = Date.now.addingTimeInterval(-60)
+            for folder in folders {
+                guard let values = try? folder.resourceValues(forKeys: [.isDirectoryKey, .creationDateKey]),
+                      values.isDirectory == true, (values.creationDate ?? .distantPast) < recent,
+                      (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == true else { continue }
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
+    }
 }
 #endif

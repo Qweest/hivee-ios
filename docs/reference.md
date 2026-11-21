@@ -222,7 +222,7 @@ The engine link is UTF-8 bytes in URL-safe base64 (`-` and `_`), with the `=` pa
 | Join | `/_connect <userId> incognito=off <full> [<short>]` | `sentConfirmation` or `sentInvitation` with `connection.pccConnId` |
 | Catch up | `/_get chats <userId> pcc=on` | `apiChats`: per chat, `chatInfo` (`direct` → `contact`) and `chatStats.unreadCount` |
 | Send | `/_send @<contactId> json [{"mentions":{},"msgContent":{"text":"…","type":"text"}}]` | `newChatItems` |
-| Send files | `/_send @<contactId> json [{"fileSource":{"filePath":"<name>"},"mentions":{},"msgContent":{"text":"","type":"file"}}, …]`, one entry per file, `<name>` inside the files folder | `newChatItems`, one item per file in order |
+| Send files | `/_send @<contactId> json [{"fileSource":{"filePath":"<name>"},"mentions":{},"msgContent":{"text":"","type":"file"}}, …]`, one entry per file, `<UUID>/<name>` inside the files folder | `newChatItems`, one item per file in order |
 | Download a file | `/freceive <fileId> approved_relays=on encrypt=off` | `rcvFileAccepted` with the item |
 | History | `/_get chat @<contactId> count=200` | `apiChat`: `chat.chatItems` |
 | Mark read | `/_read chat items @<contactId> <id>,<id>` | `itemsReadForChat` |
@@ -246,7 +246,7 @@ JSON is written with sorted keys. A chat item is a text message when its `conten
 
 | `file.fileStatus` tag | Bubble |
 | --- | --- |
-| `sndStored`, `sndTransfer`, `sndWarning` | spinner (uploading) |
+| `sndStored`, `sndTransfer`, `sndWarning` | document symbol (uploading, shown as ready) |
 | `sndComplete` | symbol, tap opens |
 | `sndError`, `sndCancelled`, `invalid` | symbol, failed (red, Retry) |
 | `rcvInvitation` | `arrow.down.circle.fill`, tap downloads |
@@ -254,7 +254,7 @@ JSON is written with sorted keys. A chat item is a text message when its `conten
 | `rcvComplete` | symbol, tap opens |
 | anything else (`rcvCancelled`, `rcvAborted`, `rcvError`) | symbol, not tappable |
 
-Files are copied into the engine's files folder (`Application Support/MessagingEngine/Files`) under their own name, numbered as `name 1.ext`, `name 2.ext` … if taken. A pick sends at most 5 files; files over 1 GB (1024³ bytes, the engine's limit without a badge) are dropped with one alert. Files stay on the file servers about 48 hours.
+Files are copied into the engine's files folder (`Application Support/MessagingEngine/Files`) each in a folder of its own named with a random UUID, keeping the picked name (`<UUID>/<name>`, which is the `filePath` sent). Empty folders there are removed after a message or room deletion and at launch, except ones made in the last 60 seconds. A pick sends at most 5 files; files over 1 GB (1024³ bytes, the engine's limit without a badge) are dropped with one alert. Files stay on the file servers about 48 hours.
 
 ## Saved rooms
 

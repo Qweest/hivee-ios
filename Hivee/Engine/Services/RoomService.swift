@@ -243,6 +243,7 @@ final class RoomService: ObservableObject {
                     let command = ConnectionWire.deleteContactCommand(contactID: contactID,
                                                                        notify: connection.stage == .ready)
                     try ConnectionWire.validateContactDeletion(try await runtime.command(command))
+                    EngineStorage.removeEmptyFileFolders()
                 } else {
                     try InviteWire.validateDeletion(
                         try await runtime.command(InviteWire.deleteCommand(connectionID: connection.connectionID)))

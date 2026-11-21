@@ -64,7 +64,7 @@ struct DemoHomePreview: View {
     }
 
     private func sendFile(name: String, size: Int64, in id: UUID) {
-        let message = ChatMessage.local(file: FileAttachment(name: name, size: size, state: .uploading))
+        let message = ChatMessage.local(file: FileAttachment(name: name, size: size, state: .ready))
         chatRooms.updateConversation(id) { $0.append(message) }
         Task {
             try? await Task.sleep(for: .seconds(1.2))

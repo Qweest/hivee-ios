@@ -8,8 +8,8 @@ import UIKit
 /// red from the bottom.
 /// Long-pressing opens the native menu: Copy (text only), Retry for a failed message, and Delete.
 ///
-/// A file message shows the file instead of text: a document symbol, or a spinner while it uploads
-/// or downloads, beside its name and, below it in smaller gray text, its size. A file from the other
+/// A file message shows the file instead of text: a document symbol (yours from the moment it is
+/// picked, while it uploads), or a spinner while it downloads, beside its name and, below it in smaller gray text, its size. A file from the other
 /// person that is not downloaded yet shows a download arrow instead, and tapping it downloads it.
 /// Tapping a file that is on this device opens it, and its long-press menu can share it.
 ///
@@ -174,7 +174,6 @@ struct MessageBubble: View {
 
     private var fileStateDescription: String {
         switch message.file?.state {
-        case .uploading: "Sending"
         case .downloading: "Downloading"
         case .offered: "Not downloaded"
         case .unavailable: "Unavailable"
@@ -220,8 +219,8 @@ struct MessageBubble: View {
     }
 }
 
-/// A file in a bubble: a download arrow while it waits to be downloaded, a spinner while it moves,
-/// and a document symbol once it is here (or sent), beside its name and size. Each change grows the
+/// A file in a bubble: a download arrow while it waits to be downloaded, a spinner while it
+/// downloads, and a document symbol once it is here (yours from the start), beside its name and size. Each change grows the
 /// new symbol in on the shared spring (a fade with Reduce Motion).
 private struct FileRow: View {
     let file: FileAttachment
@@ -240,7 +239,7 @@ private struct FileRow: View {
     var body: some View {
         HStack(spacing: 10) {
             ZStack {
-                if file.isTransferring {
+                if file.state == .downloading {
                     ProgressView()
                         .tint(isOutgoing ? .white : nil)
                         .transition(.opacity)
@@ -376,7 +375,7 @@ private struct BubblesPreview: View {
             MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
             MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true))
             MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate,
-                                           file: FileAttachment(fileID: 1, name: "Trip plan.pdf", size: 2_400_000, state: .uploading)), hasTail: false)
+                                           file: FileAttachment(fileID: 1, name: "Trip plan.pdf", size: 2_400_000, state: .ready)), hasTail: false)
             MessageBubble(message: .stored(itemID: 6, isOutgoing: true, text: "", date: previewDate,
                                            file: FileAttachment(fileID: 2, name: "Budget 2026.numbers", size: 184_000, state: .ready)))
             MessageBubble(message: .stored(itemID: 7, isOutgoing: false, text: "", date: previewDate,

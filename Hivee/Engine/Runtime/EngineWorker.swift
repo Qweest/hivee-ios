@@ -27,6 +27,7 @@ actor EngineWorker {
             let storage = try EngineStorage()
             _ = try send(EngineWire.filePathsCommand(files: storage.files.path, temporary: storage.temporary.path, assets: storage.assets.path))
             pathsConfigured = true
+            EngineStorage.removeEmptyFileFolders()
         }
         return try send("/u").activeProfile()
     }

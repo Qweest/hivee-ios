@@ -3,9 +3,8 @@ import Foundation
 /// A file in a message, as the room shows it.
 struct FileAttachment: Equatable, Sendable {
     enum State: Equatable, Sendable {
-        /// Ours, on its way to the file servers.
-        case uploading
-        /// Ours and sent, or ours and failed (the message says which); theirs and on this device.
+        /// Ours, from the moment it is picked, whether it is still uploading, sent or failed (the
+        /// message says when it failed); theirs and on this device.
         case ready
         /// Theirs, not downloaded yet: tapping downloads it.
         case offered
@@ -24,9 +23,6 @@ struct FileAttachment: Equatable, Sendable {
     /// Where the copy on this device is, for opening and sharing it.
     var url: URL?
     var state: State
-
-    /// Shows a spinner instead of its symbol.
-    var isTransferring: Bool { state == .uploading || state == .downloading }
 
     /// Can be opened: its copy on this device is complete.
     var canOpen: Bool { state == .ready && url != nil }
@@ -131,7 +127,6 @@ struct Conversation: Equatable, Sendable {
     mutating func markFailed(_ id: String) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].isFailed = true
-        if messages[index].file?.state == .uploading { messages[index].file?.state = .ready }
     }
 
     /// Sets the file state of the message with the given id, if it has a file.

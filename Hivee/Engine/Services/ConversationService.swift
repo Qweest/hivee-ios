@@ -164,7 +164,7 @@ final class ConversationService: ObservableObject {
 
     // MARK: Files
 
-    /// Optimistic: each file shows at once, uploading. The files are copied into the engine's
+    /// Optimistic: each file shows at once, ready, while it uploads. The files are copied into the engine's
     /// files folder off the main thread (the picker's copies are only readable briefly, and may be
     /// large), then sent together, one message each. A file that can't be copied, or a send the
     /// engine refuses, marks its messages failed. A message being replaced (a retried file) is
@@ -172,7 +172,7 @@ final class ConversationService: ObservableObject {
     private func send(_ files: [PickedFile], in id: UUID, replacing old: ChatMessage? = nil) {
         guard !files.isEmpty, let contact = rooms.contact(for: id) else { return }
         let messages = files.map { file in
-            ChatMessage.local(file: FileAttachment(name: file.name, size: file.size, state: .uploading))
+            ChatMessage.local(file: FileAttachment(name: file.name, size: file.size, state: .ready))
         }
         store.updateConversation(id) { conversation in messages.forEach { conversation.append($0) } }
         Task {
@@ -222,24 +222,22 @@ final class ConversationService: ObservableObject {
         }
     }
 
-    /// Copies a picked file into the engine's files folder under its own name, numbered if that
-    /// name is taken, and returns the name; nil if it can't be read or written.
+    /// Copies a picked file into a folder of its own inside the engine's files folder, keeping
+    /// its name, and returns its path there; nil if it can't be read or written. The engine names
+    /// a sent file after the last part of its path, so the bubble and the other person see the
+    /// name that was picked even when a file of that name was sent before.
     nonisolated private static func copyIntoFilesFolder(_ file: PickedFile) -> String? {
-        guard let folder = try? EngineStorage().files else { return nil }
+        guard let files = try? EngineStorage().files else { return nil }
         let scoped = file.url.startAccessingSecurityScopedResource()
         defer { if scoped { file.url.stopAccessingSecurityScopedResource() } }
-        let base = (file.name as NSString).deletingPathExtension
-        let ext = (file.name as NSString).pathExtension
-        var name = file.name
-        var number = 1
-        while FileManager.default.fileExists(atPath: folder.appending(path: name).path) {
-            name = ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)"
-            number += 1
-        }
+        let folderName = UUID().uuidString
+        let folder = files.appending(path: folderName, directoryHint: .isDirectory)
         do {
-            try FileManager.default.copyItem(at: file.url, to: folder.appending(path: name))
-            return name
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            try FileManager.default.copyItem(at: file.url, to: folder.appending(path: file.name))
+            return "\(folderName)/\(file.name)"
         } catch {
+            try? FileManager.default.removeItem(at: folder)
             return nil
         }
     }
@@ -254,6 +252,7 @@ final class ConversationService: ObservableObject {
                 try MessageWire.validateDeletion(try await runtime.command(
                     MessageWire.deleteCommand(contactID: contact.contactID, itemIDs: [itemID])))
                 store.updateConversation(id) { $0.finishDeleting(itemID) }
+                EngineStorage.removeEmptyFileFolders()
             } catch {
                 store.updateConversation(id) { $0.restore(removed.message, at: removed.index) }
             }
@@ -270,8 +269,8 @@ final class ConversationService: ObservableObject {
 
     private static func attachment(_ file: EngineFile) -> FileAttachment {
         let state: FileAttachment.State = switch file.status {
-        case .uploading: .uploading
-        case .uploaded, .uploadFailed, .downloaded: .ready
+        // Ours looks ready while it uploads; only a failure changes it, through the message.
+        case .uploading, .uploaded, .uploadFailed, .downloaded: .ready
         case .offered: .offered
         case .downloading: .downloading
         case .unavailable: .unavailable
