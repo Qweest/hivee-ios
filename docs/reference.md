@@ -172,6 +172,10 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Gap to the send button | 8 |
 | Growth | up to 5 lines of body text, then scrolls |
 | Bar hidden | 0.4 scale about its bottom center, below the screen's bottom edge |
+| Bar pages | attachments, composer (opening page), voice; each the bar's full width with 12 side padding, paged |
+| Bar padding | 16 above the pages, 26 below them for the page dots |
+| Page dots | system page control, 3 pages, no touches; VoiceOver adjustable |
+| Placeholder pages | secondary body text, at least 44 tall, bottom-aligned with the composer |
 
 ## Haptics
 

@@ -26,6 +26,7 @@ struct ChatRoomView: View {
     @State private var isComposerFocused = false
     @State private var composerField: ComposerField?
     @State private var sendLaunch: SendLaunch?
+    @State private var footerMode = FooterMode.text
     /// The bottom edge of the screen, in window coordinates: the bar comes from below it.
     @State private var screenBottom: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -102,12 +103,15 @@ struct ChatRoomView: View {
         .accessibilityIdentifier("chat-room")
     }
 
-    /// What the footer holds: the composer.
+    /// What the footer holds: its modes, with the composer in the middle. Swiping away from the
+    /// composer closes the keyboard and keeps the draft.
     private var bar: some View {
-        MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
-            .padding(.horizontal, 12)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
+        FooterPages(mode: $footerMode) {
+            MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
+        }
+        .onChange(of: footerMode) { _, mode in
+            if mode != .text { isComposerFocused = false }
+        }
     }
 
     /// Sends, and has the new bubble start from the field, unless Reduce Motion is on. The bubble
