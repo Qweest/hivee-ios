@@ -35,15 +35,16 @@ struct RoomProblem: Identifiable, Equatable {
 struct MessageActions {
     /// Loads the room's latest messages; called when a ready room appears.
     var load: () async -> Void = {}
-    var send: (String) -> Void = { _ in }
+    /// Sends a message and returns its id on screen.
+    var send: (String) -> String? = { _ in nil }
     /// Removes a failed message and sends its text again.
     var retry: (ChatMessage) -> Void = { _ in }
     /// Deletes a message from this device only.
     var delete: (ChatMessage) -> Void = { _ in }
     /// Messages from the other person that have just been seen: they no longer count as unread.
     var seen: ([ChatMessage]) -> Void = { _ in }
-    /// Sends files picked from the Files app, one message each.
-    var sendFiles: ([PickedFile]) -> Void = { _ in }
+    /// Sends files picked from the Files app, one message each, and returns their ids on screen.
+    var sendFiles: ([PickedFile]) -> [String] = { _ in [] }
     /// Downloads a file the other person sent.
     var download: (ChatMessage) -> Void = { _ in }
 }

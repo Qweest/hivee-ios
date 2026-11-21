@@ -126,6 +126,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Delete from message menu, wait for menu to close | 0.35 |
 | Pop-in stagger between messages | 0.04 |
 | Send animation, measuring the new row before take-off | 0.05 |
+| Send animation, delay between messages sent together (files from one pick) | 0.04 (the pop-in stagger) |
 | Room edit, delay before saving to disk | 0.6 |
 | Engine ready wait before giving up | 10 |
 

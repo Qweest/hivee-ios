@@ -10,6 +10,8 @@ struct AttachmentButtons: View {
     var camera: () -> Void = {}
     var photos: () -> Void = {}
     var files: () -> Void = {}
+    /// The Files button as files sent from it start: where it is on screen, and its corners.
+    var filesSourceChanged: (LaunchSource) -> Void = { _ in }
 
     private enum Metrics {
         /// The send button's size.
@@ -33,6 +35,10 @@ struct AttachmentButtons: View {
             button("Camera", symbol: "camera", showsTitle: showsTitles, action: camera)
             button("Gallery", symbol: "photo.on.rectangle.angled", showsTitle: showsTitles, action: photos)
             button("Files", symbol: "document", showsTitle: showsTitles, action: files)
+                // Capsule or circle, its corners are half its height either way.
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    filesSourceChanged(LaunchSource(frame: frame, cornerRadius: frame.height / 2, contents: .fadeIn))
+                }
         }
     }
 

@@ -26,7 +26,9 @@ struct ChatRoomView: View {
     /// The edit sheet grows out of the name pill.
     @Namespace private var editTransition
     @State private var isComposerFocused = false
-    @State private var composerField: ComposerField?
+    /// Where messages sent from the composer and the Files button start.
+    @State private var composerSource: LaunchSource?
+    @State private var filesSource: LaunchSource?
     @State private var sendLaunch: SendLaunch?
     @State private var footerMode = FooterMode.text
     @State private var isPickingFiles = false
@@ -97,7 +99,7 @@ struct ChatRoomView: View {
             guard case .success(let urls) = result else { return }
             let picked = Self.files(from: urls)
             if picked.count < min(urls.count, Self.maxFilesPerPick) { dropsLargeFiles = true }
-            actions.sendFiles(picked)
+            launch(actions.sendFiles(picked), from: filesSource)
         }
         .alert("Some files weren’t added", isPresented: $dropsLargeFiles) {
             Button("OK", role: .cancel) {}
@@ -127,22 +129,25 @@ struct ChatRoomView: View {
     /// What the footer holds: its modes, with the composer in the middle. Swiping away from the
     /// composer closes the keyboard and keeps the draft.
     private var bar: some View {
-        FooterPages(mode: $footerMode, files: { isPickingFiles = true }) {
-            MessageComposer(send: send, fieldChanged: { composerField = $0 }, isFocused: $isComposerFocused)
+        FooterPages(mode: $footerMode, files: { isPickingFiles = true }, filesSourceChanged: { filesSource = $0 }) {
+            MessageComposer(send: send, fieldChanged: { composerSource = $0 }, isFocused: $isComposerFocused)
         }
         .onChange(of: footerMode) { _, mode in
             if mode != .text { isComposerFocused = false }
         }
     }
 
-    /// Sends, and has the new bubble start from the field, unless Reduce Motion is on. The bubble
-    /// takes the field's frame when it first appears; shortly after, the room lets go of it.
+    /// Sends, and has the new bubble start from the field.
     private func send(_ text: String) {
-        if !reduceMotion, let composerField, !composerField.frame.isEmpty {
-            sendLaunch = SendLaunch(text: text, field: composerField)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sendLaunch = nil }
-        }
-        actions.send(text)
+        launch(actions.send(text).map { [$0] } ?? [], from: composerSource)
+    }
+
+    /// Has messages just sent start from the control they were sent from, unless Reduce Motion is
+    /// on. Each bubble takes the source when it first appears; shortly after, the room lets go of it.
+    private func launch(_ messageIDs: [String], from source: LaunchSource?) {
+        guard !reduceMotion, !messageIDs.isEmpty, let source, !source.frame.isEmpty else { return }
+        sendLaunch = SendLaunch(messageIDs: messageIDs, source: source)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sendLaunch = nil }
     }
 
     /// The room's files that can be opened, oldest first.

@@ -53,7 +53,7 @@ struct DemoHomePreview: View {
                        seen: { messages in
                            chatRooms.setUnread(chatRooms.unreadCount(for: id) - messages.count, for: id)
                        },
-                       sendFiles: { files in files.forEach { sendFile(name: $0.name, size: $0.size, in: id) } },
+                       sendFiles: { files in files.map { sendFile(name: $0.name, size: $0.size, in: id) } },
                        download: { message in
                            chatRooms.updateConversation(id) { $0.setFileState(.downloading, of: message.id) }
                            Task {
@@ -63,7 +63,8 @@ struct DemoHomePreview: View {
                        })
     }
 
-    private func sendFile(name: String, size: Int64, in id: UUID) {
+    @discardableResult
+    private func sendFile(name: String, size: Int64, in id: UUID) -> String {
         let message = ChatMessage.local(file: FileAttachment(name: name, size: size, state: .ready))
         chatRooms.updateConversation(id) { $0.append(message) }
         Task {
@@ -85,9 +86,11 @@ struct DemoHomePreview: View {
             }
             chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
         }
+        return message.id
     }
 
-    private func send(_ text: String, in id: UUID) {
+    @discardableResult
+    private func send(_ text: String, in id: UUID) -> String {
         let message = ChatMessage.local(text: text)
         chatRooms.updateConversation(id) { $0.append(message) }
         Task {
@@ -106,6 +109,7 @@ struct DemoHomePreview: View {
             }
             chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
         }
+        return message.id
     }
 
     private func prepareInvite(_ id: UUID) async {

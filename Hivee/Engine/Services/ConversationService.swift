@@ -36,7 +36,7 @@ final class ConversationService: ObservableObject {
                        retry: { [weak self] message in self?.retry(message, in: id) },
                        delete: { [weak self] message in self?.delete(message, in: id) },
                        seen: { [weak self] messages in self?.markSeen(messages, in: id) },
-                       sendFiles: { [weak self] files in self?.send(files, in: id) },
+                       sendFiles: { [weak self] files in self?.send(files, in: id) ?? [] },
                        download: { [weak self] message in self?.download(message, in: id) })
     }
 
@@ -138,8 +138,9 @@ final class ConversationService: ObservableObject {
 
     // MARK: Sending, retrying, deleting
 
-    private func send(_ text: String, in id: UUID) {
-        guard let contact = rooms.contact(for: id) else { return }
+    @discardableResult
+    private func send(_ text: String, in id: UUID) -> String? {
+        guard let contact = rooms.contact(for: id) else { return nil }
         let message = ChatMessage.local(text: text)
         store.updateConversation(id) { $0.append(message) }
         Task {
@@ -151,6 +152,7 @@ final class ConversationService: ObservableObject {
                 store.updateConversation(id) { $0.markFailed(message.id) }
             }
         }
+        return message.id
     }
 
     private func retry(_ message: ChatMessage, in id: UUID) {
@@ -169,8 +171,9 @@ final class ConversationService: ObservableObject {
     /// large), then sent together, one message each. A file that can't be copied, or a send the
     /// engine refuses, marks its messages failed. A message being replaced (a retried file) is
     /// deleted once the copies exist, since deleting it deletes the file it was copied from.
-    private func send(_ files: [PickedFile], in id: UUID, replacing old: ChatMessage? = nil) {
-        guard !files.isEmpty, let contact = rooms.contact(for: id) else { return }
+    @discardableResult
+    private func send(_ files: [PickedFile], in id: UUID, replacing old: ChatMessage? = nil) -> [String] {
+        guard !files.isEmpty, let contact = rooms.contact(for: id) else { return [] }
         let messages = files.map { file in
             ChatMessage.local(file: FileAttachment(name: file.name, size: file.size, state: .ready))
         }
@@ -195,6 +198,7 @@ final class ConversationService: ObservableObject {
                 store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.0.id) } }
             }
         }
+        return messages.map(\.id)
     }
 
     /// Sends the failed file again from this device's copy, then removes the failed message.

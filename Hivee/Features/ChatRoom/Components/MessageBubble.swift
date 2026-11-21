@@ -13,18 +13,22 @@ import UIKit
 /// person that is not downloaded yet shows a download arrow instead, and tapping it downloads it.
 /// Tapping a file that is on this device opens it, and its long-press menu can share it.
 ///
-/// A message just sent from the composer starts as the field: on its first frame it is drawn over
-/// the field, at the field's size, then rises into its own place on the shared spring, moving
-/// sideways without overshoot, while its shape eases to its own size. Its row has its final size from the start, so nothing around it
-/// moves; only the drawing does. The text is laid out once, at its final width, and only moves.
+/// A message just sent here starts as the control it was sent from (the composer's field, or the
+/// Files button): on its first frame it is drawn over the control, at its size and corners, then
+/// rises into its own place on the shared spring, moving sideways without overshoot, while its
+/// shape eases to its own size. Its row has its final size from the start, so nothing around it
+/// moves; only the drawing does. The contents are laid out once, at their final size: typed text
+/// starts lined up with the field's and travels along; a file fades in, clipped to the shape.
 struct MessageBubble: View {
     let message: ChatMessage
     var retry: () -> Void = {}
     var delete: () -> Void = {}
     var download: () -> Void = {}
     var open: () -> Void = {}
-    /// The composer field's frame on screen, while waiting to start from it.
-    @State private var launchSource: ComposerField?
+    /// The control it was sent from, while waiting to start from it.
+    @State private var launchSource: LaunchSource?
+    /// How long it waits before leaving, so messages sent together leave one after another.
+    private let launchDelay: TimeInterval
     /// How far the bubble starts from its place, and how much bigger its shape starts.
     @State private var launch: Launch?
     /// Shown once its place has settled, at the field.
@@ -41,24 +45,28 @@ struct MessageBubble: View {
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
          download: @escaping () -> Void = {}, open: @escaping () -> Void = {}, isRevealed: Bool = true,
-         hasTail: Bool = true, launchFrom field: ComposerField? = nil) {
+         hasTail: Bool = true, launchFrom source: LaunchSource? = nil, launchDelay: TimeInterval = 0) {
         self.message = message
         self.retry = retry
         self.delete = delete
         self.download = download
         self.open = open
-        _launchSource = State(initialValue: field)
+        _launchSource = State(initialValue: source)
+        self.launchDelay = launchDelay
         self.isRevealed = isRevealed
         self.hasTail = hasTail
     }
 
-    /// Where the bubble starts relative to its place: how far away, how much bigger, and the
-    /// field's corner radius and text position, all taken from the field as the composer reported it.
+    /// Where the bubble starts relative to its place: how far away, how much bigger or smaller,
+    /// the source's corner radius, and where its contents start, all taken from the source as it
+    /// reported itself.
     private struct Launch: Equatable {
         var offset: CGSize
         var grow: CGSize
         var cornerRadius: CGFloat
         var textShift: CGSize
+        /// The contents fade in, clipped to the shape, rather than travel lined up with the source's.
+        var fadesIn: Bool
     }
 
     private enum Metrics {
@@ -93,16 +101,20 @@ struct MessageBubble: View {
 
     private var bubble: some View {
         let atField = launch != nil
+        let launchShape = BubbleShape(grow: atField && !isResized ? launch!.grow : .zero,
+                                      cornerRadius: atField && !isResized ? launch!.cornerRadius : Metrics.cornerRadius,
+                                      tail: tail)
         return content
             .foregroundStyle(message.isOutgoing ? Color.white : Color.primary)
             .offset(atField && !isResized ? launch!.textShift : .zero)
+            .opacity(launch?.fadesIn == true && !isResized ? 0 : 1)
             .padding(Metrics.insets)
             .background {
-                BubbleShape(grow: atField && !isResized ? launch!.grow : .zero,
-                            cornerRadius: atField && !isResized ? launch!.cornerRadius : Metrics.cornerRadius,
-                            tail: tail)
+                launchShape
                     .fill(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
             }
+            // Contents larger than the source it starts from stay inside the growing shape.
+            .modifier(LaunchClip(shape: launch?.fadesIn == true ? launchShape : nil))
             .overlay {
                 // Over the text too, but light enough to keep it readable. Fades in when a
                 // message fails while on screen.
@@ -181,7 +193,7 @@ struct MessageBubble: View {
         }
     }
 
-    /// Places the bubble over the field, then lets it go: up on the shared spring, sideways without
+    /// Places the bubble over its source, then lets it go: up on the shared spring, sideways without
     /// overshoot so it never passes the screen edge, and its shape easing to size without overshoot,
     /// so the text never sits outside it on a bounce.
     ///
@@ -189,25 +201,30 @@ struct MessageBubble: View {
     /// end in view), so the start is measured again on every change until then; a first attempt
     /// that trusted the first measurement started about 42 points below the field.
     private func place(at frame: CGRect) {
-        guard let field = launchSource else { return }
+        guard let source = launchSource else { return }
+        let alignedInsets: EdgeInsets? = if case .aligned(let insets) = source.contents { insets } else { nil }
         let isFirst = launch == nil
         // The measured frame includes the offset already applied; take it out, or each
         // correction would move what is measured next and never settle.
         let frame = frame.offsetBy(dx: -(launch?.offset.width ?? 0), dy: -(launch?.offset.height ?? 0))
-        let next = Launch(offset: CGSize(width: field.frame.minX - frame.minX, height: field.frame.minY - frame.minY),
-                          // Never shorter than the bubble: a long message is taller than the field (which
-                          // stops growing and scrolls), and its text would stick out of the shape.
+        let heightChange = source.frame.height - frame.height
+        let next = Launch(offset: CGSize(width: source.frame.minX - frame.minX, height: source.frame.minY - frame.minY),
+                          // Text is never shorter than the bubble: a long message is taller than the field
+                          // (which stops growing and scrolls), and its text would stick out of the shape.
                           // The extra height hangs below the field, behind the composer or keyboard.
-                          grow: CGSize(width: field.frame.width - frame.width, height: max(0, field.frame.height - frame.height)),
-                          cornerRadius: field.cornerRadius,
-                          textShift: CGSize(width: field.textInsets.leading - Metrics.insets.leading,
-                                            height: field.textInsets.top - Metrics.insets.top))
+                          // Faded-in contents are clipped, so the shape starts exactly the source's size.
+                          grow: CGSize(width: source.frame.width - frame.width,
+                                       height: alignedInsets == nil ? heightChange : max(0, heightChange)),
+                          cornerRadius: source.cornerRadius,
+                          textShift: alignedInsets.map { CGSize(width: $0.leading - Metrics.insets.leading,
+                                                                height: $0.top - Metrics.insets.top) } ?? .zero,
+                          fadesIn: alignedInsets == nil)
         // Rounding leaves tiny differences; reacting to them would update forever.
         if let launch, abs(launch.offset.width - next.offset.width) < 0.5,
            abs(launch.offset.height - next.offset.height) < 0.5 { return }
         launch = next
         guard isFirst else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.settleDelay) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.settleDelay + launchDelay) {
             isLaunched = true
             DispatchQueue.main.async {
                 launchSource = nil
@@ -326,6 +343,20 @@ private struct BubbleShape: Shape {
         // A true union: mirroring reverses the hook's direction, and simply adding it would then
         // cut it out of the body where they overlap.
         return path.union(hook)
+    }
+}
+
+/// Clips a launching bubble whose contents fade in to its growing shape; leaves every other bubble
+/// as it is.
+private struct LaunchClip: ViewModifier {
+    let shape: BubbleShape?
+
+    func body(content: Content) -> some View {
+        if let shape {
+            content.mask { shape.fill() }
+        } else {
+            content
+        }
     }
 }
 

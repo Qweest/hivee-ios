@@ -2,12 +2,6 @@
 import SwiftUI
 import UIKit
 
-/// A message just sent from the composer: its text, and the field as it was at that moment.
-struct SendLaunch: Equatable {
-    let text: String
-    let field: ComposerField
-}
-
 /// A connected room's conversation: a UIKit collection view with the bottom bar (composer or
 /// footer) pinned to the keyboard, so the list, the bar and the keyboard move together, including
 /// while the keyboard is dragged away. Each row hosts the SwiftUI `MessageBubble`. Rows are
@@ -212,11 +206,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     }
 
     private func row(_ message: ChatMessage, at index: Int, isRevealed: Bool) -> some View {
-        MessageBubble(message: message, retry: { [weak self] in self?.retry(message) },
+        let launch = launchSource(for: message)
+        return MessageBubble(message: message, retry: { [weak self] in self?.retry(message) },
                       delete: { [weak self] in self?.beginDelete(message) },
                       download: { [weak self] in self?.download(message) },
                       open: { [weak self] in self?.open(message) },
-                      isRevealed: isRevealed, hasTail: endsRun(at: index), launchFrom: launchSource(for: message))
+                      isRevealed: isRevealed, hasTail: endsRun(at: index), launchFrom: launch?.source,
+                      launchDelay: launch?.delay ?? 0)
             .id(message.id)
             .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin)
@@ -291,10 +287,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         index + 1 >= order.count || spacing(before: index + 1) != Metrics.sameSenderSpacing
     }
 
-    private func launchSource(for message: ChatMessage) -> ComposerField? {
-        guard let launch, message.id == order.last, message.isOutgoing, message.itemID == nil,
-              message.text == launch.text else { return nil }
-        return launch.field
+    /// Where a message just sent here starts, and how long it waits: messages sent together leave
+    /// one after another, a pop-in's stagger apart.
+    private func launchSource(for message: ChatMessage) -> (source: LaunchSource, delay: TimeInterval)? {
+        guard let launch, let position = launch.messageIDs.firstIndex(of: message.id), message.itemID == nil else { return nil }
+        return (launch.source, Double(position) * Metrics.revealStagger)
     }
 
     @objc private func closeKeyboard() { view.endEditing(true) }

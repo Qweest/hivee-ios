@@ -7,7 +7,7 @@ import SwiftUI
 struct MessageComposer: View {
     var send: (String) -> Void = { _ in }
     /// Where the field is on screen and how it looks, so a sent message can start from it.
-    var fieldChanged: (ComposerField) -> Void = { _ in }
+    var fieldChanged: (LaunchSource) -> Void = { _ in }
     /// Whether the field is being edited; the room sets it to false to close the keyboard.
     @Binding var isFocused: Bool
     @State private var text = ""
@@ -70,7 +70,8 @@ struct MessageComposer: View {
             }
             .glassShape(id: "field", in: glass, tint: nil, radius: Metrics.cornerRadius)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                fieldChanged(ComposerField(frame: frame, cornerRadius: Metrics.cornerRadius, textInsets: Metrics.textInsets))
+                fieldChanged(LaunchSource(frame: frame, cornerRadius: Metrics.cornerRadius,
+                                          contents: .aligned(insets: Metrics.textInsets)))
             }
     }
 
@@ -109,15 +110,6 @@ private extension View {
             glassEffect(.regular.interactive(), in: .rect(cornerRadius: radius)).glassEffectID(id, in: namespace)
         }
     }
-}
-
-/// The composer's field as a sent message starts from it: where it is on screen, its corner
-/// radius and where its text sits inside it. Reported by the composer from its own metrics, so a
-/// change to the field's look carries over to the message.
-struct ComposerField: Equatable {
-    var frame: CGRect
-    var cornerRadius: CGFloat
-    var textInsets: EdgeInsets
 }
 
 #if DEBUG
