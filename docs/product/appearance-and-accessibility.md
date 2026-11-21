@@ -16,7 +16,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Chat room name | Room name on a glass pill in the center of the header, with a small chevron in a circle; tapping it opens the room's edit sheet |
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
-| Bottom bar pages | Attachments, composer and voice side by side, one at a time, paged by dragging sideways; system page dots below say which is showing |
+| Bottom bar pages | Attachments, composer and voice side by side, one at a time, paged by dragging sideways or tapping the system page dots below; the attachments page has glass Camera, Photos and Files buttons with names, or symbols only when the names don't fit |
 | Message bubbles | Solid rounded bubbles, not glass: your own on the right in the accent color, the other person's on the left in white (dark gray in dark appearance); the last of a quick run from one sender has a small tail at its bottom corner on that sender's side; a failed message is washed with red from the bottom |
 | Dates | “Today”, “Yesterday”, “November 12” or “December 12, 2024” above the first message of each day, on the same slim capsule as “New”, in the phone's own date format |
 | Left room | No composer once the other person has deleted the room; the conversation ends with “Left the room” in gray on a slim, slightly see-through capsule (the other person's bubble color) |

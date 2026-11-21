@@ -21,9 +21,9 @@ enum FooterMode: Int, CaseIterable, Identifiable {
 
 /// The bar's modes side by side, one showing at a time. Dragging sideways anywhere on the bar,
 /// the message field and send button included, pages between them, snapping to each like the
-/// Home Screen's pages. The system's page dots at the bottom say which one is showing; they take
-/// no touches. The room opens on the message composer. Attachments and voice are placeholders for
-/// now.
+/// Home Screen's pages. The system's page dots at the bottom say which one is showing, and tapping
+/// them moves to the next page on that side, as on the Home Screen. The room opens on the message
+/// composer. The attachments page has its buttons; voice is a placeholder for now.
 struct FooterPages<Composer: View>: View {
     @Binding var mode: FooterMode
     @ViewBuilder let composer: Composer
@@ -55,9 +55,10 @@ struct FooterPages<Composer: View>: View {
         .scrollPosition(id: $page)
         .scrollIndicators(.hidden)
         .overlay(alignment: .bottom) {
-            PageDots(count: FooterMode.allCases.count, current: (page ?? mode).rawValue)
+            PageDots(count: FooterMode.allCases.count, current: (page ?? mode).rawValue) { index in
+                if let tapped = FooterMode(rawValue: index) { mode = tapped }
+            }
                 .frame(height: FooterPagesMetrics.dotsHeight)
-                .allowsHitTesting(false)
                 .accessibilityElement()
                 .accessibilityLabel("Bar mode")
                 .accessibilityValue(mode.name)
@@ -78,7 +79,7 @@ struct FooterPages<Composer: View>: View {
     @ViewBuilder
     private func content(for page: FooterMode) -> some View {
         switch page {
-        case .attachments: placeholder("Attachments")
+        case .attachments: AttachmentButtons()
         case .text: composer
         case .voice: placeholder("Voice recording")
         }
@@ -99,23 +100,35 @@ private enum FooterPagesMetrics {
     static let placeholderHeight: CGFloat = 44
 }
 
-/// The system page dots, for show only: touches and VoiceOver are handled by the SwiftUI view
-/// around them.
+/// The system page dots. Tapping them, or scrubbing along them, picks a page the system's way;
+/// VoiceOver is handled by the SwiftUI view around them.
 private struct PageDots: UIViewRepresentable {
     let count: Int
     let current: Int
+    let select: (Int) -> Void
 
     func makeUIView(context: Context) -> UIPageControl {
         let control = UIPageControl()
         control.numberOfPages = count
         control.hidesForSinglePage = false
-        control.isUserInteractionEnabled = false
         control.accessibilityElementsHidden = true
+        control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
         return control
     }
 
     func updateUIView(_ control: UIPageControl, context: Context) {
+        context.coordinator.select = select
         control.currentPage = current
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+
+    final class Coordinator: NSObject {
+        var select: (Int) -> Void
+
+        init(select: @escaping (Int) -> Void) { self.select = select }
+
+        @objc func changed(_ control: UIPageControl) { select(control.currentPage) }
     }
 }
 

@@ -1,0 +1,93 @@
+#if os(iOS)
+import SwiftUI
+
+/// The footer's attachments page: three equal Liquid Glass capsules as tall as the send button,
+/// sharing the row's width, left to right for taking a photo with the camera, choosing from the
+/// photo library, and choosing a file, each with its symbol and name in a smaller weight. When the names don't fit (larger text, narrow screens), the buttons
+/// become circles with just the symbol. They respond to touch like the composer's glass but do
+/// nothing yet.
+struct AttachmentButtons: View {
+    var camera: () -> Void = {}
+    var photos: () -> Void = {}
+    var files: () -> Void = {}
+
+    private enum Metrics {
+        /// The send button's size.
+        static let height: CGFloat = 44
+        static let spacing: CGFloat = 12
+        static let labelPadding: CGFloat = 16
+    }
+
+    var body: some View {
+        GlassGroup(spacing: Metrics.spacing) {
+            ViewThatFits(in: .horizontal) {
+                row(showsTitles: true)
+                row(showsTitles: false)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func row(showsTitles: Bool) -> some View {
+        HStack(spacing: Metrics.spacing) {
+            button("Camera", symbol: "camera", showsTitle: showsTitles, action: camera)
+            button("Photos", symbol: "photo.on.rectangle.angled", showsTitle: showsTitles, action: photos)
+            button("Files", symbol: "document", showsTitle: showsTitles, action: files)
+        }
+    }
+
+    @ViewBuilder
+    private func button(_ title: String, symbol: String, showsTitle: Bool,
+                        action: @escaping () -> Void) -> some View {
+        if showsTitle {
+            Button(action: action) {
+                Label(title, systemImage: symbol)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, Metrics.labelPadding)
+                    // Each takes an equal share of the row, so all three are the same size.
+                    .frame(maxWidth: .infinity, minHeight: Metrics.height)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            Button(action: action) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: Metrics.height, height: Metrics.height)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel(title)
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Attachment buttons") {
+    AttachmentButtons()
+        .padding()
+        .background(BubbleAppearance.color(index: 4, dark: false))
+}
+
+#Preview("Large text") {
+    AttachmentButtons()
+        .padding()
+        .background(BubbleAppearance.color(index: 4, dark: false))
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Dark") {
+    AttachmentButtons()
+        .padding()
+        .background(BubbleAppearance.color(index: 4, dark: true))
+        .preferredColorScheme(.dark)
+}
+#endif
+
+#endif
