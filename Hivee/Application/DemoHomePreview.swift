@@ -4,7 +4,9 @@ import SwiftUI
 /// Session-only rooms for previews, with the real Home and room navigation. No engine or
 /// persistence: invite links are made up after a short delay (or fail when asked to), a made-up
 /// partner joins a few seconds after a link appears and replies to each message, and a message
-/// containing "fail" fails to send. Each reply counts as unread until it is seen in the room.
+/// containing "fail" fails to send. Picked files upload after a moment (a name containing "fail"
+/// fails) and the partner answers each with a file of their own, which downloads after a moment
+/// when tapped. Each reply counts as unread until it is seen in the room.
 /// With `unread`, a few rooms start with unread messages.
 struct DemoHomePreview: View {
     @StateObject private var rooms: RoomBubbleStore
@@ -36,7 +38,11 @@ struct DemoHomePreview: View {
         MessageActions(send: { text in send(text, in: id) },
                        retry: { message in
                            chatRooms.updateConversation(id) { $0.remove(message.id) }
-                           send(message.text, in: id)
+                           if let file = message.file {
+                               sendFile(name: file.name, size: file.size, in: id)
+                           } else {
+                               send(message.text, in: id)
+                           }
                        },
                        delete: { message in
                            chatRooms.updateConversation(id) {
@@ -46,7 +52,39 @@ struct DemoHomePreview: View {
                        },
                        seen: { messages in
                            chatRooms.setUnread(chatRooms.unreadCount(for: id) - messages.count, for: id)
+                       },
+                       sendFiles: { files in files.forEach { sendFile(name: $0.name, size: $0.size, in: id) } },
+                       download: { message in
+                           chatRooms.updateConversation(id) { $0.setFileState(.downloading, of: message.id) }
+                           Task {
+                               try? await Task.sleep(for: .seconds(1.5))
+                               chatRooms.updateConversation(id) { $0.setFileState(.ready, of: message.id) }
+                           }
                        })
+    }
+
+    private func sendFile(name: String, size: Int64, in id: UUID) {
+        let message = ChatMessage.local(file: FileAttachment(name: name, size: size, state: .uploading))
+        chatRooms.updateConversation(id) { $0.append(message) }
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !name.localizedCaseInsensitiveContains("fail") else {
+                chatRooms.updateConversation(id) { $0.markFailed(message.id) }
+                return
+            }
+            let itemID = Int64.random(in: 1...Int64.max / 2)
+            chatRooms.updateConversation(id) {
+                $0.resolve(message.id, with: .stored(itemID: itemID, isOutgoing: true, text: "", date: message.date,
+                                                     file: FileAttachment(fileID: itemID, name: name, size: size, state: .ready)))
+            }
+            try? await Task.sleep(for: .seconds(1.5))
+            chatRooms.updateConversation(id) {
+                $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "", date: .now,
+                                  file: FileAttachment(fileID: itemID + 1, name: "Reply to \(name)", size: size / 2 + 1,
+                                                       state: .offered))])
+            }
+            chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
+        }
     }
 
     private func send(_ text: String, in id: UUID) {
@@ -90,8 +128,8 @@ struct DemoHomePreview: View {
     }
 }
 
-/// Made-up conversations for previews: alternating senders, short and wrapping messages, and
-/// the last one failed.
+/// Made-up conversations for previews: alternating senders, short and wrapping messages, a
+/// file each way (one sent, one waiting to be downloaded), and the last one failed.
 enum DemoMessages {
     private static let lines = [
         "Hey! Is this the room?", "Yes, welcome 👋", "It's just us two in here",
@@ -101,6 +139,12 @@ enum DemoMessages {
         "Same place 😄", "Perfect",
     ]
     private static let failedLine = "This one didn't go through"
+    /// Lines shown as files instead, by position: a file sent here, and one from the other person
+    /// not downloaded yet.
+    private static let files: [Int: FileAttachment] = [
+        5: FileAttachment(fileID: 5, name: "Weekend at the lake.zip", size: 48_200_000, state: .ready),
+        7: FileAttachment(fileID: 7, name: "Thursday menu.pdf", size: 312_000, state: .offered),
+    ]
 
     /// A conversation ending `endingDaysAgo` days before today, spread back over several days so
     /// the date pills show each kind of day: the latest few messages today, a few yesterday, a few
@@ -112,9 +156,10 @@ enum DemoMessages {
         return (0..<count).map { index in
             let isLast = index == count - 1 && count > 1
             let day = calendar.date(byAdding: .day, value: -(endingDaysAgo + daysAgo(count - 1 - index)), to: today) ?? today
+            let file = isLast ? nil : files[index]
             return .stored(itemID: Int64(index), isOutgoing: isLast || index % 3 != 1,
-                           text: isLast ? failedLine : lines[index % lines.count],
-                           date: day.addingTimeInterval(9 * 3600 + time(index)), isFailed: isLast)
+                           text: isLast || file != nil ? (isLast ? failedLine : "") : lines[index % lines.count],
+                           date: day.addingTimeInterval(9 * 3600 + time(index)), isFailed: isLast, file: file)
         }
     }
 

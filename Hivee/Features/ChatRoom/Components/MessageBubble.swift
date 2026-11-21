@@ -362,7 +362,11 @@ private struct BubblesPreview: View {
             MessageBubble(message: .stored(itemID: 7, isOutgoing: false, text: "", date: previewDate,
                                            file: FileAttachment(fileID: 3, name: "Photos from the weekend with a long name.zip", size: 640_000_000, state: .offered)), hasTail: false)
             MessageBubble(message: .stored(itemID: 8, isOutgoing: false, text: "", date: previewDate,
-                                           file: FileAttachment(fileID: 4, name: "notes.txt", size: 1_200, state: .downloading)))
+                                           file: FileAttachment(fileID: 4, name: "notes.txt", size: 1_200, state: .downloading)), hasTail: false)
+            MessageBubble(message: .stored(itemID: 9, isOutgoing: false, text: "", date: previewDate,
+                                           file: FileAttachment(fileID: 5, name: "Old invoice.pdf", size: 96_000, state: .unavailable)))
+            MessageBubble(message: .stored(itemID: 10, isOutgoing: true, text: "", date: previewDate, isFailed: true,
+                                           file: FileAttachment(fileID: 6, name: "Slides.key", size: 18_500_000, state: .ready)))
         }
         .padding(12)
         .frame(maxHeight: .infinity)
