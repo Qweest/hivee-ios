@@ -26,6 +26,8 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     var delete: (ChatMessage) -> Void = { _ in }
     /// Downloads a file the other person sent.
     var download: (ChatMessage) -> Void = { _ in }
+    /// Opens a file that is on this device.
+    var open: (ChatMessage) -> Void = { _ in }
     /// Messages from the other person seen for the first time, as they pop in.
     var seen: ([ChatMessage]) -> Void = { _ in }
     var launch: SendLaunch?
@@ -38,7 +40,7 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: MessageCollectionController, context: Context) {
         controller.update(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount,
                           hasLeft: hasLeft, launch: launch,
-                          retry: retry, delete: delete, download: download, seen: seen, bar: AnyView(bar),
+                          retry: retry, delete: delete, download: download, open: open, seen: seen, bar: AnyView(bar),
                           reduceMotion: context.environment.accessibilityReduceMotion,
                           textSize: context.environment.dynamicTypeSize)
     }
@@ -55,6 +57,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var retry: (ChatMessage) -> Void = { _ in }
     private var delete: (ChatMessage) -> Void = { _ in }
     private var download: (ChatMessage) -> Void = { _ in }
+    private var open: (ChatMessage) -> Void = { _ in }
     private var seen: ([ChatMessage]) -> Void = { _ in }
     private var reduceMotion = false
     /// Messages from the other person not seen yet: unread when the room opened, or arrived live.
@@ -212,6 +215,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         MessageBubble(message: message, retry: { [weak self] in self?.retry(message) },
                       delete: { [weak self] in self?.beginDelete(message) },
                       download: { [weak self] in self?.download(message) },
+                      open: { [weak self] in self?.open(message) },
                       isRevealed: isRevealed, hasTail: endsRun(at: index), launchFrom: launchSource(for: message))
             .id(message.id)
             .padding(.top, spacing(before: index))
@@ -316,12 +320,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     func update(messages list: [ChatMessage], newMessageCount: Int, unreadCount: Int, hasLeft: Bool, launch: SendLaunch?,
                 retry: @escaping (ChatMessage) -> Void, delete: @escaping (ChatMessage) -> Void,
-                download: @escaping (ChatMessage) -> Void, seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool,
+                download: @escaping (ChatMessage) -> Void, open: @escaping (ChatMessage) -> Void, seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool,
                 textSize: DynamicTypeSize) {
         self.launch = launch
         self.retry = retry
         self.delete = delete
         self.download = download
+        self.open = open
         self.seen = seen
         self.reduceMotion = reduceMotion
         if self.textSize != textSize {

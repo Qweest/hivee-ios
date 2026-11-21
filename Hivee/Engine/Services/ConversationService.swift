@@ -265,6 +265,9 @@ final class ConversationService: ObservableObject {
                 date: message.date, isFailed: message.isFailed, file: message.file.map(attachment))
     }
 
+    /// The engine's files folder, looked up once: finding it also creates the engine's folders.
+    private static let filesFolder = try? EngineStorage().files
+
     private static func attachment(_ file: EngineFile) -> FileAttachment {
         let state: FileAttachment.State = switch file.status {
         case .uploading: .uploading
@@ -273,7 +276,8 @@ final class ConversationService: ObservableObject {
         case .downloading: .downloading
         case .unavailable: .unavailable
         }
-        return FileAttachment(fileID: file.fileID, name: file.name, size: file.size, path: file.path, state: state)
+        let url = file.path.flatMap { path in filesFolder?.appending(path: path) }
+        return FileAttachment(fileID: file.fileID, name: file.name, size: file.size, path: file.path, url: url, state: state)
     }
 }
 #endif

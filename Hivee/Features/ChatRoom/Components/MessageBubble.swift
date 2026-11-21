@@ -9,8 +9,9 @@ import UIKit
 /// Long-pressing opens the native menu: Copy (text only), Retry for a failed message, and Delete.
 ///
 /// A file message shows the file instead of text: a document symbol, or a spinner while it uploads
-/// or downloads, beside its name and, below it in smaller gray text, its size. Tapping a file from
-/// the other person that is not downloaded yet downloads it.
+/// or downloads, beside its name and, below it in smaller gray text, its size. A file from the other
+/// person that is not downloaded yet shows a download arrow instead, and tapping it downloads it.
+/// Tapping a file that is on this device opens it, and its long-press menu can share it.
 ///
 /// A message just sent from the composer starts as the field: on its first frame it is drawn over
 /// the field, at the field's size, then rises into its own place on the shared spring, moving
@@ -21,6 +22,7 @@ struct MessageBubble: View {
     var retry: () -> Void = {}
     var delete: () -> Void = {}
     var download: () -> Void = {}
+    var open: () -> Void = {}
     /// The composer field's frame on screen, while waiting to start from it.
     @State private var launchSource: ComposerField?
     /// How far the bubble starts from its place, and how much bigger its shape starts.
@@ -38,12 +40,13 @@ struct MessageBubble: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
-         download: @escaping () -> Void = {}, isRevealed: Bool = true, hasTail: Bool = true,
-         launchFrom field: ComposerField? = nil) {
+         download: @escaping () -> Void = {}, open: @escaping () -> Void = {}, isRevealed: Bool = true,
+         hasTail: Bool = true, launchFrom field: ComposerField? = nil) {
         self.message = message
         self.retry = retry
         self.delete = delete
         self.download = download
+        self.open = open
         _launchSource = State(initialValue: field)
         self.isRevealed = isRevealed
         self.hasTail = hasTail
@@ -127,10 +130,20 @@ struct MessageBubble: View {
             .animation(Motion.spring(reduceMotion: reduceMotion), value: isRevealed)
             .contentShape(.contextMenuPreview, shape)
             .contentShape(.interaction, shape)
-            .onTapGesture { if message.file?.state == .offered { download() } }
+            .onTapGesture {
+                guard let file = message.file else { return }
+                if file.state == .offered {
+                    download()
+                } else if file.canOpen {
+                    open()
+                }
+            }
             .contextMenu {
                 if message.file == nil {
                     Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
+                }
+                if let file = message.file, file.canOpen, let url = file.url {
+                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
                 }
                 if message.isFailed {
                     Button("Retry", systemImage: "arrow.clockwise", action: retry)
@@ -140,8 +153,9 @@ struct MessageBubble: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(message.isOutgoing ? "You: \(spokenContent)" : spokenContent)
             .accessibilityValue(message.isFailed ? "Not sent" : fileStateDescription)
-            .accessibilityAddTraits(message.file?.state == .offered ? .isButton : [])
-            .accessibilityHint(message.file?.state == .offered ? "Downloads the file" : "")
+            .accessibilityAddTraits(message.file?.state == .offered || message.file?.canOpen == true ? .isButton : [])
+            .accessibilityHint(message.file?.state == .offered ? "Downloads the file"
+                               : message.file?.canOpen == true ? "Opens the file" : "")
     }
 
     @ViewBuilder
@@ -206,13 +220,18 @@ struct MessageBubble: View {
     }
 }
 
-/// A file in a bubble: its symbol, or a spinner while it moves, beside its name and size. When it
-/// finishes moving the symbol grows back in on the shared spring (a fade with Reduce Motion).
+/// A file in a bubble: a download arrow while it waits to be downloaded, a spinner while it moves,
+/// and a document symbol once it is here (or sent), beside its name and size. Each change grows the
+/// new symbol in on the shared spring (a fade with Reduce Motion).
 private struct FileRow: View {
     let file: FileAttachment
     let isOutgoing: Bool
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 32
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var symbol: String {
+        file.state == .offered ? "arrow.down.circle.fill" : "document.circle.fill"
+    }
 
     static func sizeText(_ size: Int64) -> String {
         size.formatted(.byteCount(style: .file))
@@ -226,15 +245,16 @@ private struct FileRow: View {
                         .tint(isOutgoing ? .white : nil)
                         .transition(.opacity)
                 } else {
-                    Image(systemName: "document.circle.fill")
+                    Image(systemName: symbol)
                         .resizable()
                         .scaledToFit()
                         .symbolRenderingMode(.hierarchical)
+                        .id(symbol)
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
                 }
             }
             .frame(width: iconSize, height: iconSize)
-            .animation(Motion.spring(reduceMotion: reduceMotion), value: file.isTransferring)
+            .animation(Motion.spring(reduceMotion: reduceMotion), value: file.state)
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.name)
                     .lineLimit(2)

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import QuickLook
 import UniformTypeIdentifiers
 
 /// A room opened from Home: its invite as a QR code with a share button, a spinner while the
@@ -31,6 +32,8 @@ struct ChatRoomView: View {
     @State private var isPickingFiles = false
     /// Some picked files were left out for being too large.
     @State private var dropsLargeFiles = false
+    /// The file open in Quick Look.
+    @State private var openFile: URL?
     /// The bottom edge of the screen, in window coordinates: the bar comes from below it.
     @State private var screenBottom: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -41,7 +44,8 @@ struct ChatRoomView: View {
             if isConnected {
                 MessageCollection(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount,
                                   hasLeft: state == .left,
-                                  retry: actions.retry, delete: actions.delete, download: actions.download, seen: actions.seen,
+                                  retry: actions.retry, delete: actions.delete, download: actions.download,
+                                  open: { message in open(message) }, seen: actions.seen,
                                   launch: sendLaunch,
                                   bar: Footer(isShown: state == .ready, screenBottom: screenBottom) { bar })
                     .ignoresSafeArea()
@@ -87,6 +91,8 @@ struct ChatRoomView: View {
                 .modifier(EditTransition(namespace: editTransition, sourceID: Self.editSourceID))
         }
         .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.paletteIndex)
+        // The room's other files on this device come along, to swipe between them.
+        .quickLookPreview($openFile, in: openableFiles)
         .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             let picked = Self.files(from: urls)
@@ -137,6 +143,18 @@ struct ChatRoomView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sendLaunch = nil }
         }
         actions.send(text)
+    }
+
+    /// The room's files that can be opened, oldest first.
+    private var openableFiles: [URL] {
+        messages.compactMap { $0.file?.canOpen == true ? $0.file?.url : nil }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Opens a file in Quick Look, if its copy is still on this device.
+    private func open(_ message: ChatMessage) {
+        guard let url = message.file?.url, FileManager.default.fileExists(atPath: url.path) else { return }
+        openFile = url
     }
 
     /// At most this many files are sent from one pick; any beyond them are left out silently.

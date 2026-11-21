@@ -21,10 +21,15 @@ struct FileAttachment: Equatable, Sendable {
     let size: Int64
     /// Its name in the engine's files folder, once there is a copy on this device.
     var path: String?
+    /// Where the copy on this device is, for opening and sharing it.
+    var url: URL?
     var state: State
 
     /// Shows a spinner instead of its symbol.
     var isTransferring: Bool { state == .uploading || state == .downloading }
+
+    /// Can be opened: its copy on this device is complete.
+    var canOpen: Bool { state == .ready && url != nil }
 }
 
 /// A message as the room shows it.
