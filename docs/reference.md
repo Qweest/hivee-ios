@@ -174,7 +174,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Bar hidden | 0.4 scale about its bottom center, below the screen's bottom edge |
 | Bar pages | attachments, composer (opening page), voice; each the bar's full width with 12 side padding, paged |
 | Bar padding | 16 above the pages, 26 below them for the page dots |
-| Page dots | system page control, 3 pages; tapping or scrubbing changes the page; VoiceOver adjustable |
+| Page dots | system page control, 3 pages, as wide as its dots and 26 tall; tapping or scrubbing changes the page; VoiceOver adjustable |
 | Attachment buttons | Camera (`camera`), Gallery (`photo.on.rectangle.angled`), Files (`document`); interactive glass capsules 44 tall with symbol and name, equal widths filling the row (12 apart), at least 16 side padding, subheadline semibold; when they don't fit, 44 circles with the symbol only; Files opens the system file picker (any type, multiple), the others do nothing yet |
 | File bubble row | `document.circle.fill` (`arrow.down.circle.fill` while not downloaded), hierarchical, 32 (scales with text) or a spinner in its place; 10 to the name (up to 2 lines, truncated in the middle) over the size (caption, 70% opacity, system file byte count); each new symbol comes in with scale 0.3 → 1 and fade on the shared spring; opened files show in Quick Look with the room's other openable files, oldest first; Share (`square.and.arrow.up`) in the long-press menu |
 | Voice placeholder | secondary body text, at least 44 tall, bottom-aligned with the composer |

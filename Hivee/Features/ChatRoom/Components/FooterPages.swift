@@ -133,6 +133,13 @@ private struct PageDots: UIViewRepresentable {
         control.currentPage = current
     }
 
+    /// As wide as the dots themselves, so only they respond to touch and the rest of the strip
+    /// under the bar doesn't change pages.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView control: UIPageControl, context: Context) -> CGSize? {
+        CGSize(width: control.intrinsicContentSize.width,
+               height: proposal.height ?? control.intrinsicContentSize.height)
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator(select: select) }
 
     final class Coordinator: NSObject {
