@@ -36,7 +36,7 @@ struct MediaContent: View {
         self.media = media
         self.download = download
         // A photo already loaded shows at once, so a row recreated while scrolling never blinks.
-        _image = State(initialValue: file.url.flatMap { PhotoCache.shared.image(at: $0) })
+        _image = State(initialValue: PhotoCache.shared.image(for: file))
         _preview = State(initialValue: UIImage(data: media.preview))
     }
 
@@ -83,22 +83,31 @@ struct MediaContent: View {
 
     /// Loads the photo off the main thread, at the size it is shown, once it is on this device.
     private func loadImage() async {
-        guard image == nil, file.canOpen, let url = file.url else { return }
+        guard image == nil, file.canOpen else { return }
         let pixels = Int(max(Metrics.maxWidth, Metrics.maxHeight) * displayScale)
-        image = await PhotoCache.shared.load(url, maxPixelSize: pixels)
+        image = await PhotoCache.shared.load(file, maxPixelSize: pixels)
     }
 }
 
 /// Photos decoded at the size they are shown, kept while memory allows, so scrolling back to one
-/// shows it at once.
+/// shows it at once. Each is kept under its engine file id as well as its place: the engine reuses
+/// a deleted file's name for a later file of the same name, which must not show the old picture.
+/// A photo only on screen so far has no id, but its place is a folder of its own.
 final class PhotoCache: @unchecked Sendable {
     static let shared = PhotoCache()
-    private let images = NSCache<NSURL, UIImage>()
+    private let images = NSCache<NSString, UIImage>()
 
-    func image(at url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
+    private static func key(_ file: FileAttachment) -> NSString? {
+        file.url.map { "\(file.fileID.map(String.init) ?? "local")|\($0.path)" as NSString }
+    }
 
-    func load(_ url: URL, maxPixelSize: Int) async -> UIImage? {
-        if let cached = image(at: url) { return cached }
+    func image(for file: FileAttachment) -> UIImage? {
+        Self.key(file).flatMap { images.object(forKey: $0) }
+    }
+
+    func load(_ file: FileAttachment, maxPixelSize: Int) async -> UIImage? {
+        guard let url = file.url, let key = Self.key(file) else { return nil }
+        if let cached = images.object(forKey: key) { return cached }
         let loaded = await Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -108,7 +117,7 @@ final class PhotoCache: @unchecked Sendable {
                   ] as CFDictionary) else { return nil }
             return UIImage(cgImage: image)
         }.value
-        if let loaded { images.setObject(loaded, forKey: url as NSURL) }
+        if let loaded { images.setObject(loaded, forKey: key) }
         return loaded
     }
 }

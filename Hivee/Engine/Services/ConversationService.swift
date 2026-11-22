@@ -173,8 +173,9 @@ final class ConversationService: ObservableObject {
     /// Optimistic: each file shows at once, ready, while it uploads. The files are copied into the engine's
     /// files folder off the main thread (the picker's copies are only readable briefly, and may be
     /// large), then sent together, one message each. A file that can't be copied, or a send the
-    /// engine refuses, marks its messages failed. A message being replaced (a retried file) is
-    /// deleted once the copies exist, since deleting it deletes the file it was copied from.
+    /// engine refuses, marks its messages failed. Each copy's place is kept on its message, so a
+    /// failed file can be retried from it. A message being replaced (a retried file) is deleted
+    /// once the copies exist, since deleting it deletes the file it was copied from.
     @discardableResult
     private func send(_ files: [PickedFile], in id: UUID, replacing old: ChatMessage? = nil) -> [String] {
         guard !files.isEmpty, let contact = rooms.contact(for: id) else { return [] }
@@ -186,8 +187,18 @@ final class ConversationService: ObservableObject {
             let copies = await Task.detached { files.map(Self.copyIntoFilesFolder) }.value
             if let old { delete(old, in: id) }
             let sent = zip(messages, copies).compactMap { message, path in path.map { (message, $0) } }
-            for (message, path) in zip(messages, copies) where path == nil {
-                store.updateConversation(id) { $0.markFailed(message.id) }
+            let folder = Self.filesFolder
+            store.updateConversation(id) { conversation in
+                for (message, path) in zip(messages, copies) {
+                    if let path {
+                        conversation.updateFile(of: message.id) { file in
+                            file.path = path
+                            file.url = folder?.appending(path: path)
+                        }
+                    } else {
+                        conversation.markFailed(message.id)
+                    }
+                }
             }
             guard !sent.isEmpty else { return }
             do {
@@ -197,6 +208,8 @@ final class ConversationService: ObservableObject {
                     for ((message, _), stored) in zip(sent, stored) {
                         conversation.resolve(message.id, with: Self.chatMessage(stored))
                     }
+                    // Any the engine didn't store failed.
+                    sent.dropFirst(stored.count).forEach { conversation.markFailed($0.0.id) }
                 }
             } catch {
                 store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.0.id) } }
@@ -208,7 +221,7 @@ final class ConversationService: ObservableObject {
     /// Sends the failed file again from this device's copy, then removes the failed message.
     /// The copy is duplicated first: deleting the failed message deletes the file it points to.
     private func retry(_ file: FileAttachment, of message: ChatMessage, in id: UUID) {
-        guard let path = file.path, let folder = try? EngineStorage().files else {
+        guard let path = file.path, let folder = Self.filesFolder else {
             delete(message, in: id)
             return
         }
@@ -257,6 +270,7 @@ final class ConversationService: ObservableObject {
                         for (photo, stored) in zip(sent, stored) {
                             conversation.resolve(photo.message.id, with: Self.chatMessage(stored))
                         }
+                        sent.dropFirst(stored.count).forEach { conversation.markFailed($0.message.id) }
                     }
                 } catch {
                     store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.message.id) } }
@@ -275,13 +289,18 @@ final class ConversationService: ObservableObject {
     }()
 
     /// Starts downloading the room's media small enough to download on its own, as it arrives or
-    /// is loaded. Each starts once: asking marks it downloading.
+    /// is loaded. Each is asked for once while the app runs: one the engine refuses (expired or
+    /// cancelled) is offered again and waits for a tap, rather than being asked for on every event.
     private func downloadSmallMedia(in id: UUID) {
         guard let messages = store.conversations[id]?.messages else { return }
         for message in messages where message.file?.downloadsOnItsOwn == true {
+            guard let fileID = message.file?.fileID, autoDownloaded.insert(fileID).inserted else { continue }
             download(message, in: id)
         }
     }
+
+    /// Files already asked for on their own.
+    private var autoDownloaded = Set<Int64>()
 
     /// Optimistic: the file shows as downloading at once; the engine downloads it when its link
     /// arrives. If the engine refuses, it is offered again.
@@ -318,10 +337,19 @@ final class ConversationService: ObservableObject {
         }
     }
 
-    /// Optimistic: the message goes at once and comes back if the engine refuses.
+    /// Optimistic: the message goes at once and comes back if the engine refuses. A failed file
+    /// the engine never stored has only this app's copy, which goes with it.
     private func delete(_ message: ChatMessage, in id: UUID) {
         var removed: (message: ChatMessage, index: Int)?
         store.updateConversation(id) { removed = $0.remove(message.id) }
+        if let removed, removed.message.itemID == nil, removed.message.isFailed,
+           let path = removed.message.file?.path, let folder = Self.filesFolder {
+            let url = folder.appending(path: path)
+            Task.detached(priority: .utility) {
+                try? FileManager.default.removeItem(at: url)
+                EngineStorage.removeEmptyFileFolders()
+            }
+        }
         guard let removed, let itemID = removed.message.itemID, let contact = rooms.contact(for: id) else { return }
         Task {
             do {
@@ -341,8 +369,16 @@ final class ConversationService: ObservableObject {
                 file: message.file.map { attachment($0, media: message.media) })
     }
 
-    /// The engine's files folder, looked up once: finding it also creates the engine's folders.
-    private static let filesFolder = try? EngineStorage().files
+    /// The engine's files folder. Finding it also creates the engine's folders, which can fail
+    /// (before the device is first unlocked, say), so only a folder found is kept; a failure is
+    /// tried again next time.
+    private static var filesFolder: URL? {
+        if let foundFilesFolder { return foundFilesFolder }
+        foundFilesFolder = try? EngineStorage().files
+        return foundFilesFolder
+    }
+
+    private static var foundFilesFolder: URL?
 
     private static func attachment(_ file: EngineFile, media: EngineMedia?) -> FileAttachment {
         let state: FileAttachment.State = switch file.status {

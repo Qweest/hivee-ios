@@ -159,6 +159,12 @@ struct Conversation: Equatable, Sendable {
         messages[index].isFailed = true
     }
 
+    /// Changes the file of the message with the given id, if it has one.
+    mutating func updateFile(of id: String, _ change: (inout FileAttachment) -> Void) {
+        guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].file != nil else { return }
+        change(&messages[index].file!)
+    }
+
     /// Sets the file state of the message with the given id, if it has a file.
     mutating func setFileState(_ state: FileAttachment.State, of id: String) {
         guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].file != nil else { return }
