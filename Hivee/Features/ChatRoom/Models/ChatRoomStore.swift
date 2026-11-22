@@ -50,6 +50,9 @@ struct MessageActions {
     /// Sends photos picked from the library, already compressed, one message each, and returns
     /// their ids on screen.
     var sendPhotos: ([PickedPhoto]) -> [String] = { _ in [] }
+    /// Sends videos picked from the library, already compressed, one message each, and returns
+    /// their ids on screen.
+    var sendVideos: ([PickedVideo]) -> [String] = { _ in [] }
 }
 
 /// A file picked to send: where the picker left it, with its name and size. The picker's location
@@ -66,6 +69,17 @@ struct PickedPhoto: Equatable, Sendable {
     let data: Data
     let preview: Data
     let aspectRatio: Double
+}
+
+/// A video picked to send, compressed for sending: where the compressed copy is, a frame from it
+/// as its preview, its proportions and its length in whole seconds. The copy is the sender's to
+/// remove once sent, when it is temporary.
+struct PickedVideo: Equatable, Sendable {
+    let url: URL
+    let preview: Data
+    let aspectRatio: Double
+    let duration: Int
+    var isTemporary = true
 }
 
 /// Presentation state shared by the chat room screens. The running app's room service and the

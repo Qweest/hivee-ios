@@ -1,14 +1,16 @@
 #if os(iOS)
+import AVFoundation
 import ImageIO
 import SwiftUI
 import UIKit
 
-/// A photo inside its bubble, inset by a thin rim of the bubble's color, its corners following the
+/// A photo or video inside its bubble, inset by a thin rim of the bubble's color, its corners following the
 /// bubble's at the same distance; the tail is the bubble's own. Its size comes from the photo's
 /// proportions from the first frame, so nothing moves as it loads: until the photo
-/// is on this device the blurred preview from the message shows, and the photo fades in over it.
-/// A photo that is not on this device yet has the media status control in the middle: a download
-/// button for a large photo, or the spinner while it downloads.
+/// is on this device the blurred preview from the message shows, and the photo (a video's first
+/// frame) fades in over it. One that is not on this device yet has the media status control in the
+/// middle: a download button when it is large, or the spinner while it downloads; a video on this
+/// device has a play symbol there.
 struct MediaContent: View {
     let file: FileAttachment
     let media: FileAttachment.Media
@@ -77,7 +79,8 @@ struct MediaContent: View {
         switch file.state {
         case .offered: .download(size: file.size)
         case .downloading: .loading
-        case .ready, .unavailable: nil
+        case .ready: media.kind == .video ? .play : nil
+        case .unavailable: nil
         }
     }
 
@@ -85,11 +88,11 @@ struct MediaContent: View {
     private func loadImage() async {
         guard image == nil, file.canOpen else { return }
         let pixels = Int(max(Metrics.maxWidth, Metrics.maxHeight) * displayScale)
-        image = await PhotoCache.shared.load(file, maxPixelSize: pixels)
+        image = await PhotoCache.shared.load(file, maxPixelSize: pixels, isVideo: media.kind == .video)
     }
 }
 
-/// Photos decoded at the size they are shown, kept while memory allows, so scrolling back to one
+/// Photos and videos' first frames decoded at the size they are shown, kept while memory allows, so scrolling back to one
 /// shows it at once. Each is kept under its engine file id as well as its place: the engine reuses
 /// a deleted file's name for a later file of the same name, which must not show the old picture.
 /// A photo only on screen so far has no id, but its place is a folder of its own.
@@ -105,9 +108,13 @@ final class PhotoCache: @unchecked Sendable {
         Self.key(file).flatMap { images.object(forKey: $0) }
     }
 
-    func load(_ file: FileAttachment, maxPixelSize: Int) async -> UIImage? {
+    func load(_ file: FileAttachment, maxPixelSize: Int, isVideo: Bool = false) async -> UIImage? {
         guard let url = file.url, let key = Self.key(file) else { return nil }
         if let cached = images.object(forKey: key) { return cached }
+        if isVideo, let frame = await Self.firstFrame(of: url, maxPixelSize: maxPixelSize) {
+            images.setObject(frame, forKey: key)
+            return frame
+        }
         let loaded = await Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -119,6 +126,14 @@ final class PhotoCache: @unchecked Sendable {
         }.value
         if let loaded { images.setObject(loaded, forKey: key) }
         return loaded
+    }
+
+    /// A video's first frame, upright; nil if it can't be read.
+    private static func firstFrame(of url: URL, maxPixelSize: Int) async -> UIImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: maxPixelSize, height: maxPixelSize)
+        return (try? await generator.image(at: .zero)).map { UIImage(cgImage: $0.image) }
     }
 }
 #endif

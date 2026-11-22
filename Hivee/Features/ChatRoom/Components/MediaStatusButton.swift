@@ -1,14 +1,16 @@
 #if os(iOS)
 import SwiftUI
 
-/// The round glass control in the middle of a photo that is not on this device yet: one glass
-/// circle that stays in place while its contents change. Waiting to be downloaded, it holds a
-/// download arrow, and tapping it downloads the photo (VoiceOver also reads its size); while the
-/// photo downloads, the arrow fades into a spinner and the circle no longer responds.
+/// The round glass control in the middle of a photo or video: one glass circle that stays in place
+/// while its contents change. Waiting to be downloaded, it holds a download arrow, and tapping it
+/// downloads it (VoiceOver also reads its size); while it downloads, the arrow fades into a
+/// spinner and the circle no longer responds. A video on this device shows a play symbol, which
+/// leaves taps to the message, so tapping anywhere on it opens it.
 struct MediaStatusButton: View {
     enum Status: Equatable {
         case download(size: Int64)
         case loading
+        case play
     }
 
     let status: Status
@@ -31,6 +33,13 @@ struct MediaStatusButton: View {
                     ProgressView()
                         .tint(.primary)
                         .transition(.opacity)
+                case .play:
+                    Image(systemName: "play.fill")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        // The triangle's weight sits left of its frame's center.
+                        .offset(x: 2)
+                        .transition(.opacity)
                 }
             }
             .frame(width: Self.diameter, height: Self.diameter)
@@ -38,11 +47,15 @@ struct MediaStatusButton: View {
             .animation(Motion.gentle(reduceMotion: reduceMotion), value: status)
         }
         .buttonStyle(.plain)
-        // Not disabled, which would dim the spinner; it simply stops taking taps.
-        .allowsHitTesting(status != .loading)
+        // Not disabled, which would dim the spinner and the play symbol; it simply stops taking taps.
+        .allowsHitTesting(isDownload)
         .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel(status == .loading ? "Downloading" : "Download")
+        .accessibilityLabel(status == .loading ? "Downloading" : status == .play ? "Play" : "Download")
         .accessibilityValue(sizeText)
+    }
+
+    private var isDownload: Bool {
+        if case .download = status { true } else { false }
     }
 
     private var sizeText: String {
@@ -63,6 +76,12 @@ private struct MediaStatusButtonPreview: View {
 }
 
 #Preview("Media status") { MediaStatusButtonPreview() }
+#Preview("Play") {
+    MediaStatusButton(status: .play)
+        .frame(width: 240, height: 180)
+        .background(LinearGradient(colors: [.orange, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(.rect(cornerRadius: 18))
+}
 #Preview("Dark") { MediaStatusButtonPreview().preferredColorScheme(.dark) }
 #Preview("Large text") { MediaStatusButtonPreview().environment(\.dynamicTypeSize, .accessibility3) }
 #endif

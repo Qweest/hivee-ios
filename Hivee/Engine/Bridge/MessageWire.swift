@@ -30,11 +30,14 @@ nonisolated struct EngineFile: Equatable, Sendable {
 /// A photo or video sent as media: shown from a small preview carried in the message itself, while
 /// the full file goes through the file servers like any file.
 nonisolated struct EngineMedia: Equatable, Sendable {
-    enum Kind: Equatable, Sendable { case photo }
+    enum Kind: Equatable, Sendable { case photo, video }
 
     let kind: Kind
-    /// The preview's image bytes (JPEG or PNG), decoded from the message's data URI.
+    /// The preview's image bytes (JPEG or PNG), decoded from the message's data URI. For a video,
+    /// a frame from it.
     let preview: Data
+    /// A video's length in whole seconds; nil for a photo.
+    var duration: Int? = nil
 }
 
 /// A text, file or media message as far as rooms need it.
@@ -89,10 +92,23 @@ nonisolated enum MessageWire {
     /// Sends photos already in the engine's files folder, one message each, in one command. Each
     /// carries its preview inline as a data URI, so it shows before the photo downloads.
     static func sendPhotosCommand(contactID: Int64, photos: [(path: String, preview: Data)]) throws -> String {
-        let messages: [Object] = photos.map { photo in
-            ["fileSource": ["filePath": photo.path],
-             "msgContent": ["type": "image", "text": "", "image": previewPrefix + photo.preview.base64EncodedString()],
-             "mentions": [String: Int64]()]
+        try sendMediaCommand(contactID: contactID, messages: photos.map { photo in
+            (photo.path, ["type": "image", "text": "", "image": previewPrefix + photo.preview.base64EncodedString()])
+        })
+    }
+
+    /// Sends videos already in the engine's files folder, like photos, each with a frame as its
+    /// preview and its length in whole seconds.
+    static func sendVideosCommand(contactID: Int64, videos: [(path: String, preview: Data, duration: Int)]) throws -> String {
+        try sendMediaCommand(contactID: contactID, messages: videos.map { video in
+            (video.path, ["type": "video", "text": "", "image": previewPrefix + video.preview.base64EncodedString(),
+                          "duration": video.duration])
+        })
+    }
+
+    private static func sendMediaCommand(contactID: Int64, messages: [(path: String, content: Object)]) throws -> String {
+        let messages: [Object] = messages.map { message in
+            ["fileSource": ["filePath": message.path], "msgContent": message.content, "mentions": [String: Int64]()]
         }
         let json = try JSONSerialization.data(withJSONObject: messages, options: [.sortedKeys])
         return "/_send @\(contactID) json " + String(decoding: json, as: UTF8.self)
@@ -246,6 +262,11 @@ nonisolated enum MessageWire {
             guard let parsed = Self.file(item["file"]), let preview = Self.preview(body["image"]) else { return nil }
             file = parsed
             media = EngineMedia(kind: .photo, preview: preview)
+        case "video":
+            guard let parsed = Self.file(item["file"]), let preview = Self.preview(body["image"]),
+                  let duration = body["duration"] as? Int else { return nil }
+            file = parsed
+            media = EngineMedia(kind: .video, preview: preview, duration: duration)
         default: return nil
         }
         let status = tagged(meta["itemStatus"])?.tag

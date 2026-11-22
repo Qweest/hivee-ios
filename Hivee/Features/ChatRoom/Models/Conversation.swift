@@ -14,26 +14,32 @@ struct FileAttachment: Equatable, Sendable {
         case unavailable
     }
 
-    /// A photo (and, later, a video) shown as itself rather than as a file row.
+    /// A photo or video shown as itself rather than as a file row.
     struct Media: Equatable, Sendable {
         enum Kind: Equatable, Sendable {
             case photo
+            case video
 
             /// Media up to this size downloads on its own when it arrives; larger media waits for a
             /// tap. Each kind has its own limit. Every photo Hivee sends fits under the photo one: a
-            /// detailed 2048-pixel photo at Hivee's quality measured 1.34 MB.
+            /// detailed 2048-pixel photo at Hivee's quality measured 1.34 MB. The video one fits
+            /// short clips at Hivee's 720p.
             var autoDownloadLimit: Int64 {
                 switch self {
                 case .photo: 2_097_152
+                case .video: 10_485_760
                 }
             }
         }
 
         let kind: Kind
-        /// A small image of it, shown blurred until the full one is on this device.
+        /// A small image of it (a frame, for a video), shown blurred until the full one is on this
+        /// device.
         let preview: Data
         /// Width over height, from the preview, so its bubble has its final size from the start.
         let aspectRatio: Double
+        /// A video's length in whole seconds; nil for a photo.
+        var duration: Int? = nil
     }
 
     /// The engine's id for the file; nil while it is only on screen.

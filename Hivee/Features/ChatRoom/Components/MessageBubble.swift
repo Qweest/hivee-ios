@@ -189,11 +189,21 @@ struct MessageBubble: View {
 
     private var spokenContent: String {
         guard let file = message.file else { return message.text }
-        if file.media != nil { return "Photo" }
+        if let media = file.media {
+            guard media.kind == .video else { return "Photo" }
+            let length = Duration.seconds(media.duration ?? 0).formatted(.time(pattern: .minuteSecond))
+            return "Video, \(length)"
+        }
         return "File, \(file.name), \(FileRow.sizeText(file.size))"
     }
 
-    private var fileNoun: String { message.file?.media == nil ? "file" : "photo" }
+    private var fileNoun: String {
+        switch message.file?.media?.kind {
+        case .photo: "photo"
+        case .video: "video"
+        case nil: "file"
+        }
+    }
 
     private var fileStateDescription: String {
         switch message.file?.state {
@@ -466,10 +476,45 @@ private struct PhotoBubblesPreview: View {
     }
 }
 
+private struct VideoBubblesPreview: View {
+    private let wide = FileAttachment.Media(kind: .video, preview: DemoMessages.photoPreview(width: 160, height: 90),
+                                            aspectRatio: 16.0 / 9, duration: 42)
+    private let tall = FileAttachment.Media(kind: .video, preview: DemoMessages.photoPreview(width: 90, height: 160),
+                                            aspectRatio: 9.0 / 16, duration: 95)
+
+    var body: some View {
+        // Theirs waiting to be downloaded and downloading, then two of ours on this device (one
+        // tall) with the play symbol, and one that failed to send.
+        ScrollView {
+            VStack(spacing: 8) {
+                MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 1, name: "VID_1.mp4", size: 24_000_000, state: .offered, media: wide)))
+                MessageBubble(message: .stored(itemID: 2, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 2, name: "VID_2.mp4", size: 6_400_000, state: .downloading, media: wide)))
+                MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 3, name: "VID_3.mp4", size: 6_400_000,
+                                                                    url: DemoMessages.photoFile(name: "preview-video.jpg"),
+                                                                    state: .ready, media: wide)))
+                MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 4, name: "VID_4.mp4", size: 9_100_000,
+                                                                    url: DemoMessages.photoFile(name: "preview-video.jpg"),
+                                                                    state: .ready, media: tall)))
+                MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate, isFailed: true,
+                                               file: FileAttachment(fileID: 5, name: "VID_5.mp4", size: 5_800_000, state: .ready, media: wide)))
+            }
+            .padding(12)
+        }
+        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+    }
+}
+
 #Preview("Bubbles") { BubblesPreview() }
 #Preview("Photos") { PhotoBubblesPreview() }
 #Preview("Photos, dark") { PhotoBubblesPreview().preferredColorScheme(.dark) }
 #Preview("Photos, large text") { PhotoBubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Videos") { VideoBubblesPreview() }
+#Preview("Videos, dark") { VideoBubblesPreview().preferredColorScheme(.dark) }
+#Preview("Videos, large text") { VideoBubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
 #Preview("Dark") { BubblesPreview().preferredColorScheme(.dark) }
 #Preview("Large text") { BubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
 #endif

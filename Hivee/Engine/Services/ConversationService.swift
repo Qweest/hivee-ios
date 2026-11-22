@@ -39,7 +39,8 @@ final class ConversationService: ObservableObject {
                        seen: { [weak self] messages in self?.markSeen(messages, in: id) },
                        sendFiles: { [weak self] files in self?.send(files, in: id) ?? [] },
                        download: { [weak self] message in self?.download(message, in: id) },
-                       sendPhotos: { [weak self] photos in self?.send(photos, in: id) ?? [] })
+                       sendPhotos: { [weak self] photos in self?.send(photos, in: id) ?? [] },
+                       sendVideos: { [weak self] videos in self?.send(videos, in: id) ?? [] })
     }
 
     // MARK: Loading and following
@@ -225,6 +226,13 @@ final class ConversationService: ObservableObject {
             delete(message, in: id)
             return
         }
+        // A video goes again as a video, from a copy of this device's copy.
+        if let media = file.media, media.kind == .video {
+            let video = PickedVideo(url: folder.appending(path: path), preview: media.preview, aspectRatio: media.aspectRatio,
+                                    duration: media.duration ?? 0, isTemporary: false)
+            send([video], in: id, replacing: message)
+            return
+        }
         // A photo goes again as a photo, with its preview.
         if let media = file.media, let data = try? Data(contentsOf: folder.appending(path: path)) {
             delete(message, in: id)
@@ -280,7 +288,87 @@ final class ConversationService: ObservableObject {
         return written.map(\.message.id)
     }
 
-    /// Photo names, like the camera's: the moment they were sent.
+    // MARK: Videos
+
+    /// Optimistic: each video shows at once with its frame, while it is moved into a folder of its
+    /// own in the engine's files folder off the main thread (videos can be large), then they are
+    /// sent together, one message each, carrying their frames and lengths. A video that can't be
+    /// moved, or a send the engine refuses, marks its message failed. A message being replaced (a
+    /// retried video) is deleted once the copies exist, since deleting it deletes its file.
+    @discardableResult
+    private func send(_ videos: [PickedVideo], in id: UUID, replacing old: ChatMessage? = nil) -> [String] {
+        guard !videos.isEmpty, let contact = rooms.contact(for: id) else { return [] }
+        let stamp = Self.photoNameFormat.string(from: .now)
+        let named = videos.enumerated().map { index, video in
+            (video: video, name: videos.count == 1 ? "VID_\(stamp).mp4" : "VID_\(stamp)_\(index + 1).mp4")
+        }
+        let messages = named.map { video, name in
+            let size = (try? video.url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+            let media = FileAttachment.Media(kind: .video, preview: video.preview, aspectRatio: video.aspectRatio,
+                                             duration: video.duration)
+            return ChatMessage.local(file: FileAttachment(name: name, size: size, state: .ready, media: media))
+        }
+        store.updateConversation(id) { conversation in messages.forEach { conversation.append($0) } }
+        Task {
+            let paths = await Task.detached { named.map { Self.moveIntoFilesFolder($0.video, name: $0.name) } }.value
+            if let old { delete(old, in: id) }
+            let folder = Self.filesFolder
+            store.updateConversation(id) { conversation in
+                for (message, path) in zip(messages, paths) {
+                    if let path {
+                        conversation.updateFile(of: message.id) { file in
+                            file.path = path
+                            file.url = folder?.appending(path: path)
+                        }
+                    } else {
+                        conversation.markFailed(message.id)
+                    }
+                }
+            }
+            let sent = zip(zip(messages, videos), paths).compactMap { pair, path in
+                path.map { (message: pair.0, video: pair.1, path: $0) }
+            }
+            guard !sent.isEmpty else { return }
+            do {
+                let stored = try MessageWire.sentMessages(try await runtime.command(
+                    try MessageWire.sendVideosCommand(contactID: contact.contactID,
+                                                      videos: sent.map { ($0.path, $0.video.preview, $0.video.duration) })))
+                store.updateConversation(id) { conversation in
+                    for (video, stored) in zip(sent, stored) {
+                        conversation.resolve(video.message.id, with: Self.chatMessage(stored))
+                    }
+                    sent.dropFirst(stored.count).forEach { conversation.markFailed($0.message.id) }
+                }
+            } catch {
+                store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.message.id) } }
+            }
+        }
+        return messages.map(\.id)
+    }
+
+    /// Puts a video into a folder of its own inside the engine's files folder under the given
+    /// name, moving a temporary copy and copying any other, and returns its path there; nil if it
+    /// can't be.
+    nonisolated private static func moveIntoFilesFolder(_ video: PickedVideo, name: String) -> String? {
+        guard let files = try? EngineStorage().files else { return nil }
+        let folderName = UUID().uuidString
+        let folder = files.appending(path: folderName, directoryHint: .isDirectory)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            let destination = folder.appending(path: name)
+            if video.isTemporary {
+                try FileManager.default.moveItem(at: video.url, to: destination)
+            } else {
+                try FileManager.default.copyItem(at: video.url, to: destination)
+            }
+            return "\(folderName)/\(name)"
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            return nil
+        }
+    }
+
+    /// Photo and video names, like the camera's: the moment they were sent.
     private static let photoNameFormat: DateFormatter = {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
@@ -390,8 +478,10 @@ final class ConversationService: ObservableObject {
         }
         let url = file.path.flatMap { path in filesFolder?.appending(path: path) }
         return FileAttachment(fileID: file.fileID, name: file.name, size: file.size, path: file.path, url: url, state: state,
-                              media: media.map { FileAttachment.Media(kind: .photo, preview: $0.preview,
-                                                                      aspectRatio: aspectRatio(of: $0.preview)) })
+                              media: media.map { FileAttachment.Media(kind: $0.kind == .video ? .video : .photo,
+                                                                      preview: $0.preview,
+                                                                      aspectRatio: aspectRatio(of: $0.preview),
+                                                                      duration: $0.duration) })
     }
 
     /// Width over height of an image, read from its header without decoding it; square if unreadable.

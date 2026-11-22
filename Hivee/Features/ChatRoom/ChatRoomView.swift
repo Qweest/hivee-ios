@@ -106,11 +106,11 @@ struct ChatRoomView: View {
             launch(actions.sendFiles(picked), from: filesSource)
         }
         .photosPicker(isPresented: $isPickingPhotos, selection: $pickedPhotos, maxSelectionCount: Self.maxFilesPerPick,
-                      matching: .images, preferredItemEncoding: .compatible)
+                      matching: .any(of: [.images, .videos]), preferredItemEncoding: .compatible)
         .onChange(of: pickedPhotos) { _, items in
             guard !items.isEmpty else { return }
             pickedPhotos = []
-            Task { await sendPhotos(items) }
+            Task { await sendMedia(items) }
         }
         .alert("Some files weren’t added", isPresented: $dropsLargeFiles) {
             Button("OK", role: .cancel) {}
@@ -162,18 +162,37 @@ struct ChatRoomView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sendLaunch = nil }
     }
 
-    /// Loads the picked photos, compresses them off the main thread, and sends them in the order
-    /// picked, starting from the Gallery button. A photo that can't be loaded is left out.
-    private func sendPhotos(_ items: [PhotosPickerItem]) async {
+    /// Loads the picked photos and videos, compresses them off the main thread, and sends them in
+    /// the order picked, starting from the Gallery button. One that can't be loaded is left out.
+    private func sendMedia(_ items: [PhotosPickerItem]) async {
+        var ids: [String] = []
+        // Photos and videos go in separate commands; each run of one kind is sent together.
         var photos: [PickedPhoto] = []
-        for item in items {
-            guard let data = try? await item.loadTransferable(type: Data.self),
-                  let photo = await Task.detached(priority: .userInitiated, operation: { PhotoCompression.compress(data) }).value
-            else { continue }
-            photos.append(photo)
+        var videos: [PickedVideo] = []
+        func flush() {
+            if !photos.isEmpty { ids += actions.sendPhotos(photos) }
+            if !videos.isEmpty { ids += actions.sendVideos(videos) }
+            photos = []
+            videos = []
         }
-        guard !photos.isEmpty else { return }
-        launch(actions.sendPhotos(photos), from: photosSource)
+        for item in items {
+            if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+                guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { continue }
+                let video = await Task.detached(priority: .userInitiated) { await VideoCompression.compress(movie.url) }.value
+                try? FileManager.default.removeItem(at: movie.url)
+                guard let video else { continue }
+                if !photos.isEmpty { flush() }
+                videos.append(video)
+            } else {
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      let photo = await Task.detached(priority: .userInitiated, operation: { PhotoCompression.compress(data) }).value
+                else { continue }
+                if !videos.isEmpty { flush() }
+                photos.append(photo)
+            }
+        }
+        flush()
+        launch(ids, from: photosSource)
     }
 
     /// The room's files that can be opened, oldest first.

@@ -58,7 +58,7 @@ struct DemoHomePreview: View {
                            chatRooms.updateConversation(id) { $0.setFileState(.downloading, of: message.id) }
                            Task {
                                try? await Task.sleep(for: .seconds(1.5))
-                               // A photo arrives as the made-up photo, so it fades in sharp.
+                               // A photo or video arrives as the made-up photo, so it fades in sharp.
                                var downloaded = message
                                downloaded.file?.state = .ready
                                if message.file?.media != nil {
@@ -67,7 +67,28 @@ struct DemoHomePreview: View {
                                chatRooms.updateConversation(id) { $0.apply([downloaded]) }
                            }
                        },
-                       sendPhotos: { photos in photos.map { sendPhoto($0, in: id) } })
+                       sendPhotos: { photos in photos.map { sendPhoto($0, in: id) } },
+                       sendVideos: { videos in videos.map { sendVideo($0, in: id) } })
+    }
+
+    /// Shows a picked video from its compressed copy and stores it a moment later, as sending does.
+    private func sendVideo(_ video: PickedVideo, in id: UUID) -> String {
+        let size = (try? video.url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        let media = FileAttachment.Media(kind: .video, preview: video.preview, aspectRatio: video.aspectRatio,
+                                         duration: video.duration)
+        let file = FileAttachment(name: video.url.lastPathComponent, size: size, url: video.url, state: .ready, media: media)
+        let message = ChatMessage.local(file: file)
+        chatRooms.updateConversation(id) { $0.append(message) }
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            let itemID = Int64.random(in: 1...Int64.max / 2)
+            var stored = file
+            stored.fileID = itemID
+            chatRooms.updateConversation(id) {
+                $0.resolve(message.id, with: .stored(itemID: itemID, isOutgoing: true, text: "", date: message.date, file: stored))
+            }
+        }
+        return message.id
     }
 
     /// Shows a picked photo from a temporary copy and stores it a moment later, as sending does;
@@ -170,8 +191,8 @@ struct DemoHomePreview: View {
 }
 
 /// Made-up conversations for previews: alternating senders, short and wrapping messages, a
-/// file each way (one sent, one waiting to be downloaded), a large photo from the other person
-/// waiting to be downloaded, and the last one failed.
+/// file each way (one sent, one waiting to be downloaded), a large photo and a video from the
+/// other person waiting to be downloaded, and the last one failed.
 enum DemoMessages {
     private static let lines = [
         "Hey! Is this the room?", "Yes, welcome 👋", "It's just us two in here",
@@ -184,6 +205,9 @@ enum DemoMessages {
     /// Lines shown as files instead, by position: a file sent here, and one from the other person
     /// not downloaded yet.
     private static let files: [Int: FileAttachment] = [
+        1: FileAttachment(fileID: 1, name: "VID_20261115_182240.mp4", size: 24_000_000, state: .offered,
+                          media: FileAttachment.Media(kind: .video, preview: photoPreview(width: 160, height: 90),
+                                                      aspectRatio: 16.0 / 9, duration: 42)),
         4: FileAttachment(fileID: 4, name: "IMG_20261115_183012.jpg", size: 2_400_000, state: .offered,
                           media: FileAttachment.Media(kind: .photo, preview: photoPreview(), aspectRatio: 4.0 / 3)),
         5: FileAttachment(fileID: 5, name: "Weekend at the lake.zip", size: 48_200_000, state: .ready),

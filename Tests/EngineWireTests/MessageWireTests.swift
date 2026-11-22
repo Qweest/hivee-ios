@@ -202,4 +202,27 @@ final class MessageWireTests: XCTestCase {
         XCTAssertEqual(MessageWire.hiddenUnread(inHistory: reply("apiChat", #"{"chat":{"chatItems":["#
             + photo(MessageWire.previewPrefix + preview.base64EncodedString()) + "]}}")), [])
     }
+
+    func testVideoMessages() throws {
+        let preview = Data([0xFF, 0xD8, 0xFF, 0xE0, 4, 5, 6])
+        XCTAssertEqual(try MessageWire.sendVideosCommand(contactID: 9, videos: [(path: "F/VID.mp4", preview: preview, duration: 42)]),
+                       #"/_send @9 json [{"fileSource":{"filePath":"F\/VID.mp4"},"mentions":{},"#
+                       + #""msgContent":{"duration":42,"image":"data:image\/jpg;base64,"#
+                       + preview.base64EncodedString().replacingOccurrences(of: "/", with: #"\/"#)
+                       + #"","text":"","type":"video"}}]"#)
+        func video(_ content: String) -> String {
+            #"{"meta":{"itemId":1,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
+                + #""content":{"rcvMsgContent":{"msgContent":{"type":"video","text":""\#(content)}}},"#
+                + #""file":{"fileId":102,"fileName":"VID.mp4","fileSize":6400000,"fileStatus":{"rcvInvitation":{}}}}"#
+        }
+        let image = #","image":"data:image\/jpg;base64,"# + preview.base64EncodedString() + #"""#
+        let history = try MessageWire.history(reply("apiChat", #"{"chat":{"chatItems":["#
+            + video(image + #","duration":42"#) + "]}}"))
+        XCTAssertEqual(history.first?.media, EngineMedia(kind: .video, preview: preview, duration: 42))
+        XCTAssertEqual(history.first?.file?.size, 6_400_000)
+        // A video without its length is not shown, so it stays a hidden unread item.
+        let broken = reply("apiChat", #"{"chat":{"chatItems":["# + video(image) + "]}}")
+        XCTAssertEqual(try MessageWire.history(broken), [])
+        XCTAssertEqual(MessageWire.hiddenUnread(inHistory: broken), [1])
+    }
 }

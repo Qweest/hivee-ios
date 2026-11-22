@@ -18,13 +18,22 @@ nonisolated enum PhotoCompression {
     static func compress(_ data: Data) -> PickedPhoto? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = thumbnail(source, maxPixelSize: maxPixelSize),
-              let full = jpeg(image, quality: quality) else { return nil }
-        // The largest preview that still fits inline.
+              let full = jpeg(image, quality: quality), let preview = preview(from: source) else { return nil }
+        return PickedPhoto(data: full, preview: preview, aspectRatio: Double(image.width) / Double(image.height))
+    }
+
+    /// The inline preview of an image, such as a video's frame; nil if it can't be made.
+    static func preview(of image: CGImage) -> Data? {
+        guard let data = jpeg(image, quality: 0.9), let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return preview(from: source)
+    }
+
+    /// The largest preview that still fits inline.
+    private static func preview(from source: CGImageSource) -> Data? {
         let previews = previewPixelSizes.lazy.compactMap { size in
             thumbnail(source, maxPixelSize: size).flatMap { jpeg($0, quality: previewQuality) }
         }
-        guard let preview = previews.first(where: { previewCharacters($0) <= maxPreviewCharacters }) else { return nil }
-        return PickedPhoto(data: full, preview: preview, aspectRatio: Double(image.width) / Double(image.height))
+        return previews.first { previewCharacters($0) <= maxPreviewCharacters }
     }
 
     /// The preview's length as a data URI: base64 grows it by a third.
