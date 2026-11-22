@@ -40,7 +40,7 @@ struct MediaContent: View {
         self.media = media
         self.download = download
         // A photo already loaded shows at once, so a row recreated while scrolling never blinks.
-        _image = State(initialValue: PhotoCache.shared.image(for: file))
+        _image = State(initialValue: file.canOpen ? PhotoCache.shared.image(for: file) : nil)
         _preview = State(initialValue: UIImage(data: media.preview))
     }
 
@@ -58,7 +58,8 @@ struct MediaContent: View {
                             .scaledToFill()
                             .blur(radius: Metrics.previewBlur, opaque: true)
                     }
-                    if let image {
+                    // Only while it is on this device: a copy that is gone leaves the blurred preview.
+                    if let image, file.canOpen {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
@@ -74,7 +75,7 @@ struct MediaContent: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                MediaPills(pills)
+                MessagePills(pills)
                     .padding(Metrics.badgeInset)
             }
             .padding(Metrics.inset)
@@ -82,13 +83,16 @@ struct MediaContent: View {
     }
 
     /// A video's length, then the size of anything waiting for a tap to download.
-    private var pills: [MediaPills.Pill] {
-        var pills: [MediaPills.Pill] = []
+    private var pills: [MessagePills.Pill] {
+        var pills: [MessagePills.Pill] = []
         if let duration = media.duration, media.kind == .video {
-            pills.append(.init(id: "length", text: MediaPills.length(duration)))
+            pills.append(.init(id: "length", text: MessagePills.length(duration)))
         }
         if file.state == .offered {
             pills.append(.init(id: "size", text: FileRow.sizeText(file.size)))
+        }
+        if file.state == .unavailable {
+            pills.append(.init(id: "unavailable", text: "Unavailable", isWarning: true))
         }
         return pills
     }
@@ -110,17 +114,20 @@ struct MediaContent: View {
     }
 }
 
-/// Short labels over the top-leading corner of a picture, side by side, such as a video's length
-/// (“0:22”, “1:02:05”) and the size of media waiting to be downloaded (“24 MB”). Each is white on
-/// a small dark translucent capsule, like a video's length in Photos: plain rather than glass, so
-/// it reads the same over any picture. Any pill that comes or goes fades on the gentle curve, and
+/// Short labels side by side, over the top-leading corner of a picture or on a file's size line,
+/// such as a video's length (“0:22”, “1:02:05”), the size of media waiting to be downloaded
+/// (“24 MB”), or “Unavailable” for something that can't be on this device. Each is white on a
+/// small translucent capsule, dark like a video's length in Photos or red for a warning: plain
+/// rather than glass, so it reads the same over any picture or bubble. Any pill that comes or goes fades on the gentle curve, and
 /// the ones after it slide into place; with Reduce Motion they only fade. They only show:
 /// VoiceOver reads the same with the message, and taps pass through to the message.
-struct MediaPills: View {
+struct MessagePills: View {
     /// One label; its id keeps it the same pill while its text changes.
     struct Pill: Identifiable, Equatable {
         let id: String
         let text: String
+        /// Red, for something that went wrong, rather than dark.
+        var isWarning = false
     }
 
     let pills: [Pill]
@@ -136,7 +143,7 @@ struct MediaPills: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(.black.opacity(0.45), in: .capsule)
+                    .background(pill.isWarning ? Color.red.opacity(0.55) : .black.opacity(0.45), in: .capsule)
                     .transition(.opacity)
             }
         }

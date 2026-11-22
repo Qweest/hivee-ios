@@ -191,7 +191,7 @@ struct MessageBubble: View {
         guard let file = message.file else { return message.text }
         if let media = file.media {
             guard media.kind == .video else { return "Photo" }
-            return "Video, \(MediaPills.length(media.duration ?? 0))"
+            return "Video, \(MessagePills.length(media.duration ?? 0))"
         }
         return "File, \(file.name), \(FileRow.sizeText(file.size))"
     }
@@ -262,7 +262,9 @@ struct MessageBubble: View {
 
 /// A file in a bubble: a download arrow while it waits to be downloaded, a spinner while it
 /// downloads, and a document symbol once it is here (yours from the start), beside its name and size. Each change grows the
-/// new symbol in on the shared spring (a fade with Reduce Motion).
+/// new symbol in on the shared spring (a fade with Reduce Motion). A file that can't be on this
+/// device has a red “Unavailable” pill at the bottom trailing corner of its text, with room kept
+/// for it after the size, so the bubble widens just enough and it never covers the name or size.
 struct FileRow: View {
     let file: FileAttachment
     let isOutgoing: Bool
@@ -271,6 +273,10 @@ struct FileRow: View {
 
     private var symbol: String {
         file.state == .offered ? "arrow.down.circle.fill" : "document.circle.fill"
+    }
+
+    private var unavailablePill: some View {
+        MessagePills([.init(id: "unavailable", text: "Unavailable", isWarning: true)])
     }
 
     static func sizeText(_ size: Int64) -> String {
@@ -299,9 +305,17 @@ struct FileRow: View {
                 Text(file.name)
                     .lineLimit(2)
                     .truncationMode(.middle)
-                Text(Self.sizeText(file.size))
-                    .font(.caption)
-                    .opacity(0.7)
+                HStack(spacing: 8) {
+                    Text(Self.sizeText(file.size))
+                        .font(.caption)
+                        .opacity(0.7)
+                    // Keeps the pill's room after the size, so the row is only as wide as it
+                    // needs; a spacer here stretched the bubble to its widest.
+                    if file.state == .unavailable { unavailablePill.hidden() }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if file.state == .unavailable { unavailablePill }
             }
         }
     }
@@ -453,14 +467,16 @@ private struct PhotoBubblesPreview: View {
     private let tall = FileAttachment.Media(kind: .photo, preview: DemoMessages.photoPreview(width: 90, height: 160), aspectRatio: 9.0 / 16)
 
     var body: some View {
-        // Theirs waiting to be downloaded and downloading, then one of ours on this device, a tall
-        // one, and one that failed to send.
+        // Theirs waiting to be downloaded, downloading and unavailable, then one of ours on this
+        // device, a tall one, and one that failed to send.
         ScrollView {
             VStack(spacing: 8) {
                 MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 1, name: "IMG_1.jpg", size: 2_400_000, state: .offered, media: media)))
                 MessageBubble(message: .stored(itemID: 2, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 2, name: "IMG_2.jpg", size: 420_000, state: .downloading, media: media)))
+                MessageBubble(message: .stored(itemID: 6, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 6, name: "IMG_6.jpg", size: 420_000, state: .unavailable, media: media)))
                 MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 3, name: "IMG_3.jpg", size: 420_000,
                                                                     url: DemoMessages.photoFile(name: "preview-photo.jpg"),
@@ -485,14 +501,16 @@ private struct VideoBubblesPreview: View {
                                             aspectRatio: 9.0 / 16, duration: 95)
 
     var body: some View {
-        // Theirs waiting to be downloaded and downloading, then two of ours on this device (one
-        // tall) with the play symbol, and one that failed to send.
+        // Theirs waiting to be downloaded, downloading and unavailable, then two of ours on this
+        // device (one tall) with the play symbol, and one that failed to send.
         ScrollView {
             VStack(spacing: 8) {
                 MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 1, name: "VID_1.mp4", size: 24_000_000, state: .offered, media: wide)))
                 MessageBubble(message: .stored(itemID: 2, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 2, name: "VID_2.mp4", size: 6_400_000, state: .downloading, media: wide)))
+                MessageBubble(message: .stored(itemID: 6, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 6, name: "VID_6.mp4", size: 6_400_000, state: .unavailable, media: wide)))
                 MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 3, name: "VID_3.mp4", size: 6_400_000,
                                                                     url: DemoMessages.photoFile(name: "preview-video.jpg"),

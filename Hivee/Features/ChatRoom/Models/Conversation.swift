@@ -10,7 +10,8 @@ struct FileAttachment: Equatable, Sendable {
         case offered
         /// Theirs, asked for: waiting for the upload to finish, or downloading.
         case downloading
-        /// Theirs, and it can no longer be downloaded.
+        /// Not on this device and can't be: theirs that can no longer be downloaded (expired,
+        /// failed or cancelled), or a copy that was here and is gone.
         case unavailable
     }
 

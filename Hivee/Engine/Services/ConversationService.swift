@@ -469,7 +469,7 @@ final class ConversationService: ObservableObject {
     private static var foundFilesFolder: URL?
 
     private static func attachment(_ file: EngineFile, media: EngineMedia?) -> FileAttachment {
-        let state: FileAttachment.State = switch file.status {
+        var state: FileAttachment.State = switch file.status {
         // Ours looks ready while it uploads; only a failure changes it, through the message.
         case .uploading, .uploaded, .uploadFailed, .downloaded: .ready
         case .offered: .offered
@@ -477,6 +477,11 @@ final class ConversationService: ObservableObject {
         case .unavailable: .unavailable
         }
         let url = file.path.flatMap { path in filesFolder?.appending(path: path) }
+        // A copy that was here and is gone (cleaned up, or lost with a reinstall) can't come back:
+        // the engine still counts it as received and accepts a download only once.
+        if state == .ready, url.map({ !FileManager.default.fileExists(atPath: $0.path) }) ?? true {
+            state = .unavailable
+        }
         return FileAttachment(fileID: file.fileID, name: file.name, size: file.size, path: file.path, url: url, state: state,
                               media: media.map { FileAttachment.Media(kind: $0.kind == .video ? .video : .photo,
                                                                       preview: $0.preview,
