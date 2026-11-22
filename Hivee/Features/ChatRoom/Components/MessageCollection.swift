@@ -107,6 +107,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// hierarchy and would otherwise measure at the system size, so a text size set on the room
     /// (as in previews) made rows too short for their bubbles, and they overlapped.
     private var textSize = DynamicTypeSize.large
+    /// The bar as given, before the side safe areas are handed to it.
+    private var bar = AnyView(EmptyView())
     private let sizer = UIHostingController(rootView: AnyView(EmptyView()))
 
     private enum Metrics {
@@ -134,6 +136,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         view.backgroundColor = .clear
 
         stack.height = { [unowned self] index, width in height(at: index, width: width) }
+        stack.sideInsets = { [unowned self] in view.safeAreaInsets }
         collection = UICollectionView(frame: view.bounds, collectionViewLayout: stack)
         collection.backgroundColor = .clear
         collection.contentInsetAdjustmentBehavior = .never
@@ -335,7 +338,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // Navigation sets the count as it opens the room; it only matters until the list lands.
         if !hasLanded { self.unreadCount = unreadCount }
         self.hasLeft = hasLeft
-        barHost.rootView = bar
+        self.bar = bar
+        showBar()
         // The first update can come before the view has loaded; it is applied then.
         guard isViewLoaded else {
             pending = (list, newMessageCount)
@@ -585,7 +589,25 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
-        collection?.collectionViewLayout.invalidateLayout()
+        guard let collection else { return showBar() }
+        // New side safe areas (rotating, or the iPhone Duo's status bar column moving from the side
+        // to the top) give the rows a new width and the conversation a new height, after the size
+        // change has already been handled; a list at its end stays there.
+        let wasAtEnd = followsEnd || isAtEnd
+        collection.collectionViewLayout.invalidateLayout()
+        if wasAtEnd && hasLanded { scrollToEnd(animated: false) }
+        showBar()
+    }
+
+    /// The bar spans the screen, edge to edge, without safe areas of its own (they moved it while
+    /// the keyboard came and went). The side ones, such as the iPhone Duo's status bar column or the
+    /// Dynamic Island in landscape, are handed to it so its controls stay clear of them.
+    private func showBar() {
+        let safe = isViewLoaded ? view.safeAreaInsets : .zero
+        let isRightToLeft = isViewLoaded && view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let sides = EdgeInsets(top: 0, leading: isRightToLeft ? safe.right : safe.left,
+                               bottom: 0, trailing: isRightToLeft ? safe.left : safe.right)
+        barHost.rootView = AnyView(bar.environment(\.barSideInsets, sides))
     }
 
     override func viewDidLayoutSubviews() {
@@ -629,6 +651,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 /// separately); rows that arrive appear in place (their bubbles animate themselves).
 final class MessageStackLayout: UICollectionViewLayout {
     var height: (Int, CGFloat) -> CGFloat = { _, _ in 0 }
+    /// The side safe areas the rows stay inside. The screen's, from the controller: the collection
+    /// view's own catch up a pass later while rotating, so rows measured with them came out at the
+    /// old width and the conversation's height changed after it had been kept at its end.
+    var sideInsets: () -> UIEdgeInsets = { .zero }
     private var frames: [CGRect] = []
     private var contentHeight: CGFloat = 0
 
@@ -637,7 +663,7 @@ final class MessageStackLayout: UICollectionViewLayout {
         guard let collectionView else { return }
         // Rows stay inside the side safe areas (the Dynamic Island and rounded corners in
         // landscape); the list itself still scrolls edge to edge.
-        let safe = collectionView.safeAreaInsets
+        let safe = sideInsets()
         let width = collectionView.bounds.width - safe.left - safe.right
         let count = collectionView.numberOfSections > 0 ? collectionView.numberOfItems(inSection: 0) : 0
         var y: CGFloat = 0

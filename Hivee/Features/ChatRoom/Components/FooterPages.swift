@@ -43,8 +43,23 @@ struct FooterPages<Composer: View>: View {
     /// The page scrolled to, kept in step with `mode` both ways.
     @State private var page: FooterMode? = .text
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.barSideInsets) private var sideInsets
 
     var body: some View {
+        ScrollViewReader { proxy in
+            pages
+                // A new width (rotation, the iPhone Duo opening or closing) resizes the pages but
+                // keeps the old scroll offset, leaving the bar between two pages; it goes back to
+                // the page showing.
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                    var snap = Transaction(animation: nil)
+                    snap.disablesAnimations = true
+                    withTransaction(snap) { proxy.scrollTo(mode) }
+                }
+        }
+    }
+
+    private var pages: some View {
         ScrollView(.horizontal) {
             // Pages are aligned at the bottom, where the one-line composer sits, so a growing
             // message does not move the other pages' content as it goes by.
@@ -55,6 +70,9 @@ struct FooterPages<Composer: View>: View {
                     content(for: page)
                         .frame(maxWidth: ReadableWidth.max)
                         .padding(.horizontal, FooterPagesMetrics.horizontalPadding)
+                        // Clear of the side safe areas, while the page itself still spans them.
+                        .padding(.leading, sideInsets.leading)
+                        .padding(.trailing, sideInsets.trailing)
                         .containerRelativeFrame(.horizontal)
                         .id(page)
                 }
@@ -92,6 +110,10 @@ struct FooterPages<Composer: View>: View {
                     let step = direction == .increment ? 1 : -1
                     if let next = FooterMode(rawValue: mode.rawValue + step) { mode = next }
                 }
+                // Centered under the controls, clear of the side safe areas.
+                .frame(maxWidth: .infinity)
+                .padding(.leading, sideInsets.leading)
+                .padding(.trailing, sideInsets.trailing)
         }
         .onChange(of: page) { _, page in
             if let page, page != mode { mode = page }
@@ -118,6 +140,12 @@ struct FooterPages<Composer: View>: View {
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, minHeight: FooterPagesMetrics.placeholderHeight)
     }
+}
+
+extension EnvironmentValues {
+    /// The side safe areas under the room's bottom bar, which spans the screen without safe areas
+    /// of its own; its pages keep their controls inside them.
+    @Entry var barSideInsets = EdgeInsets()
 }
 
 private enum FooterPagesMetrics {

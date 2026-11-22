@@ -100,7 +100,9 @@ The attachments page has three Liquid Glass buttons as tall as the send button, 
 
 Moving away from the composer while typing closes the keyboard and keeps the draft; coming back shows the draft without reopening the keyboard, and tapping the field types again. The other pages share the bar's height and line up with the bottom of the composer, so the bar does not change height while moving between them.
 
-On wide screens, such as the iPhone Duo opened, iPad and iPhone in landscape, the bar still spans the screen and can be swiped anywhere across it, but each page's controls (the message field, the attachment buttons) stop growing at the same width as the widest message and stay centered. On iPhones in portrait they use the full width.
+On wide screens, such as the iPhone Duo opened, iPad and iPhone in landscape, the bar still spans the screen and can be swiped anywhere across it, but each page's controls (the message field, the attachment buttons) stop growing at the same width as the widest message and stay centered. On iPhones in portrait they use the full width. The controls and the page dots stay clear of the screen's edges that hold system things, such as the Dynamic Island in landscape or the status bar column at the side of the iPhone Duo's screens, and are centered in the space left.
+
+Rotating the device, or opening and closing the iPhone Duo, keeps the bar on the page it was showing, lined up, and keeps a conversation that was at its end at its end, with the newest message just above the bar.
 
 ### Send button
 

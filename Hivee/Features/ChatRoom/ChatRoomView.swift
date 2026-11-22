@@ -68,9 +68,13 @@ struct ChatRoomView: View {
             // out, but no longer takes touches.
             ScrollView {
                 ZStack {
-                    Color.clear.containerRelativeFrame([.horizontal, .vertical])
+                    // Only the height comes from the scroll view's size. Taking the width from it
+                    // too made the whole room wider than the screen when a side safe area (the
+                    // iPhone Duo's status bar column) arrived, shifting it past the left edge.
+                    Color.clear.containerRelativeFrame(.vertical)
                     ConnectionPanel(state: state)
                 }
+                .frame(maxWidth: .infinity)
             }
             .defaultScrollAnchor(.center, for: .alignment)
             .scrollBounceBehavior(.basedOnSize)
