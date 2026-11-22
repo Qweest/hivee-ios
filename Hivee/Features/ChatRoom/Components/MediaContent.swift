@@ -25,7 +25,7 @@ struct MediaContent: View {
         static let maxWidth: CGFloat = 260
         static let maxHeight: CGFloat = 320
         /// The rim of bubble color around the photo, so it still reads as a message.
-        static let inset: CGFloat = 4
+        static let inset: CGFloat = 2
         /// The bubble's corner radius less the rim, so the rim is even all the way round.
         static let cornerRadius: CGFloat = MessageBubble.cornerRadius - inset
         /// Proportions beyond these (panoramas, long screenshots) are cropped to them.
