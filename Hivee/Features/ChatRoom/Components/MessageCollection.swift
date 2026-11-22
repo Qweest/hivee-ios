@@ -54,12 +54,16 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var open: (ChatMessage) -> Void = { _ in }
     private var seen: ([ChatMessage]) -> Void = { _ in }
     private var reduceMotion = false
-    /// Messages from the other person not seen yet: unread when the room opened, or arrived live.
+    /// Messages not seen yet: from the other person, unread when the room opened or arrived live,
+    /// or a copy just sent in place of a retried message.
     /// Each is drawn waiting and pops into place once it has come into view above the bar; the
     /// list decides, so a row recreated while scrolling never pops in twice.
     private var waiting: Set<String> = []
     /// Messages drawn in place. A waiting message joins once it starts popping in.
     private var revealed: Set<String> = []
+    /// A message was just retried: the copy sent in its place pops in like a message from the other
+    /// person, from the right, since no control on screen sent it.
+    private var popsRetried = false
     /// When the next pop-in may start, so rows that come into view together pop in one by one.
     private var nextReveal: TimeInterval = 0
     private var unreadCount = 0
@@ -210,7 +214,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     private func row(_ message: ChatMessage, at index: Int, isRevealed: Bool) -> some View {
         let launch = launchSource(for: message)
-        return MessageBubble(message: message, retry: { [weak self] in self?.retry(message) },
+        return MessageBubble(message: message, retry: { [weak self] in self?.beginRetry(message) },
                       delete: { [weak self] in self?.beginDelete(message) },
                       download: { [weak self] in self?.download(message) },
                       open: { [weak self] in self?.open(message) },
@@ -373,6 +377,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         for id in order where !revealed.contains(id) && !waiting.contains(id) {
             if !isOpening, let message = messages[id], message.arrivedLive, !message.isOutgoing {
                 waiting.insert(id)
+            } else if popsRetried, let message = messages[id], message.isOutgoing, message.itemID == nil,
+                      launch?.messageIDs.contains(id) != true {
+                popsRetried = false
+                waiting.insert(id)
             } else {
                 revealed.insert(id)
             }
@@ -496,7 +504,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             guard let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame,
                   frame.minY < line else { continue }
             waiting.remove(id)
-            if let message = messages[id] { seenNow.append(message) }
+            if let message = messages[id], !message.isOutgoing { seenNow.append(message) }
             let start = max(now, nextReveal)
             nextReveal = start + Metrics.revealStagger
             DispatchQueue.main.asyncAfter(deadline: .now() + (start - now)) { [weak self] in
@@ -524,14 +532,22 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // The menu runs this while its preview of the row is still on screen; a slide started now
         // plays hidden under that preview, which then just fades. Starting once the menu has
         // closed (about the length of its own closing animation) keeps the slide visible.
-        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.menuClose) { self.slideOut(message) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.menuClose) { self.slideOut(message, then: self.delete) }
     }
 
-    private func slideOut(_ message: ChatMessage) {
+    /// A retried message leaves the way a deleted one does, and the copy sent in its place pops in.
+    private func beginRetry(_ message: ChatMessage) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.menuClose) {
+            self.popsRetried = true
+            self.slideOut(message, then: self.retry)
+        }
+    }
+
+    private func slideOut(_ message: ChatMessage, then remove: (ChatMessage) -> Void) {
         guard !reduceMotion, let index = order.firstIndex(of: message.id),
               let cell = collection.cellForItem(at: IndexPath(item: index, section: 0)),
               let picture = cell.contentView.snapshotView(afterScreenUpdates: true) else {
-            delete(message)
+            remove(message)
             return
         }
         picture.frame = collection.convert(cell.contentView.frame, from: cell)
@@ -547,7 +563,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // The row itself leaves unseen: otherwise the collection view's own removal fades it in
         // place under the picture.
         cell.contentView.isHidden = true
-        delete(message)
+        remove(message)
         UIView.animate(springDuration: 0.4, bounce: 0) {
             picture.transform = CGAffineTransform(translationX: slide, y: 0)
                 .scaledBy(x: Metrics.removalScale, y: Metrics.removalScale)

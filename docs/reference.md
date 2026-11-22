@@ -157,8 +157,8 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Gap, same sender after a longer pause | 6 |
 | Gap, other sender or a pill | 12 |
 | Tail | reaches 5 past the side, spans 28 up the side and along the bottom, curls up 3.5 |
-| Pop-in | from 0.4 scale at the bottom corner on the sender's side, one bubble-width out |
-| Removal | slides to the side while shrinking to 0.4 |
+| Pop-in (the other person's new message, a retried message's copy) | from 0.4 scale at the bottom corner on the sender's side, one bubble-width out |
+| Removal (deleted or retried message) | slides to its own side while shrinking to 0.4, after the menu's 0.35 s close |
 | Auto-scroll for an arriving message | when within 80 of the end |
 | First unread message on opening | placed 100 above the composer |
 | Messages loaded per room | the latest 200 |

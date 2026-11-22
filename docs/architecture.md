@@ -180,7 +180,7 @@ The conversation is a UIKit `UICollectionView` in a `UIViewControllerRepresentab
 - **Updates.** A diffable data source keyed by message id. A row is reconfigured when it changes, or when the row above it changes (that affects its spacing and tail). Only removals animate.
 - **Deleting.** It starts 0.35 s after the menu action, roughly the menu's closing time. Otherwise the slide plays hidden under the menu's preview. A snapshot slides and shrinks to the edge while the real row is removed.
 - **Scrolling to new messages.** The list opens at the end before the first frame. A just-sent message always scrolls to the end. An arriving one does only when the list is within 80 pt of the end. The list follows `Conversation.newMessageCount`, which history loads never raise.
-- **Pop-in.** Only live arrivals pop in (`ChatMessage.arrivedLive`), and only the first time their row is set up.
+- **Pop-in.** Only live arrivals pop in (`ChatMessage.arrivedLive`), and only the first time their row is set up. A retried message's copy borrows the same waiting-and-reveal path, mirrored to the right, since it has no `LaunchSource`: `MessageCollection` slides the failed row out with the delete picture and marks the next local outgoing message not in a `SendLaunch` as waiting. It is never reported as seen, which only concerns the other person's messages.
   - Messages present at the first real update count as seen. An empty stand-in applied in `viewDidLoad` made stored messages pop in again.
   - Waiting rows reveal as their top rises above the bar, 40 ms apart.
   - The bubble draws itself offset and scaled from 0.4 and springs into place. With Reduce Motion it only fades.

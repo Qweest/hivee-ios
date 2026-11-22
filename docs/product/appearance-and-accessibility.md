@@ -50,6 +50,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Sending a message | Starts at the composer field's place and size, behind it, and rises into its own place: up on the shared spring, sideways and in size without overshoot | Appears in place at once |
 | Sending a photo | Starts at the Gallery button's place, size and shape, behind it, showing the photo, and grows into its bubble the same way; several leave one after another | Appears in place at once |
 | A photo arriving on the device | Fades in over its blurred preview on the gentle curve | The same fade |
+| Retrying a failed message | The failed message slides out to the right while shrinking into its bottom corner, as a deleted one does, and its copy pops in at the bottom from the right, growing out of its bottom-right corner with a springy overshoot | The failed message disappears at once and its copy fades in |
 | “Not sent” or “Unavailable” band across a bubble's corner appearing | Fades in on the gentle curve | The same fade |
 | Pills on a photo or video (length, size) coming or going | Each fades on the gentle curve; the size pill fades as soon as a download starts, and the glass circle's arrow turns into the spinner a moment later, once its press ends; pills after it slide into place | Fades only |
 | Sending a file | Starts at the Files button's place, size and shape, behind it, and grows into its bubble the same way as a message, its contents fading in inside the shape; several leave one after another | Appears in place at once |

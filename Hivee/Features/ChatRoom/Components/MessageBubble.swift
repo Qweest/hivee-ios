@@ -37,8 +37,8 @@ struct MessageBubble: View {
     @State private var isMovedAcross = false
     @State private var isMovedUp = false
     @State private var isResized = false
-    /// False while a message from the other person waits to be seen: it is drawn small and off
-    /// to the left, and pops into place when the list sets it to true.
+    /// False while a message waits to be seen (one from the other person, or one just retried): it
+    /// is drawn small and off to its own side, and pops into place when the list sets it to true.
     let isRevealed: Bool
     /// Whether it ends a quick run from its sender, so it has the tail.
     let hasTail: Bool
@@ -169,11 +169,14 @@ struct MessageBubble: View {
             .opacity(launchSource != nil && !isLaunched ? 0 : 1)
             // A message from the other person, when first seen, slides in from the left, from one
             // bubble-width away, growing from 40% out of its bottom-leading corner on the shared
-            // spring. Only the drawing moves. With Reduce Motion it fades in instead.
-            .visualEffect { [isRevealed, reduceMotion, popScale = Metrics.popScale] content, proxy in
+            // spring; a retried message does the same from the right. Only the drawing moves. With
+            // Reduce Motion it fades in instead.
+            .visualEffect { [isRevealed, reduceMotion, isOutgoing = message.isOutgoing,
+                             popScale = Metrics.popScale] content, proxy in
                 content
-                    .scaleEffect(isRevealed || reduceMotion ? 1 : popScale, anchor: .bottomLeading)
-                    .offset(x: isRevealed || reduceMotion ? 0 : -proxy.size.width)
+                    .scaleEffect(isRevealed || reduceMotion ? 1 : popScale,
+                                 anchor: isOutgoing ? .bottomTrailing : .bottomLeading)
+                    .offset(x: isRevealed || reduceMotion ? 0 : (isOutgoing ? 1 : -1) * proxy.size.width)
             }
             .opacity(reduceMotion && !isRevealed ? 0 : 1)
             .animation(Motion.spring(reduceMotion: reduceMotion), value: isRevealed)
