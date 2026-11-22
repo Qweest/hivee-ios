@@ -33,6 +33,7 @@ struct MediaContent: View {
         static let previewBlur: CGFloat = 12
         /// How far a video's length sits from the photo's top-leading corner, clear of its curve.
         static let badgeInset: CGFloat = 8
+        static let pillSpacing: CGFloat = 4
     }
 
     init(file: FileAttachment, media: FileAttachment.Media, download: @escaping () -> Void = {}) {
@@ -74,10 +75,16 @@ struct MediaContent: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                if let duration = media.duration, media.kind == .video {
-                    MediaLengthBadge(seconds: duration)
-                        .padding(Metrics.badgeInset)
+                // A video's length, then the size of anything waiting for a tap to download.
+                HStack(spacing: Metrics.pillSpacing) {
+                    if let duration = media.duration, media.kind == .video {
+                        MediaPill(MediaPill.length(duration))
+                    }
+                    if file.state == .offered {
+                        MediaPill(FileRow.sizeText(file.size))
+                    }
                 }
+                .padding(Metrics.badgeInset)
             }
             .padding(Metrics.inset)
             .task(id: file.canOpen ? file.url : nil) { await loadImage() }
@@ -100,15 +107,18 @@ struct MediaContent: View {
     }
 }
 
-/// A video's length in white on a small dark translucent capsule, such as “0:22” or “1:02:05”,
-/// over the top-leading corner of its picture, like a video's length in Photos: a plain label,
-/// not glass, so it reads the same over any picture. It only shows the length: VoiceOver reads it with the message, and taps
-/// pass through to the message.
-struct MediaLengthBadge: View {
-    let seconds: Int
+/// A short label in white on a small dark translucent capsule over the top-leading corner of a
+/// picture, like a video's length in Photos: a video's length (“0:22”, “1:02:05”), or the size of
+/// media waiting to be downloaded (“24 MB”). Plain rather than glass, so it reads the same over
+/// any picture. It only shows: VoiceOver reads the same with the message, and taps pass through
+/// to the message.
+struct MediaPill: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(Self.text(seconds))
+        Text(text)
             .font(.caption.weight(.semibold).monospacedDigit())
             .foregroundStyle(.white)
             .padding(.horizontal, 8)
@@ -120,7 +130,8 @@ struct MediaLengthBadge: View {
             .accessibilityHidden(true)
     }
 
-    static func text(_ seconds: Int) -> String {
+    /// A video's length: minutes and seconds, with hours from an hour.
+    static func length(_ seconds: Int) -> String {
         Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
     }
 }

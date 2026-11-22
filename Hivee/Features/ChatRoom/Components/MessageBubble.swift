@@ -191,7 +191,7 @@ struct MessageBubble: View {
         guard let file = message.file else { return message.text }
         if let media = file.media {
             guard media.kind == .video else { return "Photo" }
-            return "Video, \(MediaLengthBadge.text(media.duration ?? 0))"
+            return "Video, \(MediaPill.length(media.duration ?? 0))"
         }
         return "File, \(file.name), \(FileRow.sizeText(file.size))"
     }
@@ -207,7 +207,10 @@ struct MessageBubble: View {
     private var fileStateDescription: String {
         switch message.file?.state {
         case .downloading: "Downloading"
-        case .offered: "Not downloaded"
+        // Media shows its size only while it waits, so it is read then; a file's name and size
+        // are in its label.
+        case .offered: message.file?.media == nil ? "Not downloaded"
+            : "Not downloaded, \(FileRow.sizeText(message.file?.size ?? 0))"
         case .unavailable: "Unavailable"
         case .ready, nil: ""
         }
