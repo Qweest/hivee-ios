@@ -6,6 +6,7 @@ struct HiveeApp: App {
     @StateObject private var engine: EngineRuntime
     @StateObject private var rooms: RoomService
     @StateObject private var conversations: ConversationService
+    @State private var backgroundTransfers = BackgroundTransfers()
 
     init() {
         let runtime = EngineRuntime()
@@ -25,10 +26,13 @@ struct HiveeApp: App {
                     engine.setActive(true)
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { engine.setActive(true) }
-                    else if phase == .background {
+                    if phase == .active {
+                        backgroundTransfers.appWillEnterForeground()
+                        engine.setActive(true)
+                    } else if phase == .background {
                         rooms.saveNow()
-                        engine.setActive(false)
+                        // Uploads and downloads in progress finish first, within the time iOS gives.
+                        backgroundTransfers.appDidEnterBackground(runtime: engine, pending: conversations.$hasPendingTransfers)
                     }
                 }
 #else

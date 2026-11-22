@@ -53,6 +53,7 @@ final class ConversationService: ObservableObject {
                                                                                 count: Self.historyCount)),
               let history = try? MessageWire.history(reply) else { return }
         // Failing quietly keeps what the room already shows; the next opening tries again.
+        noteTransfers(history)
         store.updateConversation(id) { $0.load(history.map(Self.chatMessage)) }
         downloadSmallMedia(in: id)
         // Catches hidden items that arrived while nothing was listening, such as during startup.
@@ -63,6 +64,7 @@ final class ConversationService: ObservableObject {
     private func receive(_ event: EngineReply) {
         guard MessageWire.messageEvents.contains(event.name), case .running(let profile) = runtime.state else { return }
         let messages = MessageWire.messages(in: event, userID: profile.userID)
+        noteTransfers(messages)
         let byRoom = Dictionary(grouping: messages) { message in
             message.contactID.flatMap { rooms.room(forContact: $0, userID: profile.userID) }
         }
@@ -82,6 +84,35 @@ final class ConversationService: ObservableObject {
             markHiddenRead(hidden)
         } else if countsChanged {
             refreshUnread()
+        }
+    }
+
+    // MARK: Transfers in progress
+
+    /// Whether a file, photo or video is still being sent (handed to the engine, or going up to the
+    /// file servers) or downloaded (asked for, or coming down). Leaving the app waits for these,
+    /// within the time iOS gives, so a transfer started just before usually finishes. A download
+    /// asked for before the sender's upload finished counts too, though it may only be waiting.
+    @Published private(set) var hasPendingTransfers = false
+    /// Files the engine reports as still uploading or downloading, from the latest of their
+    /// messages seen.
+    private var transferringFileIDs = Set<Int64>() { didSet { updatePendingTransfers() } }
+    /// Sends still copying their files or waiting for the engine to store them.
+    private var sendsInFlight = 0 { didSet { updatePendingTransfers() } }
+
+    private func updatePendingTransfers() {
+        let pending = !transferringFileIDs.isEmpty || sendsInFlight > 0
+        if pending != hasPendingTransfers { hasPendingTransfers = pending }
+    }
+
+    private func noteTransfers(_ messages: [EngineMessage]) {
+        for message in messages {
+            guard let file = message.file else { continue }
+            if file.status == .uploading || file.status == .downloading {
+                transferringFileIDs.insert(file.fileID)
+            } else if transferringFileIDs.contains(file.fileID) {
+                transferringFileIDs.remove(file.fileID)
+            }
         }
     }
 
@@ -184,7 +215,9 @@ final class ConversationService: ObservableObject {
             ChatMessage.local(file: FileAttachment(name: file.name, size: file.size, state: .ready))
         }
         store.updateConversation(id) { conversation in messages.forEach { conversation.append($0) } }
+        sendsInFlight += 1
         Task {
+            defer { sendsInFlight -= 1 }
             let copies = await Task.detached { files.map(Self.copyIntoFilesFolder) }.value
             if let old { delete(old, in: id) }
             let sent = zip(messages, copies).compactMap { message, path in path.map { (message, $0) } }
@@ -205,6 +238,7 @@ final class ConversationService: ObservableObject {
             do {
                 let stored = try MessageWire.sentMessages(try await runtime.command(
                     try MessageWire.sendFilesCommand(contactID: contact.contactID, paths: sent.map(\.1))))
+                noteTransfers(stored)
                 store.updateConversation(id) { conversation in
                     for ((message, _), stored) in zip(sent, stored) {
                         conversation.resolve(message.id, with: Self.chatMessage(stored))
@@ -269,11 +303,14 @@ final class ConversationService: ObservableObject {
         }
         let sent = written.compactMap { photo in photo.path.map { (message: photo.message, path: $0, preview: photo.preview) } }
         if !sent.isEmpty {
+            sendsInFlight += 1
             Task {
+                defer { sendsInFlight -= 1 }
                 do {
                     let stored = try MessageWire.sentMessages(try await runtime.command(
                         try MessageWire.sendPhotosCommand(contactID: contact.contactID,
                                                           photos: sent.map { ($0.path, $0.preview) })))
+                    noteTransfers(stored)
                     store.updateConversation(id) { conversation in
                         for (photo, stored) in zip(sent, stored) {
                             conversation.resolve(photo.message.id, with: Self.chatMessage(stored))
@@ -309,7 +346,9 @@ final class ConversationService: ObservableObject {
             return ChatMessage.local(file: FileAttachment(name: name, size: size, state: .ready, media: media))
         }
         store.updateConversation(id) { conversation in messages.forEach { conversation.append($0) } }
+        sendsInFlight += 1
         Task {
+            defer { sendsInFlight -= 1 }
             let paths = await Task.detached { named.map { Self.moveIntoFilesFolder($0.video, name: $0.name) } }.value
             if let old { delete(old, in: id) }
             let folder = Self.filesFolder
@@ -333,6 +372,7 @@ final class ConversationService: ObservableObject {
                 let stored = try MessageWire.sentMessages(try await runtime.command(
                     try MessageWire.sendVideosCommand(contactID: contact.contactID,
                                                       videos: sent.map { ($0.path, $0.video.preview, $0.video.duration) })))
+                noteTransfers(stored)
                 store.updateConversation(id) { conversation in
                     for (video, stored) in zip(sent, stored) {
                         conversation.resolve(video.message.id, with: Self.chatMessage(stored))
@@ -398,6 +438,7 @@ final class ConversationService: ObservableObject {
         Task {
             do {
                 let updated = try MessageWire.receivedFile(try await runtime.command(MessageWire.receiveFileCommand(fileID: fileID)))
+                noteTransfers([updated])
                 store.updateConversation(id) { $0.apply([Self.chatMessage(updated)]) }
             } catch {
                 store.updateConversation(id) { $0.setFileState(.offered, of: message.id) }
@@ -444,6 +485,8 @@ final class ConversationService: ObservableObject {
                 try MessageWire.validateDeletion(try await runtime.command(
                     MessageWire.deleteCommand(contactID: contact.contactID, itemIDs: [itemID])))
                 store.updateConversation(id) { $0.finishDeleting(itemID) }
+                // Deleting cancels its transfer, which sends no event of its own.
+                if let fileID = removed.message.file?.fileID { transferringFileIDs.remove(fileID) }
                 EngineStorage.removeEmptyFileFolders()
             } catch {
                 store.updateConversation(id) { $0.restore(removed.message, at: removed.index) }

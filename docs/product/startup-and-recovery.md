@@ -18,7 +18,7 @@ The app reuses the saved profile instead of creating a new identity, and restore
 
 ## Leaving the app
 
-When Hivee goes into the background, it asks the engine to suspend and closes its local storage. Leaving does not delete rooms. If iOS ends the app while it is away, the next opening is a fresh launch with the saved rooms.
+When Hivee goes into the background, it asks the engine to suspend and closes its local storage. If a file, photo or video is still being sent or downloaded, it first keeps the engine running for as long as iOS allows an app that has just left the screen (about half a minute) and suspends as soon as those finish, so a send or download started just before leaving usually completes. Coming back before then just carries on. Leaving does not delete rooms. If iOS ends the app while it is away, the next opening is a fresh launch with the saved rooms.
 
 ## Returning to the foreground
 

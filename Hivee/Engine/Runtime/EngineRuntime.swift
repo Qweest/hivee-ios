@@ -37,6 +37,13 @@ final class EngineRuntime: ObservableObject {
         }
     }
 
+    /// Suspends the engine and returns once it has settled, its store closed, so the app can be
+    /// frozen safely right after.
+    func suspendAndWait() async {
+        setActive(false)
+        while let lifecycle { await lifecycle.value }
+    }
+
     func command(_ text: String) async throws -> EngineReply {
         switch state {
         case .initialized, .running: return try await worker.send(text)
