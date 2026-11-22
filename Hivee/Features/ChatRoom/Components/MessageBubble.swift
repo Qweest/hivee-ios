@@ -4,8 +4,9 @@ import UIKit
 
 /// One message: the user's own on the right in the accent color, the other person's on the left
 /// in white, or a dark gray in dark appearance. The last message of a quick run from one sender has
-/// a tail at its bottom corner on the sender's side. A message that failed to send is washed with
-/// red from the bottom.
+/// a tail at its bottom corner on the sender's side. A band across its top trailing corner marks
+/// a message that failed to send (red, “Not sent”) or a file that can't be on this device (gray,
+/// “Unavailable”).
 /// Long-pressing opens the native menu: Copy (text only), Retry for a failed message, and Delete.
 ///
 /// A file message shows the file instead of text: a document symbol (yours from the moment it is
@@ -51,8 +52,17 @@ struct MessageBubble: View {
         var textSize: CGFloat = 9
         var color: Color = .red.opacity(0.75)
 
-        /// For a file, photo or video that can't be on this device.
-        static let unavailable = Band(text: "Unavailable")
+        /// A message of ours that failed to send: red, the one state to act on (Retry).
+        static let failed = Band(text: "Not sent")
+        /// A file, photo or video that can't be on this device: gray, a fact rather than an error.
+        static let unavailable = Band(text: "Unavailable", color: Color(white: 0.4).opacity(0.85))
+
+        /// The band a message shows, if any: a failure first, since it can be retried.
+        static func `for`(_ message: ChatMessage) -> Band? {
+            if message.isFailed { return .failed }
+            if message.file?.state == .unavailable { return .unavailable }
+            return nil
+        }
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -92,7 +102,6 @@ struct MessageBubble: View {
         static let oppositeInset: CGFloat = 48
         /// The widest a bubble gets, so lines stay readable on iPad and other wide screens.
         static let maxWidth: CGFloat = 520
-        static let failedWash = 0.55
         static let insets = EdgeInsets(top: 9, leading: 14, bottom: 9, trailing: 14)
         /// How long a just-sent row gets to settle in the list before it starts from the field.
         static let settleDelay: TimeInterval = 0.05
@@ -149,16 +158,6 @@ struct MessageBubble: View {
                 .animation(Motion.gentle(reduceMotion: reduceMotion), value: band)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            }
-            .overlay {
-                // Over the text too, but light enough to keep it readable. Fades in when a
-                // message fails while on screen.
-                LinearGradient(colors: [.red.opacity(Metrics.failedWash), .red.opacity(0)],
-                               startPoint: .bottom, endPoint: .top)
-                    .clipShape(shape)
-                    .opacity(message.isFailed ? 1 : 0)
-                    .animation(Motion.gentle(reduceMotion: reduceMotion), value: message.isFailed)
-                    .allowsHitTesting(false)
             }
             .modifier(LaunchMeasure(isMeasuring: launchSource != nil && !isLaunched, measured: place))
             .offset(x: atField && !isMovedAcross ? launch!.offset.width : 0)
@@ -516,7 +515,8 @@ private struct BubblesPreview: View {
             MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "Hey! Are we still on for tonight?", date: previewDate))
             MessageBubble(message: .stored(itemID: 2, isOutgoing: true, text: "Yes 🙌", date: previewDate), hasTail: false)
             MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
-            MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true))
+            MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true),
+                          band: .failed)
             MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate,
                                            file: FileAttachment(fileID: 1, name: "Trip plan.pdf", size: 2_400_000, state: .ready)), hasTail: false)
             MessageBubble(message: .stored(itemID: 6, isOutgoing: true, text: "", date: previewDate,
@@ -528,7 +528,7 @@ private struct BubblesPreview: View {
             MessageBubble(message: .stored(itemID: 9, isOutgoing: false, text: "", date: previewDate,
                                            file: FileAttachment(fileID: 5, name: "Old invoice.pdf", size: 96_000, state: .unavailable)), band: .unavailable)
             MessageBubble(message: .stored(itemID: 10, isOutgoing: true, text: "", date: previewDate, isFailed: true,
-                                           file: FileAttachment(fileID: 6, name: "Slides.key", size: 18_500_000, state: .ready)))
+                                           file: FileAttachment(fileID: 6, name: "Slides.key", size: 18_500_000, state: .ready)), band: .failed)
         }
         .padding(12)
         .frame(maxHeight: .infinity)
@@ -560,7 +560,7 @@ private struct PhotoBubblesPreview: View {
                 MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate, isFailed: true,
                                                file: FileAttachment(fileID: 5, name: "IMG_5.jpg", size: 410_000,
                                                                     url: DemoMessages.photoFile(name: "preview-photo.jpg"),
-                                                                    state: .ready, media: media)))
+                                                                    state: .ready, media: media)), band: .failed)
             }
             .padding(12)
         }
@@ -594,7 +594,7 @@ private struct VideoBubblesPreview: View {
                                                                     url: DemoMessages.photoFile(name: "preview-video.jpg"),
                                                                     state: .ready, media: tall)))
                 MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate, isFailed: true,
-                                               file: FileAttachment(fileID: 5, name: "VID_5.mp4", size: 5_800_000, state: .ready, media: wide)))
+                                               file: FileAttachment(fileID: 5, name: "VID_5.mp4", size: 5_800_000, state: .ready, media: wide)), band: .failed)
             }
             .padding(12)
         }

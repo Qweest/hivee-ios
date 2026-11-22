@@ -17,7 +17,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
 | Bottom bar pages | Attachments, composer and voice side by side, one at a time, paged by dragging sideways or tapping the system page dots below; the attachments page has glass Camera, Gallery and Files buttons with names, or symbols only when the names don't fit |
-| Message bubbles | Solid rounded bubbles, not glass: your own on the right in the accent color, the other person's on the left in white (dark gray in dark appearance); the last of a quick run from one sender has a small tail at its bottom corner on that sender's side; a failed message is washed with red from the bottom |
+| Message bubbles | Solid rounded bubbles, not glass: your own on the right in the accent color, the other person's on the left in white (dark gray in dark appearance); the last of a quick run from one sender has a small tail at its bottom corner on that sender's side; a failed message has a red “Not sent” band across its top-right corner, and a file that can't be on the device a gray “Unavailable” one |
 | Dates | “Today”, “Yesterday”, “November 12” or “December 12, 2024” above the first message of each day, on the same slim capsule as “New”, in the phone's own date format |
 | Left room | No composer once the other person has deleted the room; the conversation ends with “Left the room” in gray on a slim, slightly see-through capsule (the other person's bubble color) |
 
@@ -50,7 +50,7 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | Sending a message | Starts at the composer field's place and size, behind it, and rises into its own place: up on the shared spring, sideways and in size without overshoot | Appears in place at once |
 | Sending a photo | Starts at the Gallery button's place, size and shape, behind it, showing the photo, and grows into its bubble the same way; several leave one after another | Appears in place at once |
 | A photo arriving on the device | Fades in over its blurred preview on the gentle curve | The same fade |
-| “Unavailable” ribbon across a bubble's corner appearing | Fades in on the gentle curve | The same fade |
+| “Not sent” or “Unavailable” band across a bubble's corner appearing | Fades in on the gentle curve | The same fade |
 | Pills on a photo or video (length, size) coming or going | Each fades on the gentle curve; the size pill fades as soon as a download starts, and the glass circle's arrow turns into the spinner a moment later, once its press ends; pills after it slide into place | Fades only |
 | Sending a file | Starts at the Files button's place, size and shape, behind it, and grows into its bubble the same way as a message, its contents fading in inside the shape; several leave one after another | Appears in place at once |
 | “New” pill above the first unread message | Fades in on the gentle spring as the room opens | The same fade |
