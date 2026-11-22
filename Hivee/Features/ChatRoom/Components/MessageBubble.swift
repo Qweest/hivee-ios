@@ -41,11 +41,25 @@ struct MessageBubble: View {
     let isRevealed: Bool
     /// Whether it ends a quick run from its sender, so it has the tail.
     let hasTail: Bool
+    /// A band across the top trailing corner, such as “Unavailable”.
+    let band: Band?
+
+    /// A short word on a band across the bubble's corner: its text, its text size in points at
+    /// the default text size (it grows and shrinks with the user's text size), and its color.
+    struct Band: Equatable {
+        var text: String
+        var textSize: CGFloat = 9
+        var color: Color = .red.opacity(0.75)
+
+        /// For a file, photo or video that can't be on this device.
+        static let unavailable = Band(text: "Unavailable")
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
          download: @escaping () -> Void = {}, open: @escaping () -> Void = {}, isRevealed: Bool = true,
-         hasTail: Bool = true, launchFrom source: LaunchSource? = nil, launchDelay: TimeInterval = 0) {
+         hasTail: Bool = true, band: Band? = nil, launchFrom source: LaunchSource? = nil,
+         launchDelay: TimeInterval = 0) {
         self.message = message
         self.retry = retry
         self.delete = delete
@@ -55,6 +69,7 @@ struct MessageBubble: View {
         self.launchDelay = launchDelay
         self.isRevealed = isRevealed
         self.hasTail = hasTail
+        self.band = band
     }
 
     /// Where the bubble starts relative to its place: how far away, how much bigger or smaller,
@@ -121,6 +136,20 @@ struct MessageBubble: View {
             }
             // Contents larger than the source it starts from stay inside the growing shape.
             .modifier(LaunchClip(shape: launch?.clips == true ? launchShape : nil))
+            .overlay {
+                // Across the top trailing corner, clipped by the bubble, over whatever is there.
+                ZStack(alignment: .topTrailing) {
+                    Color.clear
+                    if let band {
+                        CornerBand(band: band)
+                            .transition(.opacity)
+                    }
+                }
+                .clipShape(shape)
+                .animation(Motion.gentle(reduceMotion: reduceMotion), value: band)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             .overlay {
                 // Over the text too, but light enough to keep it readable. Fades in when a
                 // message fails while on screen.
@@ -260,11 +289,68 @@ struct MessageBubble: View {
     }
 }
 
+/// A band across a bubble's top trailing corner, at 45°, with a short word along it, such as
+/// “Unavailable” on a file, photo or video that can't be on this device. Its thickness is its
+/// text's plus a little padding, so larger text makes a thicker band, and `CornerBandLayout`
+/// places it from the measured text so the whole word always shows; the bubble clips the long
+/// strip behind it to its own edge.
+struct CornerBand: View {
+    let band: MessageBubble.Band
+    /// Scales the band's text size with the user's text size, as caption 2 does.
+    @ScaledMetric(relativeTo: .caption2) private var scale: CGFloat = 1
+
+    private enum Metrics {
+        static let horizontalPadding: CGFloat = 6
+        static let verticalPadding: CGFloat = 2
+        /// Long enough to cross any corner; the bubble clips the ends.
+        static let stripLength: CGFloat = 1000
+        /// How small the text may get to fit a small bubble.
+        static let minimumScale: CGFloat = 0.5
+    }
+
+    var body: some View {
+        CornerBandLayout {
+            Text(band.text)
+                .font(.system(size: band.textSize * scale, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(Metrics.minimumScale)
+                .padding(.horizontal, Metrics.horizontalPadding)
+                .padding(.vertical, Metrics.verticalPadding)
+                // The strip behind the word runs far past it both ways, centered on it.
+                .background { band.color.frame(width: Metrics.stripLength) }
+                .rotationEffect(.degrees(45))
+        }
+    }
+}
+
+/// Places a 45° band over the top trailing corner of the space it is given, from the band's own
+/// size (its padded text, before turning). A word of width w and height h fits inside the corner
+/// when the band's middle is (w + h) / 2 in from the corner, measured square to the band: its edge
+/// nearest the corner then crosses the corner exactly w long. If the space is too small for that,
+/// the band is offered less width, and its text shrinks to fit.
+struct CornerBandLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let band = subviews.first else { return }
+        let root2 = 2.squareRoot()
+        let ideal = band.sizeThatFits(.unspecified)
+        // The word's far corners reach (w + h) / √2 down and in from the corner.
+        let available = min(bounds.width, bounds.height) * root2 - ideal.height
+        let size = band.sizeThatFits(ProposedViewSize(width: max(0, min(ideal.width, available)), height: ideal.height))
+        let shift = (size.width + size.height) / 2 / root2
+        band.place(at: CGPoint(x: bounds.maxX - shift, y: bounds.minY + shift), anchor: .center,
+                   proposal: ProposedViewSize(size))
+    }
+}
+
 /// A file in a bubble: a download arrow while it waits to be downloaded, a spinner while it
 /// downloads, and a document symbol once it is here (yours from the start), beside its name and size. Each change grows the
 /// new symbol in on the shared spring (a fade with Reduce Motion). A file that can't be on this
-/// device has a red “Unavailable” pill at the bottom trailing corner of its text, with room kept
-/// for it after the size, so the bubble widens just enough and it never covers the name or size.
+/// device keeps its symbol; the bubble's corner ribbon says so.
 struct FileRow: View {
     let file: FileAttachment
     let isOutgoing: Bool
@@ -273,10 +359,6 @@ struct FileRow: View {
 
     private var symbol: String {
         file.state == .offered ? "arrow.down.circle.fill" : "document.circle.fill"
-    }
-
-    private var unavailablePill: some View {
-        MessagePills([.init(id: "unavailable", text: "Unavailable", isWarning: true)])
     }
 
     static func sizeText(_ size: Int64) -> String {
@@ -305,17 +387,9 @@ struct FileRow: View {
                 Text(file.name)
                     .lineLimit(2)
                     .truncationMode(.middle)
-                HStack(spacing: 8) {
-                    Text(Self.sizeText(file.size))
-                        .font(.caption)
-                        .opacity(0.7)
-                    // Keeps the pill's room after the size, so the row is only as wide as it
-                    // needs; a spacer here stretched the bubble to its widest.
-                    if file.state == .unavailable { unavailablePill.hidden() }
-                }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if file.state == .unavailable { unavailablePill }
+                Text(Self.sizeText(file.size))
+                    .font(.caption)
+                    .opacity(0.7)
             }
         }
     }
@@ -452,7 +526,7 @@ private struct BubblesPreview: View {
             MessageBubble(message: .stored(itemID: 8, isOutgoing: false, text: "", date: previewDate,
                                            file: FileAttachment(fileID: 4, name: "notes.txt", size: 1_200, state: .downloading)), hasTail: false)
             MessageBubble(message: .stored(itemID: 9, isOutgoing: false, text: "", date: previewDate,
-                                           file: FileAttachment(fileID: 5, name: "Old invoice.pdf", size: 96_000, state: .unavailable)))
+                                           file: FileAttachment(fileID: 5, name: "Old invoice.pdf", size: 96_000, state: .unavailable)), band: .unavailable)
             MessageBubble(message: .stored(itemID: 10, isOutgoing: true, text: "", date: previewDate, isFailed: true,
                                            file: FileAttachment(fileID: 6, name: "Slides.key", size: 18_500_000, state: .ready)))
         }
@@ -476,7 +550,7 @@ private struct PhotoBubblesPreview: View {
                 MessageBubble(message: .stored(itemID: 2, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 2, name: "IMG_2.jpg", size: 420_000, state: .downloading, media: media)))
                 MessageBubble(message: .stored(itemID: 6, isOutgoing: false, text: "", date: previewDate,
-                                               file: FileAttachment(fileID: 6, name: "IMG_6.jpg", size: 420_000, state: .unavailable, media: media)))
+                                               file: FileAttachment(fileID: 6, name: "IMG_6.jpg", size: 420_000, state: .unavailable, media: media)), band: .unavailable)
                 MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 3, name: "IMG_3.jpg", size: 420_000,
                                                                     url: DemoMessages.photoFile(name: "preview-photo.jpg"),
@@ -510,7 +584,7 @@ private struct VideoBubblesPreview: View {
                 MessageBubble(message: .stored(itemID: 2, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 2, name: "VID_2.mp4", size: 6_400_000, state: .downloading, media: wide)))
                 MessageBubble(message: .stored(itemID: 6, isOutgoing: false, text: "", date: previewDate,
-                                               file: FileAttachment(fileID: 6, name: "VID_6.mp4", size: 6_400_000, state: .unavailable, media: wide)))
+                                               file: FileAttachment(fileID: 6, name: "VID_6.mp4", size: 6_400_000, state: .unavailable, media: wide)), band: .unavailable)
                 MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 3, name: "VID_3.mp4", size: 6_400_000,
                                                                     url: DemoMessages.photoFile(name: "preview-video.jpg"),
