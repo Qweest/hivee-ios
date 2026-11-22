@@ -150,7 +150,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | --- | --- |
 | Bubble corner radius | 18 |
 | Bubble text insets | 9 top and bottom, 14 sides |
-| Bubble maximum width | 520, and at least 48 from the opposite side |
+| Bubble maximum width | 520 (`ReadableWidth.max`, shared with the bar's pages), and at least 48 from the opposite side |
 | Screen side margin | 12 |
 | Gap, same sender within 60 s of the previous message | 1 (same run, tail only on the last) |
 | Gap, same sender after a longer pause | 6 |
@@ -172,7 +172,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Gap to the send button | 8 |
 | Growth | up to 5 lines of body text, then scrolls |
 | Bar hidden | 0.4 scale about its bottom center, below the screen's bottom edge |
-| Bar pages | attachments, composer (opening page), voice; each the bar's full width with 12 side padding, paged |
+| Bar pages | attachments, composer (opening page), voice; each the bar's full width with 12 side padding, paged; each page's controls at most 520 wide (`ReadableWidth.max`, as bubbles), centered, so only screens wider than 544 (iPhone Duo opened, iPad, landscape) are narrowed |
 | Bar padding | 16 above the pages, 26 below them for the page dots |
 | Page dots | system page control, 3 pages, as wide as its dots and 26 tall; tapping or scrubbing changes the page; VoiceOver adjustable |
 | Camera | `UIImagePickerController`, source `.camera`, media types all the camera offers (photo and video), `videoMaximumDuration` 300 s, `videoQuality` `.typeHigh`, full-screen cover; a photo is JPEG at quality 1 then `PhotoCompression`, a video `VideoCompression`; nothing saved to the library; `NSCameraUsageDescription` “Hivee uses the camera to take photos and videos you send in a room.”, `NSMicrophoneUsageDescription` “Hivee uses the microphone to record the sound of videos you take to send.”; denied or restricted access → alert “Camera Access Is Off” (Open Settings, Cancel); no camera → “No Camera” (OK); sends launch from the Camera button with `.fill` |

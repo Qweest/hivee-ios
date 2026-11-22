@@ -23,7 +23,8 @@ enum FooterMode: Int, CaseIterable, Identifiable {
 /// the message field and send button included, pages between them, snapping to each like the
 /// Home Screen's pages. The system's page dots at the bottom say which one is showing, and tapping
 /// them moves to the next page on that side, as on the Home Screen. The room opens on the message
-/// composer. The attachments page has its buttons; voice is a placeholder for now.
+/// composer. The attachments page has its buttons; voice is a placeholder for now. On wide screens
+/// the bar and its pages still span the screen, and each page's controls are centered.
 struct FooterPages<Composer: View>: View {
     @Binding var mode: FooterMode
     /// Opens the camera.
@@ -49,7 +50,10 @@ struct FooterPages<Composer: View>: View {
             // message does not move the other pages' content as it goes by.
             HStack(alignment: .bottom, spacing: 0) {
                 ForEach(FooterMode.allCases) { page in
+                    // Each page spans the bar, so it can be swiped anywhere, with its controls
+                    // centered at the room's readable width on wide screens.
                     content(for: page)
+                        .frame(maxWidth: ReadableWidth.max)
                         .padding(.horizontal, FooterPagesMetrics.horizontalPadding)
                         .containerRelativeFrame(.horizontal)
                         .id(page)

@@ -100,6 +100,8 @@ The attachments page has three Liquid Glass buttons as tall as the send button, 
 
 Moving away from the composer while typing closes the keyboard and keeps the draft; coming back shows the draft without reopening the keyboard, and tapping the field types again. The other pages share the bar's height and line up with the bottom of the composer, so the bar does not change height while moving between them.
 
+On wide screens, such as the iPhone Duo opened, iPad and iPhone in landscape, the bar still spans the screen and can be swiped anywhere across it, but each page's controls (the message field, the attachment buttons) stop growing at the same width as the widest message and stay centered. On iPhones in portrait they use the full width.
+
 ### Send button
 
 As soon as the field holds something other than spaces and new lines, a round **Send** button with an upward arrow appears to the right of the field, in the app's accent color (currently system blue) with a white arrow, and the field narrows to make room. The button's glass buds out of the field's right edge, level with the field, and separates into the circle as it appears; as it goes, it fades and shrinks back into the field's edge while the field widens again. Clearing the field and tapping Send both remove it this way. After sending a message of several lines, the field shrinks back to one line smoothly, its bottom staying where it is while its top lowers, and the conversation above follows it.

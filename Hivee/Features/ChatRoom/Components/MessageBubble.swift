@@ -101,7 +101,7 @@ struct MessageBubble: View {
         /// Space kept on the other side, so long messages still read as one person's.
         static let oppositeInset: CGFloat = 48
         /// The widest a bubble gets, so lines stay readable on iPad and other wide screens.
-        static let maxWidth: CGFloat = 520
+        static let maxWidth = ReadableWidth.max
         static let insets = EdgeInsets(top: 9, leading: 14, bottom: 9, trailing: 14)
         /// How long a just-sent row gets to settle in the list before it starts from the field.
         static let settleDelay: TimeInterval = 0.05

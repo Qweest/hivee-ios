@@ -179,7 +179,7 @@ The conversation is a UIKit `UICollectionView` in a `UIViewControllerRepresentab
 - **Unread count.** `ChatRoomStore.openRoomID` records the unread count in `willSet`, because by `didSet` the service has already cleared it.
 - **Dates.** `MessageDay.label` asks the relative formatter about the real today and yesterday. Rows regroup on day-change and time-change notifications.
 - **"Left the room".** It's a row appended while the room is `left`. Leaving is always the last event.
-- **Bubble width.** Capped at 520 pt by a small `Layout`. A `maxWidth` frame stretches short bubbles.
+- **Bubble width.** Capped at 520 pt (`ReadableWidth.max`, which also caps the footer pages' controls) by a small `Layout`. A `maxWidth` frame stretches short bubbles.
 - **Connection panel.** The invite or spinner sits in its own `ScrollView` over the conversation, so it can cross-fade out when the room connects.
 
 ### Footer and composer
