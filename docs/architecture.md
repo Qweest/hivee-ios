@@ -84,7 +84,7 @@ Each saved room may hold a `RoomConnection`: user id, pending connection id, con
 
 ## Saved data
 
-- Room appearance and connection stages live in protected `Application Support/Hivee/rooms.json`. The engine's encrypted database holds the profile and messages.
+- Room appearance, connection stages and each room's honeycomb cell live in protected `Application Support/Hivee/rooms.json`. The engine's encrypted database holds the profile and messages.
 - Records are decoded one by one, and invalid or duplicate ones are dropped. An unreadable file is copied aside and never overwritten.
 - Snapshots are encoded on the main actor and written in order on a serial background queue. A failed write keeps the rooms in memory and retries on the next save or foreground activation.
 - Edits update the UI at once, but the disk write waits 600 ms (`editSaveDelay`), so typing a name doesn't write once per letter. `saveNow()` flushes a waiting write when the app goes to the background.
@@ -95,7 +95,8 @@ Each saved room may hold a `RoomConnection`: user id, pending connection id, con
 
 ### Layout
 
-- `HoneycombLayout` handles placement, insertion, removal (one inward chain is pulled into the gap) and culling. It's pure and tested in `HomeGeometryTests`. Geometry is tuned in `BubbleMetrics`, and look and springs in `BubbleAppearance`.
+- `HoneycombLayout` handles placement, insertion, removal (one inward chain is pulled into the gap) and culling.
+- **Saved cells.** `RoomService.save()` copies `layout.roomCells` into every record before writing, and `RoomBubbleStore.onLayoutChange` triggers a save whenever `revision` moves, which covers the chain that closes a deleted room's gap after its bubble vanishes. At launch `HoneycombLayout(rooms:savedCells:)` restores them. Rebuilding from creation dates at each launch didn't match the field the session's inserts and removals had built, so rooms jumped around after a relaunch. A restored layout's `revision` starts at the room count, so the side the next room goes to can differ from the previous session; only the cells are kept. It's pure and tested in `HomeGeometryTests`. Geometry is tuned in `BubbleMetrics`, and look and springs in `BubbleAppearance`.
 - Edits to a room don't move `revision`. They advance a separate `detailsVersion`, and `BubbleScrollController` refreshes on either one. Moving `revision` on edits sprang every bubble, could shrink the camera bounds, and changed the next insertion angle, which is seeded from `revision`. A test guards this.
 
 ### Scrolling (`BubbleScrollView`)

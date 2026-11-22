@@ -27,6 +27,50 @@ final class HoneycombTests: XCTestCase {
         XCTAssertEqual(edited.createdAt, rooms[3].createdAt)
     }
 
+    func testSavedCellsRestoreTheFieldExactlyAsItWasLeft() {
+        let rooms = Room.fixtures(count: 30)
+        var layout = HoneycombLayout(rooms: [])
+        for room in rooms { layout = layout.inserting(room) }
+        for id in [rooms[3].id, rooms[17].id, rooms[25].id] { layout = layout.removing(id) }
+        let remaining = layout.placements.compactMap(\.room)
+        let restored = HoneycombLayout(rooms: remaining.shuffled(), savedCells: layout.roomCells)
+        XCTAssertEqual(restored.roomCells, layout.roomCells)
+        // A new room still lands next to Add, and every room off its one chain keeps its cell.
+        let next = Room.fixtures(count: 31)[30]
+        let grown = restored.inserting(next).roomCells
+        XCTAssertEqual(grown[next.id]?.ringFromCenter, 1)
+        let moved = restored.roomCells.filter { grown[$0.key] != $0.value }
+        XCTAssertLessThanOrEqual(moved.count, restored.roomCells.values.map(\.ringFromCenter).max()!)
+    }
+
+    func testInvalidSavedCellsFallBackToTheNearestFreeCells() {
+        let rooms = Room.fixtures(count: 4)
+        let saved: [UUID: HoneycombCell] = [
+            rooms[3].id: HoneycombCell(q: 1, r: 0),
+            rooms[2].id: HoneycombCell(q: 1, r: 0),   // already taken by a newer room
+            rooms[1].id: HoneycombCell(q: 0, r: 0),   // Add's cell
+            rooms[0].id: HoneycombCell(q: 40, r: 0),  // further out than four rooms can reach
+        ]
+        let layout = HoneycombLayout(rooms: rooms, savedCells: saved)
+        let cells = layout.placements.map(\.cell)
+        XCTAssertEqual(Set(cells).count, cells.count)
+        XCTAssertEqual(layout.roomCells[rooms[3].id], HoneycombCell(q: 1, r: 0))
+        XCTAssertTrue(layout.placements.compactMap { $0.room == nil ? nil : $0.cell }.allSatisfy { $0.ringFromCenter == 1 })
+        // Unplaced rooms fill the nearest free cells newest first, as with nothing saved.
+        let fresh = HoneycombLayout(rooms: Array(rooms.prefix(3)))
+        let free = HoneycombLayout.cells(count: 5).filter { $0 != HoneycombLayout.centerCell && $0 != HoneycombCell(q: 1, r: 0) }
+        XCTAssertEqual(layout.roomCells[rooms[2].id], free[0])
+        XCTAssertEqual(layout.roomCells[rooms[1].id], free[1])
+        XCTAssertEqual(layout.roomCells[rooms[0].id], free[2])
+        XCTAssertEqual(HoneycombLayout(rooms: rooms.prefix(3).map { $0 }).roomCells, fresh.roomCells)
+    }
+
+    func testCellsAreSavedAsQAndR() throws {
+        let data = try JSONEncoder().encode(HoneycombCell(q: 2, r: -1))
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: data) as? [String: Int], ["q": 2, "r": -1])
+        XCTAssertEqual(try JSONDecoder().decode(HoneycombCell.self, from: data), HoneycombCell(q: 2, r: -1))
+    }
+
     func testRoomEmojiCanBeChanged() {
         XCTAssertEqual(Room.fixtures(count: 1)[0].edited(emoji: "🦊").emoji, "🦊")
     }

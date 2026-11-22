@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-struct HoneycombCell: Hashable {
+struct HoneycombCell: Hashable, Codable {
     let q: Int
     let r: Int
 
@@ -40,7 +40,11 @@ struct HoneycombLayout {
     let detailsVersion: Int
     let insertedRoomID: UUID?
 
-    init(rooms: [Room], insertedRoomID: UUID? = nil) {
+    /// Rooms go back to their saved cells. A saved cell is kept only if it is a room cell no
+    /// further out than the number of rooms (where adding and removing can put one) and not
+    /// already taken by a newer room. Every other room fills the nearest free cells, newest
+    /// first, so with nothing saved the newest room sits next to Add.
+    init(rooms: [Room], savedCells: [UUID: HoneycombCell] = [:], insertedRoomID: UUID? = nil) {
         self.insertedRoomID = insertedRoomID
         revision = rooms.count
         let addCell = Self.centerCell
@@ -50,12 +54,28 @@ struct HoneycombLayout {
             return $0.createdAt > $1.createdAt
         }
         var result = [RoomPlacement(room: nil, cell: addCell)]
-        let cells = Self.cells(count: rooms.count + 1).filter { $0 != addCell }
-        for (room, cell) in zip(sorted, cells) {
+        var taken: Set<HoneycombCell> = [addCell]
+        var unplaced: [Room] = []
+        for room in sorted {
+            if let cell = savedCells[room.id], (1...max(1, rooms.count)).contains(cell.ringFromCenter),
+               taken.insert(cell).inserted {
+                result.append(RoomPlacement(room: room, cell: cell))
+            } else {
+                unplaced.append(room)
+            }
+        }
+        let free = Self.cells(count: rooms.count + 1).filter { !taken.contains($0) }
+        for (room, cell) in zip(unplaced, free) {
             result.append(RoomPlacement(room: room, cell: cell))
         }
         placements = result
         detailsVersion = 0
+    }
+
+    /// Each room's cell, as saved with the room.
+    var roomCells: [UUID: HoneycombCell] {
+        Dictionary(placements.compactMap { placement in placement.room.map { ($0.id, placement.cell) } },
+                   uniquingKeysWith: { first, _ in first })
     }
 
     private init(placements: [RoomPlacement], revision: Int, detailsVersion: Int, insertedRoomID: UUID?) {

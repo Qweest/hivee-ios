@@ -30,6 +30,8 @@ struct SavedRoom: Codable {
     var room: Room
     /// Nil until the creator first opens the room, or after creating the invite failed.
     var connection: RoomConnection?
+    /// Where the room's bubble sits on Home, so the field opens as it was left.
+    var cell: HoneycombCell?
 }
 
 /// Saved rooms with file protection, and each room's one-to-one engine connection: creating
@@ -60,8 +62,12 @@ final class RoomService: ObservableObject {
     init(runtime: EngineRuntime) {
         self.runtime = runtime
         records = archive.load(SavedRoom.self) { $0.room.id }
-        rooms = RoomBubbleStore(rooms: records.map(\.room))
+        rooms = RoomBubbleStore(rooms: records.map(\.room),
+                                savedCells: Dictionary(records.compactMap { record in record.cell.map { (record.room.id, $0) } },
+                                                       uniquingKeysWith: { first, _ in first }))
         for record in records { publish(record) }
+        // Rooms that move later, such as the chain closing a deleted room's gap, save their new cells.
+        rooms.onLayoutChange = { [weak self] in self?.save() }
         runtime.$state.sink { [weak self] state in
             guard let self, case .running(let profile) = state else { return }
             if !self.hasStarted { self.hasStarted = true }
@@ -320,6 +326,8 @@ final class RoomService: ObservableObject {
     private func save() {
         pendingSave?.cancel()
         pendingSave = nil
+        let cells = rooms.layout.roomCells
+        for index in records.indices { records[index].cell = cells[records[index].room.id] }
         // The room is already on screen; the write happens in the background. On failure the
         // rooms stay in memory and the next save or activation tries again. Completions arrive
         // in save order, so the latest snapshot decides whether a retry is needed.

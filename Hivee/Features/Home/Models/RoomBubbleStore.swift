@@ -3,14 +3,18 @@ import SwiftUI
 import Combine
 
 final class RoomBubbleStore: ObservableObject {
-    @Published private(set) var layout: HoneycombLayout
+    @Published private(set) var layout: HoneycombLayout {
+        didSet { if layout.revision != oldValue.revision { onLayoutChange?() } }
+    }
+    /// Called after rooms move to new cells (added, removed or restored), so their places can be saved.
+    var onLayoutChange: (() -> Void)?
     /// Deleted rooms whose bubbles are shrinking in place before leaving the layout.
     @Published private(set) var vanishingRoomIDs: Set<UUID> = []
     private(set) var rooms: [Room]
 
-    init(rooms: [Room] = []) {
+    init(rooms: [Room] = [], savedCells: [UUID: HoneycombCell] = [:]) {
         self.rooms = rooms
-        layout = HoneycombLayout(rooms: rooms)
+        layout = HoneycombLayout(rooms: rooms, savedCells: savedCells)
     }
 
     /// Data only: the room leaves the list immediately. Its bubble stays on Home, for example as

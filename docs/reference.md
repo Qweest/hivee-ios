@@ -77,7 +77,7 @@ A room's own settings accept any single emoji.
 
 Rooms sit on a hexagonal grid in axial coordinates (q, r), with Add at (0, 0). A cell's center is x = pitch × (q + r/2), y = pitch × r × √3/2. Its distance from the center is measured as q² + qr + r².
 
-- **Starting layout** (launch): cells are sorted by that distance, then by r, then by q. The newest room takes the first cell after Add, the next newest the second, and so on.
+- **Starting layout** (launch): each room goes back to its saved cell. Going from newest to oldest, a saved cell is kept when it is not Add's, its ring ((|q| + |r| + |q + r|) / 2) is between 1 and the number of rooms, and no newer room has taken it. The remaining rooms, newest first, fill the free cells in order of that distance, then r, then q. With nothing saved, the newest room takes the first cell after Add, the next newest the second, and so on. The golden-angle turn below starts from the number of rooms.
 - **Adding a room:**
   1. Find the empty cells touching occupied ones, and take the nearest to the center.
   2. Ties go to the cell furthest along a direction that turns by the golden angle (2.39996 radians) with each change, so new rooms don't keep landing on one side.
@@ -297,11 +297,12 @@ Files are copied into the engine's files folder (`Application Support/MessagingE
     "link": "the engine link",
     "isCreator": true,
     "stage": "invited | connecting | ready | left"
-  }
+  },
+  "cell": { "q": 1, "r": -1 }
 }]
 ```
 
-`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection` and `contactID` may be missing. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
+`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection`, `contactID` and `cell` may be missing. `cell` is the room's honeycomb cell in axial coordinates, written with every save from the layout on screen. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
 
 ## Platform-specific pieces
 

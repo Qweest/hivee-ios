@@ -81,7 +81,9 @@ Rotation and window-size changes aim to preserve the part of the field the user 
 
 ## Behind the scenes: restoration and availability
 
-Saved rooms return after restarting the app. Their names, emojis and colors are local data. Exact bubble positions and the user's last scroll position are not saved, so the field can be arranged differently after relaunch: it is rebuilt as a compact honeycomb with the newest rooms closest to Add and older rooms further out.
+Saved rooms return after restarting the app. Their names, emojis and colors are local data. The app also saves where each bubble sits, each time rooms are added, removed or move to close a gap, so Home opens with every room exactly where the user left it. The user's last scroll position is not saved: Home always opens on Add.
+
+A room without a usable saved place (for example one whose place is missing, clashes with another room or lies further out than the field could reach) takes the nearest free spot instead, newest rooms first. With no saved places at all, the field is built as a compact honeycomb with the newest rooms closest to Add and older rooms further out.
 
 At cold startup, a blank cover remains until the messaging engine first becomes ready. Home cannot be used through that cover. If the engine later becomes unavailable, the startup cover does not return and Home stays fully usable: panning and adding rooms keep working.
 
