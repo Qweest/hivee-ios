@@ -231,8 +231,9 @@ struct VoiceWave: View, Animatable {
                         let x = Double(step) / Double(Metrics.steps)
                         // Zero at both ends, one in the middle, with no corners.
                         let envelope = pow(sin(.pi * x), 2)
-                        let drift = sin(2 * .pi * line.idleCycles * x + line.idleSpeed * time)
-                        let sound = sin(2 * .pi * line.soundCycles * x + line.soundSpeed * time)
+                        let turn: Double = 2 * .pi * x
+                        let drift: Double = sin(turn * line.idleCycles + line.idleSpeed * time)
+                        let sound: Double = sin(turn * line.soundCycles + line.soundSpeed * time)
                         let wave = Metrics.idle * drift + (1 - Metrics.idle) * level * sound
                         let point = CGPoint(x: Metrics.inset + width * x, y: middle - reach * line.height * envelope * wave)
                         step == 0 ? path.move(to: point) : path.addLine(to: point)

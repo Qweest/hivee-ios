@@ -131,81 +131,94 @@ struct MessageBubble: View {
         }
     }
 
-    private var bubble: some View {
+    /// The bubble's shape with its contents and band, as it is drawn while it launches.
+    private var surface: some View {
         let atField = launch != nil
         let launchShape = BubbleShape(grow: atField && !isResized ? launch!.grow : .zero,
                                       cornerRadius: atField && !isResized ? launch!.cornerRadius : Metrics.cornerRadius,
                                       tail: tail)
-        let media = message.file?.media
+        let insets: EdgeInsets = message.file?.voice != nil ? Metrics.voiceInsets
+            : message.file?.media == nil ? Metrics.insets : EdgeInsets()
+        let textColor: Color = message.isOutgoing ? .white : .primary
+        let fill: Color = message.isOutgoing ? .accentColor : Color(uiColor: .tertiarySystemBackground)
+        let textShift: CGSize = atField && !isResized ? launch!.textShift : .zero
+        let contentOpacity: Double = launch?.fadesIn == true && !isResized ? 0 : 1
         return content
-            .foregroundStyle(message.isOutgoing ? Color.white : Color.primary)
-            .offset(atField && !isResized ? launch!.textShift : .zero)
-            .opacity(launch?.fadesIn == true && !isResized ? 0 : 1)
-            .padding(message.file?.voice != nil ? Metrics.voiceInsets : media == nil ? Metrics.insets : EdgeInsets())
-            .background {
-                launchShape
-                    .fill(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
-            }
+            .foregroundStyle(textColor)
+            .offset(textShift)
+            .opacity(contentOpacity)
+            .padding(insets)
+            .background { launchShape.fill(fill) }
             // Contents larger than the source it starts from stay inside the growing shape.
             .modifier(LaunchClip(shape: launch?.clips == true ? launchShape : nil))
-            .overlay {
-                // Across the top trailing corner, clipped by the bubble, over whatever is there.
-                ZStack(alignment: .topTrailing) {
-                    Color.clear
-                    if let band {
-                        CornerBand(band: band)
-                            .transition(.opacity)
-                    }
-                }
-                .clipShape(shape)
-                .animation(Motion.gentle(reduceMotion: reduceMotion), value: band)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            .overlay { bandOverlay }
+    }
+
+    /// Across the top trailing corner, clipped by the bubble, over whatever is there.
+    private var bandOverlay: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.clear
+            if let band {
+                CornerBand(band: band)
+                    .transition(.opacity)
             }
+        }
+        .clipShape(shape)
+        .animation(Motion.gentle(reduceMotion: reduceMotion), value: band)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        if message.file == nil {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
+        }
+        if let file = message.file, file.canOpen, let url = file.url {
+            ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+        }
+        if message.isFailed {
+            Button("Retry", systemImage: "arrow.clockwise", action: retry)
+        }
+        Button("Delete", systemImage: "trash", role: .destructive) {
+            if VoicePlayer.shared.messageID == message.id { VoicePlayer.shared.stop() }
+            delete()
+        }
+    }
+
+    private var spokenLabel: String { message.isOutgoing ? "You: \(spokenContent)" : spokenContent }
+    private var spokenValue: String { message.isFailed ? "Not sent" : isPlayingVoice ? "Playing" : fileStateDescription }
+    private var isButton: Bool { message.file?.state == .offered || message.file?.canOpen == true }
+
+    private var spokenHint: String {
+        guard let file = message.file else { return "" }
+        if file.state == .offered { return "Downloads the \(fileNoun)" }
+        guard file.canOpen else { return "" }
+        if file.voice == nil { return "Opens the \(fileNoun)" }
+        return isPlayingVoice ? "Pauses the voice message" : "Plays the voice message"
+    }
+
+    private var bubble: some View {
+        let launchOffset: CGSize = launch.map {
+            CGSize(width: isMovedAcross ? 0 : $0.offset.width, height: isMovedUp ? 0 : $0.offset.height)
+        } ?? .zero
+        let bubbleOpacity: Double = launchSource != nil && !isLaunched ? 0 : 1
+        return surface
             .modifier(LaunchMeasure(isMeasuring: launchSource != nil && !isLaunched, measured: place))
-            .offset(x: atField && !isMovedAcross ? launch!.offset.width : 0)
-            .offset(y: atField && !isMovedUp ? launch!.offset.height : 0)
+            .offset(x: launchOffset.width)
+            .offset(y: launchOffset.height)
             // Hidden for the few frames until its place in the list settles.
-            .opacity(launchSource != nil && !isLaunched ? 0 : 1)
-            // A message from the other person, when first seen, slides in from the left, from one
-            // bubble-width away, growing from 40% out of its bottom-leading corner on the shared
-            // spring; a retried message does the same from the right. Only the drawing moves. With
-            // Reduce Motion it fades in instead.
-            .visualEffect { [isRevealed, reduceMotion, isOutgoing = message.isOutgoing,
-                             popScale = Metrics.popScale] content, proxy in
-                content
-                    .scaleEffect(isRevealed || reduceMotion ? 1 : popScale,
-                                 anchor: isOutgoing ? .bottomTrailing : .bottomLeading)
-                    .offset(x: isRevealed || reduceMotion ? 0 : (isOutgoing ? 1 : -1) * proxy.size.width)
-            }
-            .opacity(reduceMotion && !isRevealed ? 0 : 1)
-            .animation(Motion.spring(reduceMotion: reduceMotion), value: isRevealed)
+            .opacity(bubbleOpacity)
+            .modifier(PopIn(isRevealed: isRevealed, fromTrailing: message.isOutgoing, scale: Metrics.popScale,
+                            reduceMotion: reduceMotion))
             .contentShape(.contextMenuPreview, shape)
             .contentShape(.interaction, shape)
             .onTapGesture(perform: activate)
-            .contextMenu {
-                if message.file == nil {
-                    Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
-                }
-                if let file = message.file, file.canOpen, let url = file.url {
-                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                }
-                if message.isFailed {
-                    Button("Retry", systemImage: "arrow.clockwise", action: retry)
-                }
-                Button("Delete", systemImage: "trash", role: .destructive) {
-                    if VoicePlayer.shared.messageID == message.id { VoicePlayer.shared.stop() }
-                    delete()
-                }
-            }
+            .contextMenu { menuItems }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(message.isOutgoing ? "You: \(spokenContent)" : spokenContent)
-            .accessibilityValue(message.isFailed ? "Not sent" : isPlayingVoice ? "Playing" : fileStateDescription)
-            .accessibilityAddTraits(message.file?.state == .offered || message.file?.canOpen == true ? .isButton : [])
-            .accessibilityHint(message.file?.state == .offered ? "Downloads the \(fileNoun)"
-                               : message.file?.canOpen != true ? ""
-                               : message.file?.voice == nil ? "Opens the \(fileNoun)"
-                               : isPlayingVoice ? "Pauses the voice message" : "Plays the voice message")
+            .accessibilityLabel(spokenLabel)
+            .accessibilityValue(spokenValue)
+            .accessibilityAddTraits(isButton ? .isButton : [])
+            .accessibilityHint(spokenHint)
             // What a tap does, rather than a tap in the bubble's middle, which on a voice message
             // is its waveform and would play from halfway.
             .accessibilityAction(.default, activate)
@@ -624,4 +637,29 @@ private struct VideoBubblesPreview: View {
 #Preview("Large text") { BubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
 #endif
 
+/// A message from the other person, when first seen, slides in from the left, from one bubble-width
+/// away, growing from a small scale out of its bottom-leading corner on the shared spring; a retried
+/// message does the same from the right. Only the drawing moves. With Reduce Motion it fades in
+/// instead.
+private struct PopIn: ViewModifier {
+    let isRevealed: Bool
+    let fromTrailing: Bool
+    let scale: CGFloat
+    let reduceMotion: Bool
+
+    func body(content: Content) -> some View {
+        let isWaiting = !isRevealed && !reduceMotion
+        let anchor: UnitPoint = fromTrailing ? .bottomTrailing : .bottomLeading
+        let side: CGFloat = fromTrailing ? 1 : -1
+        let startScale: CGFloat = isWaiting ? scale : 1
+        return content
+            .visualEffect { content, proxy in
+                content
+                    .scaleEffect(startScale, anchor: anchor)
+                    .offset(x: isWaiting ? side * proxy.size.width : 0)
+            }
+            .opacity(reduceMotion && !isRevealed ? 0 : 1)
+            .animation(Motion.spring(reduceMotion: reduceMotion), value: isRevealed)
+    }
+}
 #endif

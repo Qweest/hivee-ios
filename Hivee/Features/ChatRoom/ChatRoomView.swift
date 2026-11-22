@@ -51,7 +51,14 @@ struct ChatRoomView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
 
+    // The body is split into stages because one long chain of modifiers took the compiler too
+    // long to type-check in preview builds.
     var body: some View {
+        withBackgroundWork
+    }
+
+    /// The room: the conversation or the connection panel, its background, header and edit sheet.
+    private var roomScreen: some View {
         ZStack {
             // Once connected: the messages, with the composer pinned to the keyboard.
             if isConnected {
@@ -108,6 +115,11 @@ struct ChatRoomView: View {
                 .modifier(EditTransition(namespace: editTransition, sourceID: Self.editSourceID))
         }
         .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.paletteIndex)
+    }
+
+    /// Quick Look, the file and photo pickers, and the camera.
+    private var withPickers: some View {
+        roomScreen
         // The room's other files on this device come along, to swipe between them.
         .quickLookPreview($openFile, in: openableFiles)
         .fileImporter(isPresented: $isPickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -127,6 +139,11 @@ struct ChatRoomView: View {
             CameraPicker { capture in Task { await send(capture) } }
                 .ignoresSafeArea()
         }
+    }
+
+    /// The camera problem, files left out, and the delete confirmation.
+    private var withAlerts: some View {
+        withPickers
         .alert(cameraProblem?.title ?? "", isPresented: Binding(get: { cameraProblem != nil },
                                                                set: { if !$0 { cameraProblem = nil } }),
                presenting: cameraProblem) { problem in
@@ -152,6 +169,11 @@ struct ChatRoomView: View {
         } message: {
             Text("This room will be removed from this device.")
         }
+    }
+
+    /// Creating the invite, loading messages, and the other person leaving.
+    private var withBackgroundWork: some View {
+        withAlerts
         .task(id: state == .creatingInvite) {
             if state == .creatingInvite { await prepareInvite() }
         }
