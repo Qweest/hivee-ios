@@ -71,6 +71,37 @@ final class HoneycombTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(HoneycombCell.self, from: data), HoneycombCell(q: 2, r: -1))
     }
 
+    func testARoomWithNewActivityMovesNextToAddAlongTwoChains() {
+        let rooms = Room.fixtures(count: 40)
+        var layout = HoneycombLayout(rooms: [])
+        for room in rooms { layout = layout.inserting(room) }
+        let outer = layout.placements.compactMap { $0.room == nil ? nil : $0 }
+            .max { $0.cell.ringFromCenter < $1.cell.ringFromCenter }!
+        let moved = layout.movingToCenter(outer.room!.id)
+        XCTAssertEqual(moved.roomCells[outer.room!.id]?.ringFromCenter, 1)
+        XCTAssertEqual(moved.revision, layout.revision + 1)
+        XCTAssertEqual(moved.movedRoomID, outer.room!.id)
+        XCTAssertEqual(moved.insertedRoomID, layout.insertedRoomID)
+        XCTAssertEqual(Set(moved.placements.map(\.cell)).count, moved.placements.count)
+        XCTAssertEqual(moved.roomCells.count, rooms.count)
+        // Only the room itself, the chain closing its gap and the chain making room near Add move.
+        let changed = layout.roomCells.filter { moved.roomCells[$0.key] != $0.value }.count
+        XCTAssertLessThanOrEqual(changed, 1 + 2 * outer.cell.ringFromCenter)
+        // Moving the newest room is not an insertion any more, so it does not grow from Add again.
+        let newest = rooms.last!.id
+        let farther = layout.inserting(Room.fixtures(count: 41)[40])
+        XCTAssertEqual(farther.movingToCenter(newest).insertedRoomID == newest, false)
+    }
+
+    func testARoomNextToAddStaysWhereItIs() {
+        var layout = HoneycombLayout(rooms: [])
+        for room in Room.fixtures(count: 20) { layout = layout.inserting(room) }
+        let inner = layout.placements.first { $0.room != nil && $0.cell.ringFromCenter == 1 }!.room!.id
+        let moved = layout.movingToCenter(inner)
+        XCTAssertEqual(moved.roomCells, layout.roomCells)
+        XCTAssertEqual(moved.revision, layout.revision)
+    }
+
     func testRoomEmojiCanBeChanged() {
         XCTAssertEqual(Room.fixtures(count: 1)[0].edited(emoji: "🦊").emoji, "🦊")
     }

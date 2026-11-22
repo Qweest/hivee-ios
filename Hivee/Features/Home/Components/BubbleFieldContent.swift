@@ -49,7 +49,8 @@ struct BubbleFieldContent: View {
                 .position(x: point.x, y: point.y)
                 // Deleted bubbles have already shrunk away before they leave the layout.
                 .transition(.identity)
-                .zIndex(placement.room == nil ? 2 : (placement.room?.id == layout.insertedRoomID ? 1 : 0))
+                .zIndex(placement.room == nil ? 2
+                        : (placement.room?.id == layout.insertedRoomID || placement.room?.id == layout.movedRoomID ? 1 : 0))
             }
         }
         .frame(width: 0, height: 0, alignment: .topLeading)

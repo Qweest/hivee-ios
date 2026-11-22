@@ -74,6 +74,8 @@ final class ConversationService: ObservableObject {
             guard let id else { continue }
             // New messages count as unread, in the open room too, until they are seen.
             if event.name == "newChatItems", messages.contains(where: { !$0.isOutgoing }) { countsChanged = true }
+            // A new message, sent or received, brings the room next to Add.
+            if event.name == "newChatItems" { rooms.rooms.bringToCenter(id) }
             // Rooms not opened yet load everything when they open.
             guard store.hasConversation(id) else { continue }
             store.updateConversation(id) { $0.apply(messages.map(Self.chatMessage)) }
@@ -178,6 +180,7 @@ final class ConversationService: ObservableObject {
     @discardableResult
     private func send(_ text: String, in id: UUID) -> String? {
         guard let contact = rooms.contact(for: id) else { return nil }
+        rooms.rooms.bringToCenter(id)
         let message = ChatMessage.local(text: text)
         store.updateConversation(id) { $0.append(message) }
         Task {
@@ -212,6 +215,7 @@ final class ConversationService: ObservableObject {
     @discardableResult
     private func send(_ files: [PickedFile], in id: UUID, replacing old: ChatMessage? = nil) -> [String] {
         guard !files.isEmpty, let contact = rooms.contact(for: id) else { return [] }
+        rooms.rooms.bringToCenter(id)
         let messages = files.map { file in
             ChatMessage.local(file: FileAttachment(name: file.name, size: file.size, state: .ready))
         }
@@ -291,6 +295,7 @@ final class ConversationService: ObservableObject {
     @discardableResult
     private func send(_ photos: [PickedPhoto], in id: UUID) -> [String] {
         guard !photos.isEmpty, let contact = rooms.contact(for: id), let files = Self.filesFolder else { return [] }
+        rooms.rooms.bringToCenter(id)
         let stamp = Self.photoNameFormat.string(from: .now)
         let written = photos.enumerated().map { index, photo in
             let name = photos.count == 1 ? "IMG_\(stamp).jpg" : "IMG_\(stamp)_\(index + 1).jpg"
@@ -341,6 +346,7 @@ final class ConversationService: ObservableObject {
     @discardableResult
     private func send(_ videos: [PickedVideo], in id: UUID, replacing old: ChatMessage? = nil) -> [String] {
         guard !videos.isEmpty, let contact = rooms.contact(for: id) else { return [] }
+        rooms.rooms.bringToCenter(id)
         let stamp = Self.photoNameFormat.string(from: .now)
         let named = videos.enumerated().map { index, video in
             (video: video, name: videos.count == 1 ? "VID_\(stamp).mp4" : "VID_\(stamp)_\(index + 1).mp4")
@@ -407,6 +413,7 @@ final class ConversationService: ObservableObject {
     @discardableResult
     private func send(_ voice: PickedVoice, in id: UUID, replacing old: ChatMessage? = nil) -> String? {
         guard let contact = rooms.contact(for: id) else { return nil }
+        rooms.rooms.bringToCenter(id)
         let name = "voice_\(Self.photoNameFormat.string(from: .now)).m4a"
         let size = (try? voice.url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         let path = Self.moveIntoFilesFolder(voice.url, name: name, copying: old != nil)

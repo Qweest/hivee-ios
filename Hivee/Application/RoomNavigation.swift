@@ -106,6 +106,7 @@ struct RoomNavigation: View {
     }
 
     private func push(_ room: Room) {
+        rooms.holdsMoves = true
         chatRooms.openRoomID = room.id
         transitionRoomID = room.id
         path = [room]
@@ -121,6 +122,7 @@ struct RoomNavigation: View {
         Task {
             try? await Task.sleep(for: .seconds(1))
             vanish(id)
+            if path.isEmpty { rooms.holdsMoves = false }
         }
     }
 
@@ -146,6 +148,8 @@ struct RoomNavigation: View {
 
     private func screenGone(_ room: Room) {
         vanish(room.id)
+        // Back on Home: rooms with new activity move now that the zoom has landed.
+        if path.isEmpty { rooms.holdsMoves = false }
         if pendingProblem?.room.id == room.id {
             shownProblem = pendingProblem
             pendingProblem = nil

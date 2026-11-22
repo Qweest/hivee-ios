@@ -83,6 +83,7 @@ Rooms sit on a hexagonal grid in axial coordinates (q, r), with Add at (0, 0). A
   2. Ties go to the cell furthest along a direction that turns by the golden angle (2.39996 radians) with each change, so new rooms don't keep landing on one side.
   3. Find the shortest chain of occupied cells from Add to that cell, stepping only outward.
   4. Every room on the chain moves one cell outward, and the new room takes the cell next to Add.
+- **Moving a room to the center** (a message received or sent): nothing happens if its ring is 1. Otherwise it is removed as below and then added as above, in one layout change. While a room is open, or a deleted bubble is shrinking, moves queue in order of activity (a repeat moves to the end) and apply together afterwards.
 - **Removing a room:** from the removed cell, find the outermost room that can be reached by outward steps through rooms. Every room on that chain moves one cell inward. All other rooms stay put.
 
 ### Edge shrinking

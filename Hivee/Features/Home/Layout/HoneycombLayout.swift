@@ -39,6 +39,9 @@ struct HoneycombLayout {
     /// bubble, without the layout spring or any change to where rooms go.
     let detailsVersion: Int
     let insertedRoomID: UUID?
+    /// The room that last moved next to Add for new activity. It stays drawn and above its
+    /// neighbors while it travels.
+    let movedRoomID: UUID?
 
     /// Rooms go back to their saved cells. A saved cell is kept only if it is a room cell no
     /// further out than the number of rooms (where adding and removing can put one) and not
@@ -46,6 +49,7 @@ struct HoneycombLayout {
     /// first, so with nothing saved the newest room sits next to Add.
     init(rooms: [Room], savedCells: [UUID: HoneycombCell] = [:], insertedRoomID: UUID? = nil) {
         self.insertedRoomID = insertedRoomID
+        movedRoomID = nil
         revision = rooms.count
         let addCell = Self.centerCell
         addPoint = addCell.point
@@ -78,11 +82,13 @@ struct HoneycombLayout {
                    uniquingKeysWith: { first, _ in first })
     }
 
-    private init(placements: [RoomPlacement], revision: Int, detailsVersion: Int, insertedRoomID: UUID?) {
+    private init(placements: [RoomPlacement], revision: Int, detailsVersion: Int, insertedRoomID: UUID?,
+                 movedRoomID: UUID? = nil) {
         self.placements = placements
         self.revision = revision
         self.detailsVersion = detailsVersion
         self.insertedRoomID = insertedRoomID
+        self.movedRoomID = movedRoomID
         addPoint = Self.centerCell.point
     }
 
@@ -93,7 +99,7 @@ struct HoneycombLayout {
         guard placements.contains(where: { $0.room?.id == room.id }) else { return self }
         let changed = placements.map { $0.room?.id == room.id ? RoomPlacement(room: room, cell: $0.cell) : $0 }
         return HoneycombLayout(placements: changed, revision: revision, detailsVersion: detailsVersion + 1,
-                               insertedRoomID: insertedRoomID)
+                               insertedRoomID: insertedRoomID, movedRoomID: movedRoomID)
     }
 
     /// The bubble (a room or Add) whose center is nearest a point of the field; nil when empty.
@@ -159,6 +165,17 @@ struct HoneycombLayout {
         }
         return HoneycombLayout(placements: shifted + [RoomPlacement(room: room, cell: destination)],
                                revision: revision + 1, detailsVersion: detailsVersion, insertedRoomID: room.id)
+    }
+
+    /// A room with new activity moves next to Add: it leaves its cell as if removed (one chain
+    /// slides inward into the gap), then comes back as if added (one chain slides outward). A room
+    /// already next to Add stays, and so does everything else. Nothing counts as newly added.
+    func movingToCenter(_ id: UUID) -> HoneycombLayout {
+        guard let placement = placements.first(where: { $0.room?.id == id }), let room = placement.room,
+              placement.cell.ringFromCenter > 1 else { return self }
+        let moved = removing(id).inserting(room)
+        return HoneycombLayout(placements: moved.placements, revision: revision + 1, detailsVersion: detailsVersion,
+                               insertedRoomID: insertedRoomID == id ? nil : insertedRoomID, movedRoomID: id)
     }
 
     /// The inverse of insertion: one chain of neighbors slides inward to fill the gap, ending at
@@ -233,7 +250,7 @@ struct HoneycombLayout {
     func visible(in viewport: CGRect, retainingRoomID: UUID? = nil) -> [RoomPlacement] {
         let buffered = viewport.insetBy(dx: -BubbleMetrics.renderMargin, dy: -BubbleMetrics.renderMargin)
         return placements.filter {
-            $0.room == nil || $0.room?.id == insertedRoomID || $0.room?.id == retainingRoomID
+            $0.room == nil || $0.room?.id == insertedRoomID || $0.room?.id == movedRoomID || $0.room?.id == retainingRoomID
                 || buffered.contains(BubbleMetrics.displayPoint($0.point, viewport: viewport))
         }
     }

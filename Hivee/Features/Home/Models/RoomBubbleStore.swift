@@ -11,6 +11,13 @@ final class RoomBubbleStore: ObservableObject {
     /// Deleted rooms whose bubbles are shrinking in place before leaving the layout.
     @Published private(set) var vanishingRoomIDs: Set<UUID> = []
     private(set) var rooms: [Room]
+    /// While a room is open, rooms with new activity wait to move next to Add until Home is seen
+    /// again, so the open room's bubble is still where the zoom back lands, and moves after.
+    var holdsMoves = false {
+        didSet { if !holdsMoves { applyPendingMoves() } }
+    }
+    /// Rooms waiting to move next to Add, oldest activity first.
+    private var pendingCenterIDs: [UUID] = []
 
     init(rooms: [Room] = [], savedCells: [UUID: HoneycombCell] = [:]) {
         self.rooms = rooms
@@ -35,6 +42,7 @@ final class RoomBubbleStore: ObservableObject {
             // Skip if the room was restored while its bubble was shrinking.
             guard let self, vanishingRoomIDs.remove(id) != nil else { return }
             layout = layout.removing(id)
+            applyPendingMoves()
         }
     }
 
@@ -54,6 +62,23 @@ final class RoomBubbleStore: ObservableObject {
         guard let index = rooms.firstIndex(where: { $0.id == room.id }), rooms[index] != room else { return }
         rooms[index] = room
         layout = layout.replacing(room)
+    }
+
+    /// New activity in a room (a message sent or received) moves its bubble next to Add, unless
+    /// it is already there. The move waits while a room is open or a deleted bubble is shrinking.
+    func bringToCenter(_ id: UUID) {
+        guard rooms.contains(where: { $0.id == id }) else { return }
+        pendingCenterIDs.removeAll { $0 == id }
+        pendingCenterIDs.append(id)
+        applyPendingMoves()
+    }
+
+    private func applyPendingMoves() {
+        guard !holdsMoves, vanishingRoomIDs.isEmpty, !pendingCenterIDs.isEmpty else { return }
+        var next = layout
+        for id in pendingCenterIDs where rooms.contains(where: { $0.id == id }) { next = next.movingToCenter(id) }
+        pendingCenterIDs.removeAll()
+        layout = next
     }
 
     @discardableResult

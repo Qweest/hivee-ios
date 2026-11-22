@@ -67,6 +67,14 @@ A message counts as read once it has been seen in the room: when it pops into vi
 
 The messaging engine keeps the unread counts, so they survive restarting the app; Hivee reads them whenever it becomes active and again each time a message arrives for a room that is not open. Each message seen lowers its room's count at once and tells the engine that message is read in the background; the counts are then read again, so if the engine failed, the badge goes back up. Anything received that rooms do not show is marked read in the background as it arrives, before the counts are read again, and again whenever a room loads its messages, in case it arrived while Hivee was not listening. Counts are kept per device: reading on another device does not clear them here.
 
+## Active rooms move to the center
+
+A room with a new message, received or sent, moves next to Add, so the rooms in use gather around the center and quiet ones drift outward. The bubble springs from its old spot to its new one, above its neighbors. Only two short chains of neighbors shift with it: one slides inward to close the gap it left, the other slides outward to make room next to Add. The rest of the field stays put, and Home does not pan. A room already next to Add stays where it is.
+
+While a room is open, these moves wait. Returning to Home zooms the room back into its bubble where it was, and then any room that had new messages meanwhile, including the one just left, springs toward the center, in the order the messages came. If a deleted room's bubble is shrinking at that moment, the moves follow once it has gone. With Reduce Motion, bubbles move with the brief, gentler transition instead of springs.
+
+Rooms with messages that arrived while Hivee was closed move when the messaging engine delivers those messages after the next start. A message the other person edits, a delivery status changing or a download finishing does not move a room.
+
 ## Rooms from invite links
 
 Opening an invite link adds a room the same way Add does: a new bubble with a fresh random name, emoji and color pops out of Add and Home settles on it. A moment later the room zooms open out of the new bubble. If joining fails, the room zooms back and its bubble shrinks away like a deleted room. See [Joining from a link](chat-room.md#joining-from-a-link).
@@ -98,4 +106,4 @@ If individual saved room records are damaged or duplicated, the app keeps the va
 
 ## Current limits
 
-Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. A room's name, emoji and color are changed only from inside the chat room; there is no photo selection, and rooms can only be deleted from inside the chat room.
+A room can move toward the center while the user is scrolling, if a message arrives just then. Home has no search, manual sorting, drag-to-reorder, room context menu, or appearance editor. A room's name, emoji and color are changed only from inside the chat room; there is no photo selection, and rooms can only be deleted from inside the chat room.
