@@ -104,4 +104,17 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(conversation.messages.map(\.itemID), [1])
         XCTAssertTrue(conversation.deletingItemIDs.isEmpty)
     }
+
+    func testVoiceMessagesDownloadOnTheirOwnUpToTheirLimit() {
+        func voice(size: Int64, state: FileAttachment.State = .offered) -> FileAttachment {
+            FileAttachment(fileID: 1, name: "voice.m4a", size: size, state: state, voice: .init(duration: 30))
+        }
+        XCTAssertTrue(voice(size: FileAttachment.Voice.autoDownloadLimit).downloadsOnItsOwn)
+        XCTAssertFalse(voice(size: FileAttachment.Voice.autoDownloadLimit + 1).downloadsOnItsOwn)
+        // Only while it waits to be downloaded.
+        XCTAssertFalse(voice(size: 48_000, state: .downloading).downloadsOnItsOwn)
+        XCTAssertFalse(voice(size: 48_000, state: .ready).downloadsOnItsOwn)
+        // A plain file of the same size waits for a tap.
+        XCTAssertFalse(FileAttachment(fileID: 2, name: "a.m4a", size: 48_000, state: .offered).downloadsOnItsOwn)
+    }
 }

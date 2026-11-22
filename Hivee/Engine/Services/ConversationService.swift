@@ -40,7 +40,8 @@ final class ConversationService: ObservableObject {
                        sendFiles: { [weak self] files in self?.send(files, in: id) ?? [] },
                        download: { [weak self] message in self?.download(message, in: id) },
                        sendPhotos: { [weak self] photos in self?.send(photos, in: id) ?? [] },
-                       sendVideos: { [weak self] videos in self?.send(videos, in: id) ?? [] })
+                       sendVideos: { [weak self] videos in self?.send(videos, in: id) ?? [] },
+                       sendVoice: { [weak self] voice in self?.send(voice, in: id) })
     }
 
     // MARK: Loading and following
@@ -260,10 +261,15 @@ final class ConversationService: ObservableObject {
             delete(message, in: id)
             return
         }
+        // A voice message goes again as one, from a copy of this device's copy.
+        if let voice = file.voice {
+            send(PickedVoice(url: folder.appending(path: path), duration: voice.duration), in: id, replacing: message)
+            return
+        }
         // A video goes again as a video, from a copy of this device's copy.
         if let media = file.media, media.kind == .video {
             let video = PickedVideo(url: folder.appending(path: path), preview: media.preview, aspectRatio: media.aspectRatio,
-                                    duration: media.duration ?? 0, isTemporary: false)
+                                    duration: media.duration ?? 0)
             send([video], in: id, replacing: message)
             return
         }
@@ -346,10 +352,14 @@ final class ConversationService: ObservableObject {
             return ChatMessage.local(file: FileAttachment(name: name, size: size, state: .ready, media: media))
         }
         store.updateConversation(id) { conversation in messages.forEach { conversation.append($0) } }
+        // A retried video is a copy of a failed message's file, which stays until that is deleted.
+        let copying = old != nil
         sendsInFlight += 1
         Task {
             defer { sendsInFlight -= 1 }
-            let paths = await Task.detached { named.map { Self.moveIntoFilesFolder($0.video, name: $0.name) } }.value
+            let paths = await Task.detached {
+                named.map { Self.moveIntoFilesFolder($0.video.url, name: $0.name, copying: copying) }
+            }.value
             if let old { delete(old, in: id) }
             let folder = Self.filesFolder
             store.updateConversation(id) { conversation in
@@ -386,20 +396,62 @@ final class ConversationService: ObservableObject {
         return messages.map(\.id)
     }
 
-    /// Puts a video into a folder of its own inside the engine's files folder under the given
-    /// name, moving a temporary copy and copying any other, and returns its path there; nil if it
-    /// can't be.
-    nonisolated private static func moveIntoFilesFolder(_ video: PickedVideo, name: String) -> String? {
+    // MARK: Voice messages
+
+    /// Optimistic: the recording is moved into a folder of its own in the engine's files folder
+    /// first, as photos are written there (a quick rename; a retry copies the failed message's
+    /// file), so the voice message shows at once from its place there, ready to play, and is sent
+    /// with its length. A recording that can't be moved shows as failed, and a send the engine
+    /// refuses marks it failed. A retry whose copy can't be made leaves the failed message as it
+    /// was; otherwise the failed message is deleted, since deleting it deletes its file.
+    @discardableResult
+    private func send(_ voice: PickedVoice, in id: UUID, replacing old: ChatMessage? = nil) -> String? {
+        guard let contact = rooms.contact(for: id) else { return nil }
+        let name = "voice_\(Self.photoNameFormat.string(from: .now)).m4a"
+        let size = (try? voice.url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        let path = Self.moveIntoFilesFolder(voice.url, name: name, copying: old != nil)
+        if path == nil {
+            guard old == nil else { return nil }
+            try? FileManager.default.removeItem(at: voice.url)
+        }
+        let message = ChatMessage.local(file: FileAttachment(name: name, size: size, path: path,
+                                                             url: path.flatMap { Self.filesFolder?.appending(path: $0) },
+                                                             state: .ready, voice: FileAttachment.Voice(duration: voice.duration)))
+        store.updateConversation(id) { $0.append(message) }
+        if let old { delete(old, in: id) }
+        guard let path else {
+            store.updateConversation(id) { $0.markFailed(message.id) }
+            return message.id
+        }
+        sendsInFlight += 1
+        Task {
+            defer { sendsInFlight -= 1 }
+            do {
+                let stored = try MessageWire.sent(try await runtime.command(
+                    try MessageWire.sendVoiceCommand(contactID: contact.contactID, path: path, duration: voice.duration)))
+                noteTransfers([stored])
+                store.updateConversation(id) { $0.resolve(message.id, with: Self.chatMessage(stored)) }
+            } catch {
+                store.updateConversation(id) { $0.markFailed(message.id) }
+            }
+        }
+        return message.id
+    }
+
+    /// Puts a file into a folder of its own inside the engine's files folder under the given name,
+    /// moving it (a temporary file made for sending) or, when it must stay where it is, copying it,
+    /// and returns its path there; nil if it can't be.
+    nonisolated private static func moveIntoFilesFolder(_ url: URL, name: String, copying: Bool) -> String? {
         guard let files = try? EngineStorage().files else { return nil }
         let folderName = UUID().uuidString
         let folder = files.appending(path: folderName, directoryHint: .isDirectory)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
             let destination = folder.appending(path: name)
-            if video.isTemporary {
-                try FileManager.default.moveItem(at: video.url, to: destination)
+            if copying {
+                try FileManager.default.copyItem(at: url, to: destination)
             } else {
-                try FileManager.default.copyItem(at: video.url, to: destination)
+                try FileManager.default.moveItem(at: url, to: destination)
             }
             return "\(folderName)/\(name)"
         } catch {
@@ -408,7 +460,7 @@ final class ConversationService: ObservableObject {
         }
     }
 
-    /// Photo and video names, like the camera's: the moment they were sent.
+    /// Photo, video and voice message names, like the camera's: the moment they were sent.
     private static let photoNameFormat: DateFormatter = {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
@@ -416,8 +468,8 @@ final class ConversationService: ObservableObject {
         return format
     }()
 
-    /// Starts downloading the room's media small enough to download on its own, as it arrives or
-    /// is loaded. Each is asked for once while the app runs: one the engine refuses (expired or
+    /// Starts downloading the room's photos, videos and voice messages small enough to download on
+    /// their own, as they arrive or are loaded. Each is asked for once while the app runs: one the engine refuses (expired or
     /// cancelled) is offered again and waits for a tap, rather than being asked for on every event.
     private func downloadSmallMedia(in id: UUID) {
         guard let messages = store.conversations[id]?.messages else { return }
@@ -451,19 +503,9 @@ final class ConversationService: ObservableObject {
     /// a sent file after the last part of its path, so the bubble and the other person see the
     /// name that was picked even when a file of that name was sent before.
     nonisolated private static func copyIntoFilesFolder(_ file: PickedFile) -> String? {
-        guard let files = try? EngineStorage().files else { return nil }
         let scoped = file.url.startAccessingSecurityScopedResource()
         defer { if scoped { file.url.stopAccessingSecurityScopedResource() } }
-        let folderName = UUID().uuidString
-        let folder = files.appending(path: folderName, directoryHint: .isDirectory)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-            try FileManager.default.copyItem(at: file.url, to: folder.appending(path: file.name))
-            return "\(folderName)/\(file.name)"
-        } catch {
-            try? FileManager.default.removeItem(at: folder)
-            return nil
-        }
+        return moveIntoFilesFolder(file.url, name: file.name, copying: true)
     }
 
     /// Optimistic: the message goes at once and comes back if the engine refuses. A failed file
@@ -497,7 +539,7 @@ final class ConversationService: ObservableObject {
     private static func chatMessage(_ message: EngineMessage) -> ChatMessage {
         .stored(itemID: message.itemID, isOutgoing: message.isOutgoing, text: message.text,
                 date: message.date, isFailed: message.isFailed,
-                file: message.file.map { attachment($0, media: message.media) })
+                file: message.file.map { attachment($0, media: message.media, voiceDuration: message.voiceDuration) })
     }
 
     /// The engine's files folder. Finding it also creates the engine's folders, which can fail
@@ -511,7 +553,7 @@ final class ConversationService: ObservableObject {
 
     private static var foundFilesFolder: URL?
 
-    private static func attachment(_ file: EngineFile, media: EngineMedia?) -> FileAttachment {
+    private static func attachment(_ file: EngineFile, media: EngineMedia?, voiceDuration: Int?) -> FileAttachment {
         var state: FileAttachment.State = switch file.status {
         // Ours looks ready while it uploads; only a failure changes it, through the message.
         case .uploading, .uploaded, .uploadFailed, .downloaded: .ready
@@ -529,7 +571,8 @@ final class ConversationService: ObservableObject {
                               media: media.map { FileAttachment.Media(kind: $0.kind == .video ? .video : .photo,
                                                                       preview: $0.preview,
                                                                       aspectRatio: aspectRatio(of: $0.preview),
-                                                                      duration: $0.duration) })
+                                                                      duration: $0.duration) },
+                              voice: voiceDuration.map(FileAttachment.Voice.init))
     }
 
     /// Width over height of an image, read from its header without decoding it; square if unreadable.

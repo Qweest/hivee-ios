@@ -43,6 +43,16 @@ struct FileAttachment: Equatable, Sendable {
         var duration: Int? = nil
     }
 
+    /// A voice message: an audio recording played in its bubble.
+    struct Voice: Equatable, Sendable {
+        /// Its length in whole seconds.
+        let duration: Int
+
+        /// Voice messages download on their own up to this size, which covers the longest one
+        /// (five minutes, about 1.2 MB at the quality SimpleX's apps and Hivee record).
+        static let autoDownloadLimit: Int64 = 5_242_880
+    }
+
     /// The engine's id for the file; nil while it is only on screen.
     var fileID: Int64?
     let name: String
@@ -54,10 +64,14 @@ struct FileAttachment: Equatable, Sendable {
     var state: State
     /// Set for a photo; nil for any other file.
     var media: Media? = nil
+    /// Set for a voice message; nil for any other file.
+    var voice: Voice? = nil
 
-    /// Downloads on its own when it arrives, being media small enough.
+    /// Downloads on its own when it arrives, being media or a voice message small enough.
     var downloadsOnItsOwn: Bool {
-        guard let media, state == .offered else { return false }
+        guard state == .offered else { return false }
+        if voice != nil { return size <= Voice.autoDownloadLimit }
+        guard let media else { return false }
         return size <= media.kind.autoDownloadLimit
     }
 

@@ -54,6 +54,8 @@ nonisolated struct EngineMessage: Equatable, Sendable {
     var file: EngineFile?
     /// Set for a photo, along with its file.
     var media: EngineMedia?
+    /// A voice message's length in whole seconds, along with its audio file.
+    var voiceDuration: Int?
 }
 
 /// Commands, replies and events for sending, reading and deleting text messages.
@@ -104,6 +106,12 @@ nonisolated enum MessageWire {
             (video.path, ["type": "video", "text": "", "image": previewPrefix + video.preview.base64EncodedString(),
                           "duration": video.duration])
         })
+    }
+
+    /// Sends a voice message already in the engine's files folder: the audio as its file and its
+    /// length in whole seconds, as SimpleX's own apps send one.
+    static func sendVoiceCommand(contactID: Int64, path: String, duration: Int) throws -> String {
+        try sendMediaCommand(contactID: contactID, messages: [(path, ["type": "voice", "text": "", "duration": duration])])
     }
 
     private static func sendMediaCommand(contactID: Int64, messages: [(path: String, content: Object)]) throws -> String {
@@ -253,6 +261,7 @@ nonisolated enum MessageWire {
               let text = body["text"] as? String, let date = date(meta["itemTs"]) else { return nil }
         let file: EngineFile?
         var media: EngineMedia?
+        var voiceDuration: Int?
         switch type {
         case "text": file = nil
         case "file":
@@ -267,13 +276,17 @@ nonisolated enum MessageWire {
                   let duration = body["duration"] as? Int else { return nil }
             file = parsed
             media = EngineMedia(kind: .video, preview: preview, duration: duration)
+        case "voice":
+            guard let parsed = Self.file(item["file"]), let duration = body["duration"] as? Int else { return nil }
+            file = parsed
+            voiceDuration = duration
         default: return nil
         }
         let status = tagged(meta["itemStatus"])?.tag
         return EngineMessage(itemID: id, contactID: contactID, isOutgoing: content.tag == "sndMsgContent",
                              text: text, date: date,
                              isFailed: ["sndError", "sndErrorAuth"].contains(status ?? "") || file?.status == .uploadFailed,
-                             file: file, media: media)
+                             file: file, media: media, voiceDuration: voiceDuration)
     }
 
     /// The image bytes of a data URI such as `data:image/jpg;base64,…`.

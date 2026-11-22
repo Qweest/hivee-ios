@@ -23,7 +23,7 @@ enum FooterMode: Int, CaseIterable, Identifiable {
 /// the message field and send button included, pages between them, snapping to each like the
 /// Home Screen's pages. The system's page dots at the bottom say which one is showing, and tapping
 /// them moves to the next page on that side, as on the Home Screen. The room opens on the message
-/// composer. The attachments page has its buttons; voice is a placeholder for now. On wide screens
+/// composer. The attachments page has its buttons; the voice page listens while it shows. On wide screens
 /// the bar and its pages still span the screen, and each page's controls are centered.
 struct FooterPages<Composer: View>: View {
     @Binding var mode: FooterMode
@@ -39,9 +39,16 @@ struct FooterPages<Composer: View>: View {
     var photos: () -> Void = {}
     /// The Gallery button's place, for photos sent from it to start there.
     var photosSourceChanged: (LaunchSource) -> Void = { _ in }
+    /// Sends a voice message recorded on the voice page.
+    var sendVoice: (PickedVoice) -> Void = { _ in }
+    /// The voice page's Send button's place, for voice messages to start there.
+    var voiceSourceChanged: (LaunchSource) -> Void = { _ in }
     @ViewBuilder let composer: Composer
     /// The page scrolled to, kept in step with `mode` both ways.
     @State private var page: FooterMode? = .text
+    /// More than half of the voice page is in view, mid-swipe or settling: it listens from then,
+    /// rather than once the bar has settled on it, so words spoken while swiping in are kept.
+    @State private var voiceInView = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.barSideInsets) private var sideInsets
 
@@ -90,13 +97,22 @@ struct FooterPages<Composer: View>: View {
         .scrollIndicators(.hidden)
         // A touch during a page change stops it, and the bar settles on whichever page is nearest,
         // without telling the position binding. Once it rests, the mode follows where it is.
-        .onScrollPhaseChange { (_: ScrollPhase, phase: ScrollPhase, context: ScrollPhaseChangeContext) in
+        .onScrollPhaseChange { _, phase, context in
             let geometry = context.geometry
-            guard phase == .idle, geometry.containerSize.width > 0,
-                  let resting = FooterMode(rawValue: Int((geometry.contentOffset.x / geometry.containerSize.width).rounded())),
-                  resting != mode else { return }
-            page = resting
-            mode = resting
+            guard phase == .idle, geometry.containerSize.width > 0 else { return }
+            let position = geometry.contentOffset.x / geometry.containerSize.width
+            if let resting = FooterMode(rawValue: Int(position.rounded())), resting != mode {
+                page = resting
+                mode = resting
+            }
+        }
+        // Past halfway, paging settles on the voice page unless the swipe turns back. The dots'
+        // spring overshoots the composer by far less than half a page, so it never counts.
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.containerSize.width > 0
+                && geometry.contentOffset.x / geometry.containerSize.width > Double(FooterMode.voice.rawValue) - 0.5
+        } action: { _, inView in
+            voiceInView = inView
         }
         .overlay(alignment: .bottom) {
             PageDots(count: FooterMode.allCases.count, current: (page ?? mode).rawValue) { index in
@@ -131,14 +147,8 @@ struct FooterPages<Composer: View>: View {
                                              filesSourceChanged: filesSourceChanged, photosSourceChanged: photosSourceChanged,
                                              cameraSourceChanged: cameraSourceChanged)
         case .text: composer
-        case .voice: placeholder("Voice recording")
+        case .voice: VoicePage(isShowing: mode == .voice || voiceInView, send: sendVoice, sourceChanged: voiceSourceChanged)
         }
-    }
-
-    private func placeholder(_ title: String) -> some View {
-        Text(title)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: FooterPagesMetrics.placeholderHeight)
     }
 }
 
@@ -153,7 +163,6 @@ private enum FooterPagesMetrics {
     static let topPadding: CGFloat = 16
     /// Room under the pages for the dots; the bar is this much taller than the composer alone.
     static let dotsHeight: CGFloat = 26
-    static let placeholderHeight: CGFloat = 44
 }
 
 /// The system page dots. Tapping them, or scrubbing along them, picks a page the system's way;

@@ -225,4 +225,36 @@ final class MessageWireTests: XCTestCase {
         XCTAssertEqual(try MessageWire.history(broken), [])
         XCTAssertEqual(MessageWire.hiddenUnread(inHistory: broken), [1])
     }
+
+    func testVoiceMessages() throws {
+        XCTAssertEqual(try MessageWire.sendVoiceCommand(contactID: 9, path: "F/voice_1.m4a", duration: 12),
+                       #"/_send @9 json [{"fileSource":{"filePath":"F\/voice_1.m4a"},"mentions":{},"#
+                       + #""msgContent":{"duration":12,"text":"","type":"voice"}}]"#)
+        func voice(_ content: String) -> String {
+            #"{"meta":{"itemId":1,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
+                + #""content":{"rcvMsgContent":{"msgContent":{"type":"voice","text":""\#(content)}}},"#
+                + #""file":{"fileId":103,"fileName":"voice_20261113_100000.m4a","fileSize":48000,"fileStatus":{"rcvInvitation":{}}}}"#
+        }
+        let history = try MessageWire.history(reply("apiChat", #"{"chat":{"chatItems":["# + voice(#","duration":12"#) + "]}}"))
+        XCTAssertEqual(history.first?.voiceDuration, 12)
+        XCTAssertNil(history.first?.media)
+        XCTAssertEqual(history.first?.file?.size, 48_000)
+        // A voice message without its audio file (the engine always writes the length, but the file
+        // comes from the other person) is not shown, so it stays a hidden unread item.
+        let noFile = #"{"meta":{"itemId":2,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
+            + #""content":{"rcvMsgContent":{"msgContent":{"type":"voice","text":"","duration":3}}}}"#
+        let broken = reply("apiChat", #"{"chat":{"chatItems":["# + noFile + "]}}")
+        XCTAssertEqual(try MessageWire.history(broken), [])
+        XCTAssertEqual(MessageWire.hiddenUnread(inHistory: broken), [2])
+        // The one just sent comes back with its length and its place in the files folder.
+        let sentItem = #"{"meta":{"itemId":7,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"sndNew":{}}},"#
+            + #""content":{"sndMsgContent":{"msgContent":{"type":"voice","text":"","duration":12}}},"#
+            + #""file":{"fileId":104,"fileName":"voice_1.m4a","fileSize":48000,"fileStatus":{"sndStored":{}},"#
+            + #""fileSource":{"filePath":"F/voice_1.m4a"}}}"#
+        let sent = try MessageWire.sent(reply("newChatItems", #"{"user":{"userId":1},"chatItems":["# + wrapped(sentItem) + "]}"))
+        XCTAssertTrue(sent.isOutgoing)
+        XCTAssertEqual(sent.voiceDuration, 12)
+        XCTAssertEqual(sent.file?.path, "F/voice_1.m4a")
+        XCTAssertEqual(sent.file?.status, .uploading)
+    }
 }

@@ -33,6 +33,7 @@ struct ChatRoomView: View {
     @State private var filesSource: LaunchSource?
     @State private var photosSource: LaunchSource?
     @State private var cameraSource: LaunchSource?
+    @State private var voiceSource: LaunchSource?
     @State private var isUsingCamera = false
     /// Why the camera can't open, shown as an alert.
     @State private var cameraProblem: CameraProblem?
@@ -158,9 +159,12 @@ struct ChatRoomView: View {
             if isConnected { await actions.load() }
         }
         // The other person deleted the room: the keyboard closes as the composer leaves, rather
-        // than vanishing with the field.
+        // than vanishing with the field, and the bar goes back to the composer, so the voice page
+        // stops listening as the bar leaves.
         .onChange(of: state) { _, state in
-            if state == .left { isComposerFocused = false }
+            guard state == .left else { return }
+            isComposerFocused = false
+            footerMode = .text
         }
         .accessibilityIdentifier("chat-room")
     }
@@ -170,7 +174,9 @@ struct ChatRoomView: View {
     private var bar: some View {
         FooterPages(mode: $footerMode, camera: openCamera, cameraSourceChanged: { cameraSource = $0 },
                     files: { isPickingFiles = true }, filesSourceChanged: { filesSource = $0 },
-                    photos: { isPickingPhotos = true }, photosSourceChanged: { photosSource = $0 }) {
+                    photos: { isPickingPhotos = true }, photosSourceChanged: { photosSource = $0 },
+                    sendVoice: { voice in launch(actions.sendVoice(voice).map { [$0] } ?? [], from: voiceSource) },
+                    voiceSourceChanged: { voiceSource = $0 }) {
             MessageComposer(send: send, fieldChanged: { composerSource = $0 }, isFocused: $isComposerFocused)
         }
         .onChange(of: footerMode) { _, mode in

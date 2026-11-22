@@ -63,12 +63,42 @@ struct DemoHomePreview: View {
                                downloaded.file?.state = .ready
                                if message.file?.media != nil {
                                    downloaded.file?.url = DemoMessages.photoFile(name: "demo-photo-\(message.id).jpg")
+                               } else if let voice = message.file?.voice {
+                                   downloaded.file?.url = DemoMessages.voiceFile(seconds: voice.duration)
                                }
                                chatRooms.updateConversation(id) { $0.apply([downloaded]) }
                            }
                        },
                        sendPhotos: { photos in photos.map { sendPhoto($0, in: id) } },
-                       sendVideos: { videos in videos.map { sendVideo($0, in: id) } })
+                       sendVideos: { videos in videos.map { sendVideo($0, in: id) } },
+                       sendVoice: { voice in sendVoice(voice, in: id) })
+    }
+
+    /// Shows a recorded voice message, stores it a moment later, as sending does, then the other
+    /// person answers with one to download.
+    private func sendVoice(_ voice: PickedVoice, in id: UUID) -> String {
+        let size = (try? voice.url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        let file = FileAttachment(name: voice.url.lastPathComponent, size: size, url: voice.url, state: .ready,
+                                  voice: FileAttachment.Voice(duration: voice.duration))
+        let message = ChatMessage.local(file: file)
+        chatRooms.updateConversation(id) { $0.append(message) }
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            let itemID = Int64.random(in: 1...Int64.max / 2)
+            var stored = file
+            stored.fileID = itemID
+            chatRooms.updateConversation(id) {
+                $0.resolve(message.id, with: .stored(itemID: itemID, isOutgoing: true, text: "", date: message.date, file: stored))
+            }
+            try? await Task.sleep(for: .seconds(1.5))
+            let replyID = Int64.random(in: 1...Int64.max / 2)
+            let reply = FileAttachment(fileID: replyID, name: "voice_reply.m4a", size: 96_000, state: .offered,
+                                       voice: FileAttachment.Voice(duration: 7))
+            chatRooms.updateConversation(id) {
+                $0.apply([.stored(itemID: replyID, isOutgoing: false, text: "", date: .now, file: reply)])
+            }
+        }
+        return message.id
     }
 
     /// Shows a picked video from its compressed copy and stores it a moment later, as sending does.
@@ -192,7 +222,7 @@ struct DemoHomePreview: View {
 
 /// Made-up conversations for previews: alternating senders, short and wrapping messages, a
 /// file each way (one sent, one waiting to be downloaded), a large photo and a video from the
-/// other person waiting to be downloaded, and the last one failed.
+/// other person waiting to be downloaded, a voice message sent, and the last one failed.
 enum DemoMessages {
     private static let lines = [
         "Hey! Is this the room?", "Yes, welcome 👋", "It's just us two in here",
@@ -202,17 +232,37 @@ enum DemoMessages {
         "Same place 😄", "Perfect",
     ]
     private static let failedLine = "This one didn't go through"
-    /// Lines shown as files instead, by position: a file sent here, and one from the other person
-    /// not downloaded yet.
+    /// Lines shown as files instead, by position: a video and a photo from the other person waiting
+    /// to be downloaded, a voice message and a file sent here, and a file from the other person not
+    /// downloaded yet.
     private static let files: [Int: FileAttachment] = [
         1: FileAttachment(fileID: 1, name: "VID_20261115_182240.mp4", size: 24_000_000, state: .offered,
                           media: FileAttachment.Media(kind: .video, preview: photoPreview(width: 160, height: 90),
                                                       aspectRatio: 16.0 / 9, duration: 42)),
+        2: FileAttachment(fileID: 2, name: "voice_20261115_181502.m4a", size: 48_000, url: voiceFile(seconds: 12), state: .ready,
+                          voice: FileAttachment.Voice(duration: 12)),
         4: FileAttachment(fileID: 4, name: "IMG_20261115_183012.jpg", size: 2_400_000, state: .offered,
                           media: FileAttachment.Media(kind: .photo, preview: photoPreview(), aspectRatio: 4.0 / 3)),
         5: FileAttachment(fileID: 5, name: "Weekend at the lake.zip", size: 48_200_000, state: .ready),
         7: FileAttachment(fileID: 7, name: "Thursday menu.pdf", size: 312_000, state: .offered),
     ]
+
+    /// A made-up voice message of the given length, written to a temporary file: bursts of a
+    /// rising and falling tone with pauses, so its waveform has the shape of speech.
+    static func voiceFile(seconds: Int) -> URL {
+        let url = URL.temporaryDirectory.appending(path: "demo-voice-\(seconds).m4a")
+        guard !FileManager.default.fileExists(atPath: url.path) else { return url }
+        let rate = VoiceFile.sampleRate
+        let samples = (0..<Int(Double(seconds) * rate)).map { index -> Float in
+            let time = Double(index) / rate
+            let syllable = max(0, sin(time * 2 * .pi * 1.7)) * (0.5 + 0.5 * sin(time * 0.9))
+            return Float(0.3 * syllable * sin(2 * .pi * (180 + 40 * sin(time * 3)) * time))
+        }
+        if let written = VoiceFile.encode(samples, sampleRate: rate) {
+            try? FileManager.default.moveItem(at: written, to: url)
+        }
+        return url
+    }
 
     /// A made-up photo: a sunset over water, as a JPEG of the given size. Small, it stands in for a
     /// message's preview; large, for the photo itself.

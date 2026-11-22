@@ -53,6 +53,16 @@ struct MessageActions {
     /// Sends videos picked from the library, already compressed, one message each, and returns
     /// their ids on screen.
     var sendVideos: ([PickedVideo]) -> [String] = { _ in [] }
+    /// Sends a voice message just recorded and returns its id on screen.
+    var sendVoice: (PickedVoice) -> String? = { _ in nil }
+}
+
+/// A voice message to send: its audio file (AAC in an M4A file), and its length in whole seconds.
+/// A recording just made is a temporary file, which sending moves into Hivee's storage; a retried
+/// one is a failed message's file there, which is copied.
+struct PickedVoice: Equatable, Sendable {
+    let url: URL
+    let duration: Int
 }
 
 /// A file picked to send: where the picker left it, with its name and size. The picker's location
@@ -71,15 +81,15 @@ struct PickedPhoto: Equatable, Sendable {
     let aspectRatio: Double
 }
 
-/// A video picked to send, compressed for sending: where the compressed copy is, a frame from it
-/// as its preview, its proportions and its length in whole seconds. The copy is the sender's to
-/// remove once sent, when it is temporary.
+/// A video to send, compressed for sending: where the compressed copy is, a frame from it as its
+/// preview, its proportions and its length in whole seconds. A video just picked or taken is a
+/// temporary copy, which sending moves into Hivee's storage; a retried one is a failed message's
+/// file there, which is copied.
 struct PickedVideo: Equatable, Sendable {
     let url: URL
     let preview: Data
     let aspectRatio: Double
     let duration: Int
-    var isTemporary = true
 }
 
 /// Presentation state shared by the chat room screens. The running app's room service and the

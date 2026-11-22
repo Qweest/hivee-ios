@@ -16,7 +16,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | Chat room name | Room name on a glass pill in the center of the header, with a small chevron in a circle; tapping it opens the room's edit sheet |
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
-| Bottom bar pages | Attachments, composer and voice side by side, one at a time, paged by dragging sideways or tapping the system page dots below; the attachments page has glass Camera, Gallery and Files buttons with names, or symbols only when the names don't fit |
+| Bottom bar pages | Attachments, composer and voice side by side, one at a time, paged by dragging sideways or tapping the system page dots below; the attachments page has glass Camera, Gallery and Files buttons with names, or symbols only when the names don't fit; the voice page listens while it shows: thin blue-to-purple lines where the field would be, without glass, and a round glass Send button tinted with the accent color once sound is heard |
 | Message bubbles | Solid rounded bubbles, not glass: your own on the right in the accent color, the other person's on the left in white (dark gray in dark appearance); the last of a quick run from one sender has a small tail at its bottom corner on that sender's side; a failed message has a red “Not sent” band across its top-right corner, and a file that can't be on the device a gray “Unavailable” one |
 | Dates | “Today”, “Yesterday”, “November 12” or “December 12, 2024” above the first message of each day, on the same slim capsule as “New”, in the phone's own date format |
 | Left room | No composer once the other person has deleted the room; the conversation ends with “Left the room” in gray on a slim, slightly see-through capsule (the other person's bubble color) |
@@ -53,6 +53,11 @@ Animation explains a change of position: a new room emerges from Add and nearby 
 | “Not sent” or “Unavailable” band across a bubble's corner appearing | Fades in on the gentle curve | The same fade |
 | Pills on a photo or video (length, size) coming or going | Each fades on the gentle curve; the size pill fades as soon as a download starts, and the glass circle's arrow turns into the spinner a moment later, once its press ends; pills after it slide into place | Fades only |
 | Sending a file | Starts at the Files button's place, size and shape, behind it, and grows into its bubble the same way as a message, its contents fading in inside the shape; several leave one after another | Appears in place at once |
+| File or voice message status button changing | One symbol morphs into the next (download arrow, document, play, pause); the spinner fades in, and the symbol after it fades in, while the one before is simply gone | Short plain fades |
+| Voice page wave | Three thin lines always drift slowly in shallow curves, and swell and quicken with sound | One still, shallow curve that rises and falls with the sound |
+| Voice page Send button appearing and leaving | Grows in from half its size while fading in, on the shared spring, as the wave makes room; leaves in reverse | Fades |
+| Sending a voice message | Starts at the voice page's Send button and grows into its bubble the same way as a message | Appears in place at once |
+| A voice message's waveform arriving | Its real shape fades in over the resting bars on the gentle curve | A short plain fade |
 | “New” pill above the first unread message | Fades in on the gentle spring as the room opens | The same fade |
 | Date pill for a day that starts while the room is open | Fades in on the gentle spring above the day's first message; dates there when the room opens are simply there | The same fade |
 | Unread badge appearing and changing | Springs in from nothing on the shared spring; the number rolls to its new value | Fades in and out |
@@ -83,7 +88,7 @@ Starting to pan Home on top of a room or Add cancels the tap, so scrolling never
 
 ## Liquid Glass
 
-Hivee runs on iOS 27 and later. Add, the chat room's name pill and header buttons, the invite card, the share button, the composer, and its send button use Liquid Glass. Room bubbles, chat room backgrounds, message bubbles and the room's own notes (dates, “New” and “Left the room”) are not glass.
+Hivee runs on iOS 27 and later. Add, the chat room's name pill and header buttons, the invite card, the share button, the composer, its send button, the attachment buttons and the voice page's Send button use Liquid Glass. Room bubbles, chat room backgrounds, message bubbles and the room's own notes (dates, “New” and “Left the room”) are not glass.
 
 ## Behind the scenes
 

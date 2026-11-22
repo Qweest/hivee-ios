@@ -103,6 +103,9 @@ struct MessageBubble: View {
         /// The widest a bubble gets, so lines stay readable on iPad and other wide screens.
         static let maxWidth = ReadableWidth.max
         static let insets = EdgeInsets(top: 9, leading: 14, bottom: 9, trailing: 14)
+        /// A voice message's play button sits as far from the bubble's edge at the top, side and
+        /// bottom, following its corner.
+        static let voiceInsets = EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 14)
         /// How long a just-sent row gets to settle in the list before it starts from the field.
         static let settleDelay: TimeInterval = 0.05
         /// How small a message from the other person starts when it pops in.
@@ -138,7 +141,7 @@ struct MessageBubble: View {
             .foregroundStyle(message.isOutgoing ? Color.white : Color.primary)
             .offset(atField && !isResized ? launch!.textShift : .zero)
             .opacity(launch?.fadesIn == true && !isResized ? 0 : 1)
-            .padding(media == nil ? Metrics.insets : EdgeInsets())
+            .padding(message.file?.voice != nil ? Metrics.voiceInsets : media == nil ? Metrics.insets : EdgeInsets())
             .background {
                 launchShape
                     .fill(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
@@ -176,14 +179,7 @@ struct MessageBubble: View {
             .animation(Motion.spring(reduceMotion: reduceMotion), value: isRevealed)
             .contentShape(.contextMenuPreview, shape)
             .contentShape(.interaction, shape)
-            .onTapGesture {
-                guard let file = message.file else { return }
-                if file.state == .offered {
-                    download()
-                } else if file.canOpen {
-                    open()
-                }
-            }
+            .onTapGesture(perform: activate)
             .contextMenu {
                 if message.file == nil {
                     Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = message.text }
@@ -194,20 +190,43 @@ struct MessageBubble: View {
                 if message.isFailed {
                     Button("Retry", systemImage: "arrow.clockwise", action: retry)
                 }
-                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    if VoicePlayer.shared.messageID == message.id { VoicePlayer.shared.stop() }
+                    delete()
+                }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(message.isOutgoing ? "You: \(spokenContent)" : spokenContent)
-            .accessibilityValue(message.isFailed ? "Not sent" : fileStateDescription)
+            .accessibilityValue(message.isFailed ? "Not sent" : isPlayingVoice ? "Playing" : fileStateDescription)
             .accessibilityAddTraits(message.file?.state == .offered || message.file?.canOpen == true ? .isButton : [])
             .accessibilityHint(message.file?.state == .offered ? "Downloads the \(fileNoun)"
-                               : message.file?.canOpen == true ? "Opens the \(fileNoun)" : "")
+                               : message.file?.canOpen != true ? ""
+                               : message.file?.voice == nil ? "Opens the \(fileNoun)"
+                               : isPlayingVoice ? "Pauses the voice message" : "Plays the voice message")
+            // What a tap does, rather than a tap in the bubble's middle, which on a voice message
+            // is its waveform and would play from halfway.
+            .accessibilityAction(.default, activate)
+    }
+
+    /// Downloads a file waiting to be downloaded, plays or pauses a voice message in its bubble,
+    /// and opens any other file on this device.
+    private func activate() {
+        guard let file = message.file else { return }
+        if file.state == .offered {
+            download()
+        } else if file.voice != nil {
+            if file.canOpen, let url = file.url { VoicePlayer.shared.toggle(message.id, url: url) }
+        } else if file.canOpen {
+            open()
+        }
     }
 
     @ViewBuilder
     private var content: some View {
         if let file = message.file, let media = file.media {
             MediaContent(file: file, media: media, download: download)
+        } else if let file = message.file, let voice = file.voice {
+            VoiceContent(messageID: message.id, file: file, voice: voice, isOutgoing: message.isOutgoing)
         } else if let file = message.file {
             FileRow(file: file, isOutgoing: message.isOutgoing)
         } else {
@@ -215,8 +234,13 @@ struct MessageBubble: View {
         }
     }
 
+    private var isPlayingVoice: Bool {
+        message.file?.voice != nil && VoicePlayer.shared.messageID == message.id && VoicePlayer.shared.isPlaying
+    }
+
     private var spokenContent: String {
         guard let file = message.file else { return message.text }
+        if let voice = file.voice { return "Voice message, \(MessagePills.length(voice.duration))" }
         if let media = file.media {
             guard media.kind == .video else { return "Photo" }
             return "Video, \(MessagePills.length(media.duration ?? 0))"
@@ -225,7 +249,8 @@ struct MessageBubble: View {
     }
 
     private var fileNoun: String {
-        switch message.file?.media?.kind {
+        if message.file?.voice != nil { return "voice message" }
+        return switch message.file?.media?.kind {
         case .photo: "photo"
         case .video: "video"
         case nil: "file"
@@ -237,7 +262,7 @@ struct MessageBubble: View {
         case .downloading: "Downloading"
         // Media shows its size only while it waits, so it is read then; a file's name and size
         // are in its label.
-        case .offered: message.file?.media == nil ? "Not downloaded"
+        case .offered: message.file?.media == nil && message.file?.voice == nil ? "Not downloaded"
             : "Not downloaded, \(FileRow.sizeText(message.file?.size ?? 0))"
         case .unavailable: "Unavailable"
         case .ready, nil: ""
@@ -346,15 +371,13 @@ struct CornerBandLayout: Layout {
     }
 }
 
-/// A file in a bubble: a download arrow while it waits to be downloaded, a spinner while it
-/// downloads, and a document symbol once it is here (yours from the start), beside its name and size. Each change grows the
-/// new symbol in on the shared spring (a fade with Reduce Motion). A file that can't be on this
-/// device keeps its symbol; the bubble's corner ribbon says so.
+/// A file in a bubble: its status button (a download arrow while it waits to be downloaded, a
+/// spinner while it downloads, and a document once it is here, yours from the start) beside its
+/// name and size. A file that can't be on this device keeps its document; the bubble's corner
+/// band says so.
 struct FileRow: View {
     let file: FileAttachment
     let isOutgoing: Bool
-    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 32
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var symbol: String {
         file.state == .offered ? "arrow.down.circle.fill" : "document.circle.fill"
@@ -366,22 +389,7 @@ struct FileRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ZStack {
-                if file.state == .downloading {
-                    ProgressView()
-                        .tint(isOutgoing ? .white : nil)
-                        .transition(.opacity)
-                } else {
-                    Image(systemName: symbol)
-                        .resizable()
-                        .scaledToFit()
-                        .symbolRenderingMode(.hierarchical)
-                        .id(symbol)
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.3).combined(with: .opacity))
-                }
-            }
-            .frame(width: iconSize, height: iconSize)
-            .animation(Motion.spring(reduceMotion: reduceMotion), value: file.state)
+            FileStatusIcon(symbol: symbol, isLoading: file.state == .downloading, isOutgoing: isOutgoing)
             VStack(alignment: .leading, spacing: 2) {
                 Text(file.name)
                     .lineLimit(2)
