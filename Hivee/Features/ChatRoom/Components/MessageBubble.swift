@@ -85,6 +85,9 @@ struct MessageBubble: View {
         static let popScale: CGFloat = 0.4
     }
 
+    /// The bubble's corner radius, for contents that follow its corners.
+    static let cornerRadius = Metrics.cornerRadius
+
     private var shape: BubbleShape {
         BubbleShape(grow: .zero, cornerRadius: Metrics.cornerRadius, tail: tail)
     }
@@ -116,9 +119,8 @@ struct MessageBubble: View {
                 launchShape
                     .fill(message.isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground))
             }
-            // Contents larger than the source it starts from stay inside the growing shape, and a
-            // photo always takes the bubble's corners and tail.
-            .modifier(LaunchClip(shape: launch?.clips == true || media != nil ? launchShape : nil))
+            // Contents larger than the source it starts from stay inside the growing shape.
+            .modifier(LaunchClip(shape: launch?.clips == true ? launchShape : nil))
             .overlay {
                 // Over the text too, but light enough to keep it readable. Fades in when a
                 // message fails while on screen.
@@ -314,9 +316,6 @@ struct BubbleShape: Shape {
         /// How high the underside curls up between the tip and the bottom edge.
         static let curl: CGFloat = 3.5
     }
-
-    /// How far the tail reaches past the bubble's side, for contents that fill the bubble.
-    static let tailReach = Metrics.reach
 
     var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGFloat> {
         get { AnimatablePair(AnimatablePair(grow.width, grow.height), cornerRadius) }

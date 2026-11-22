@@ -3,8 +3,9 @@ import ImageIO
 import SwiftUI
 import UIKit
 
-/// A photo inside its bubble, filling it, its corners and tail those of the bubble. Its size comes
-/// from the photo's proportions from the first frame, so nothing moves as it loads: until the photo
+/// A photo inside its bubble, inset by a thin rim of the bubble's color, its corners following the
+/// bubble's at the same distance; the tail is the bubble's own. Its size comes from the photo's
+/// proportions from the first frame, so nothing moves as it loads: until the photo
 /// is on this device the blurred preview from the message shows, and the photo fades in over it.
 /// A photo that is not on this device yet has the media status control in the middle: a download
 /// button for a large photo, or the spinner while it downloads.
@@ -18,9 +19,13 @@ struct MediaContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Metrics {
-        /// The widest a photo gets, about two-thirds of a phone's width.
+        /// The widest a photo's bubble gets, about two-thirds of a phone's width.
         static let maxWidth: CGFloat = 260
         static let maxHeight: CGFloat = 320
+        /// The rim of bubble color around the photo, so it still reads as a message.
+        static let inset: CGFloat = 4
+        /// The bubble's corner radius less the rim, so the rim is even all the way round.
+        static let cornerRadius: CGFloat = MessageBubble.cornerRadius - inset
         /// Proportions beyond these (panoramas, long screenshots) are cropped to them.
         static let aspectRange: ClosedRange<Double> = 0.5...3
         static let previewBlur: CGFloat = 12
@@ -40,7 +45,7 @@ struct MediaContent: View {
     var body: some View {
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
-            .frame(maxWidth: Metrics.maxWidth, maxHeight: Metrics.maxHeight)
+            .frame(maxWidth: Metrics.maxWidth - 2 * Metrics.inset, maxHeight: Metrics.maxHeight - 2 * Metrics.inset)
             .background {
                 ZStack {
                     if let preview {
@@ -56,15 +61,15 @@ struct MediaContent: View {
                             .transition(.opacity)
                     }
                 }
-                // Reaches under the tail too, which the bubble's shape then cuts out.
-                .padding(.horizontal, -BubbleShape.tailReach)
                 .animation(Motion.gentle(reduceMotion: reduceMotion), value: image != nil)
             }
+            .clipShape(.rect(cornerRadius: Metrics.cornerRadius, style: .continuous))
             .overlay {
                 if let status {
                     MediaStatusButton(status: status, download: download)
                 }
             }
+            .padding(Metrics.inset)
             .task(id: file.canOpen ? file.url : nil) { await loadImage() }
     }
 

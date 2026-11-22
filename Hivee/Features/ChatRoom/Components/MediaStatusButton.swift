@@ -1,10 +1,10 @@
 #if os(iOS)
 import SwiftUI
 
-/// The round glass control in the middle of a photo that is not on this device yet. Waiting to be
-/// downloaded, it is a download arrow with the photo's size in a small glass pill under it, and
-/// tapping it downloads the photo; while the photo downloads, it is the compact glass spinner. The
-/// two change in place with a fade.
+/// The round glass control in the middle of a photo that is not on this device yet: one glass
+/// circle that stays in place while its contents change. Waiting to be downloaded, it holds a
+/// download arrow, and tapping it downloads the photo (VoiceOver also reads its size); while the
+/// photo downloads, the arrow fades into a spinner and the circle no longer responds.
 struct MediaStatusButton: View {
     enum Status: Equatable {
         case download(size: Int64)
@@ -15,43 +15,38 @@ struct MediaStatusButton: View {
     var download: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Metrics {
-        static let spacing: CGFloat = 6
-        static let sizePadding = EdgeInsets(top: 3, leading: 8, bottom: 3, trailing: 8)
-    }
+    private static let diameter: CGFloat = 52
 
     var body: some View {
-        GlassGroup(spacing: Metrics.spacing) {
+        Button(action: download) {
             ZStack {
                 switch status {
-                case .download(let size):
-                    VStack(spacing: Metrics.spacing) {
-                        Button(action: download) {
-                            Image(systemName: "arrow.down")
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: GlassActivityIndicator.Size.compact.diameter,
-                                       height: GlassActivityIndicator.Size.compact.diameter)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                        .accessibilityLabel("Download")
-                        Text(FileRow.sizeText(size))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .padding(Metrics.sizePadding)
-                            .glassEffect(.regular, in: .capsule)
-                            .accessibilityHidden(true)
-                    }
-                    .transition(.opacity)
+                case .download:
+                    Image(systemName: "arrow.down")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .transition(.opacity)
                 case .loading:
-                    GlassActivityIndicator(label: "Downloading", size: .compact)
+                    // The arrow's color, rather than the system spinner's gray.
+                    ProgressView()
+                        .tint(.primary)
                         .transition(.opacity)
                 }
             }
+            .frame(width: Self.diameter, height: Self.diameter)
+            .contentShape(Circle())
             .animation(Motion.gentle(reduceMotion: reduceMotion), value: status)
         }
+        .buttonStyle(.plain)
+        // Not disabled, which would dim the spinner; it simply stops taking taps.
+        .allowsHitTesting(status != .loading)
+        .glassEffect(.regular.interactive(), in: .circle)
+        .accessibilityLabel(status == .loading ? "Downloading" : "Download")
+        .accessibilityValue(sizeText)
+    }
+
+    private var sizeText: String {
+        if case .download(let size) = status { FileRow.sizeText(size) } else { "" }
     }
 }
 
