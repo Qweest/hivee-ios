@@ -31,6 +31,8 @@ struct MediaContent: View {
         /// Proportions beyond these (panoramas, long screenshots) are cropped to them.
         static let aspectRange: ClosedRange<Double> = 0.5...3
         static let previewBlur: CGFloat = 12
+        /// How far a video's length sits from the photo's top-leading corner, clear of its curve.
+        static let badgeInset: CGFloat = 8
     }
 
     init(file: FileAttachment, media: FileAttachment.Media, download: @escaping () -> Void = {}) {
@@ -71,6 +73,12 @@ struct MediaContent: View {
                     MediaStatusButton(status: status, download: download)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if let duration = media.duration, media.kind == .video {
+                    MediaLengthBadge(seconds: duration)
+                        .padding(Metrics.badgeInset)
+                }
+            }
             .padding(Metrics.inset)
             .task(id: file.canOpen ? file.url : nil) { await loadImage() }
     }
@@ -89,6 +97,31 @@ struct MediaContent: View {
         guard image == nil, file.canOpen else { return }
         let pixels = Int(max(Metrics.maxWidth, Metrics.maxHeight) * displayScale)
         image = await PhotoCache.shared.load(file, maxPixelSize: pixels, isVideo: media.kind == .video)
+    }
+}
+
+/// A video's length in white on a small dark translucent capsule, such as “0:22” or “1:02:05”,
+/// over the top-leading corner of its picture, like a video's length in Photos: a plain label,
+/// not glass, so it reads the same over any picture. It only shows the length: VoiceOver reads it with the message, and taps
+/// pass through to the message.
+struct MediaLengthBadge: View {
+    let seconds: Int
+
+    var body: some View {
+        Text(Self.text(seconds))
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(.black.opacity(0.45), in: .capsule)
+            // Past this it would cover too much of a small picture.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    static func text(_ seconds: Int) -> String {
+        Duration.seconds(seconds).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
     }
 }
 
