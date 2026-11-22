@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Hivee uses the camera to take photos and videos you send in a room.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Hivee uses the microphone to record the sound of videos you take to send.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

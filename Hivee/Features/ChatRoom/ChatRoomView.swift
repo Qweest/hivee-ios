@@ -1,4 +1,5 @@
 #if os(iOS)
+import AVFoundation
 import SwiftUI
 import PhotosUI
 import QuickLook
@@ -31,6 +32,10 @@ struct ChatRoomView: View {
     @State private var composerSource: LaunchSource?
     @State private var filesSource: LaunchSource?
     @State private var photosSource: LaunchSource?
+    @State private var cameraSource: LaunchSource?
+    @State private var isUsingCamera = false
+    /// Why the camera can't open, shown as an alert.
+    @State private var cameraProblem: CameraProblem?
     @State private var isPickingPhotos = false
     @State private var pickedPhotos: [PhotosPickerItem] = []
     @State private var sendLaunch: SendLaunch?
@@ -43,6 +48,7 @@ struct ChatRoomView: View {
     /// The bottom edge of the screen, in window coordinates: the bar comes from below it.
     @State private var screenBottom: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ZStack {
@@ -112,6 +118,24 @@ struct ChatRoomView: View {
             pickedPhotos = []
             Task { await sendMedia(items) }
         }
+        .fullScreenCover(isPresented: $isUsingCamera) {
+            CameraPicker { capture in Task { await send(capture) } }
+                .ignoresSafeArea()
+        }
+        .alert(cameraProblem?.title ?? "", isPresented: Binding(get: { cameraProblem != nil },
+                                                               set: { if !$0 { cameraProblem = nil } }),
+               presenting: cameraProblem) { problem in
+            if problem == .denied {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { problem in
+            Text(problem.message)
+        }
         .alert("Some files weren’t added", isPresented: $dropsLargeFiles) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -140,7 +164,8 @@ struct ChatRoomView: View {
     /// What the footer holds: its modes, with the composer in the middle. Swiping away from the
     /// composer closes the keyboard and keeps the draft.
     private var bar: some View {
-        FooterPages(mode: $footerMode, files: { isPickingFiles = true }, filesSourceChanged: { filesSource = $0 },
+        FooterPages(mode: $footerMode, camera: openCamera, cameraSourceChanged: { cameraSource = $0 },
+                    files: { isPickingFiles = true }, filesSourceChanged: { filesSource = $0 },
                     photos: { isPickingPhotos = true }, photosSourceChanged: { photosSource = $0 }) {
             MessageComposer(send: send, fieldChanged: { composerSource = $0 }, isFocused: $isComposerFocused)
         }
@@ -193,6 +218,54 @@ struct ChatRoomView: View {
         }
         flush()
         launch(ids, from: photosSource)
+    }
+
+    /// Opens the camera, or says why it can't: there is none, or access to it is off. The first
+    /// time, iOS asks for access as the camera opens.
+    private func openCamera() {
+        guard CameraPicker.isAvailable else {
+            cameraProblem = .unavailable
+            return
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .denied, .restricted: cameraProblem = .denied
+        default: isUsingCamera = true
+        }
+    }
+
+    /// Compresses what the camera took off the main thread and sends it like a picked photo or
+    /// video, starting from the Camera button. One that can't be compressed is left out.
+    private func send(_ capture: CameraPicker.Capture) async {
+        switch capture {
+        case .photo(let image):
+            guard let photo = await Task.detached(priority: .userInitiated, operation: {
+                image.jpegData(compressionQuality: 1).flatMap(PhotoCompression.compress)
+            }).value else { return }
+            launch(actions.sendPhotos([photo]), from: cameraSource)
+        case .video(let url):
+            let video = await Task.detached(priority: .userInitiated) { await VideoCompression.compress(url) }.value
+            try? FileManager.default.removeItem(at: url)
+            guard let video else { return }
+            launch(actions.sendVideos([video]), from: cameraSource)
+        }
+    }
+
+    enum CameraProblem: Equatable {
+        case unavailable, denied
+
+        var title: String {
+            switch self {
+            case .unavailable: "No Camera"
+            case .denied: "Camera Access Is Off"
+            }
+        }
+
+        var message: String {
+            switch self {
+            case .unavailable: "This device has no camera Hivee can use."
+            case .denied: "To take photos and videos to send, allow Hivee to use the camera in Settings."
+            }
+        }
     }
 
     /// The room's files that can be opened, oldest first.

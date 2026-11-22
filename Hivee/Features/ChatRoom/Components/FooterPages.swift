@@ -26,6 +26,10 @@ enum FooterMode: Int, CaseIterable, Identifiable {
 /// composer. The attachments page has its buttons; voice is a placeholder for now.
 struct FooterPages<Composer: View>: View {
     @Binding var mode: FooterMode
+    /// Opens the camera.
+    var camera: () -> Void = {}
+    /// The Camera button's place, for what is taken with it to start there.
+    var cameraSourceChanged: (LaunchSource) -> Void = { _ in }
     /// Opens the file picker.
     var files: () -> Void = {}
     /// The Files button's place, for files sent from it to start there.
@@ -97,8 +101,9 @@ struct FooterPages<Composer: View>: View {
     @ViewBuilder
     private func content(for page: FooterMode) -> some View {
         switch page {
-        case .attachments: AttachmentButtons(photos: photos, files: files, filesSourceChanged: filesSourceChanged,
-                                             photosSourceChanged: photosSourceChanged)
+        case .attachments: AttachmentButtons(camera: camera, photos: photos, files: files,
+                                             filesSourceChanged: filesSourceChanged, photosSourceChanged: photosSourceChanged,
+                                             cameraSourceChanged: cameraSourceChanged)
         case .text: composer
         case .voice: placeholder("Voice recording")
         }
