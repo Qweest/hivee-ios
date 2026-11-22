@@ -191,7 +191,7 @@ struct MessageBubble: View {
         guard let file = message.file else { return message.text }
         if let media = file.media {
             guard media.kind == .video else { return "Photo" }
-            return "Video, \(MediaPill.length(media.duration ?? 0))"
+            return "Video, \(MediaPills.length(media.duration ?? 0))"
         }
         return "File, \(file.name), \(FileRow.sizeText(file.size))"
     }

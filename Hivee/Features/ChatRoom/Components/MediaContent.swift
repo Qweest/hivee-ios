@@ -33,7 +33,6 @@ struct MediaContent: View {
         static let previewBlur: CGFloat = 12
         /// How far a video's length sits from the photo's top-leading corner, clear of its curve.
         static let badgeInset: CGFloat = 8
-        static let pillSpacing: CGFloat = 4
     }
 
     init(file: FileAttachment, media: FileAttachment.Media, download: @escaping () -> Void = {}) {
@@ -75,19 +74,23 @@ struct MediaContent: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                // A video's length, then the size of anything waiting for a tap to download.
-                HStack(spacing: Metrics.pillSpacing) {
-                    if let duration = media.duration, media.kind == .video {
-                        MediaPill(MediaPill.length(duration))
-                    }
-                    if file.state == .offered {
-                        MediaPill(FileRow.sizeText(file.size))
-                    }
-                }
-                .padding(Metrics.badgeInset)
+                MediaPills(pills)
+                    .padding(Metrics.badgeInset)
             }
             .padding(Metrics.inset)
             .task(id: file.canOpen ? file.url : nil) { await loadImage() }
+    }
+
+    /// A video's length, then the size of anything waiting for a tap to download.
+    private var pills: [MediaPills.Pill] {
+        var pills: [MediaPills.Pill] = []
+        if let duration = media.duration, media.kind == .video {
+            pills.append(.init(id: "length", text: MediaPills.length(duration)))
+        }
+        if file.state == .offered {
+            pills.append(.init(id: "size", text: FileRow.sizeText(file.size)))
+        }
+        return pills
     }
 
     private var status: MediaStatusButton.Status? {
@@ -107,27 +110,41 @@ struct MediaContent: View {
     }
 }
 
-/// A short label in white on a small dark translucent capsule over the top-leading corner of a
-/// picture, like a video's length in Photos: a video's length (“0:22”, “1:02:05”), or the size of
-/// media waiting to be downloaded (“24 MB”). Plain rather than glass, so it reads the same over
-/// any picture. It only shows: VoiceOver reads the same with the message, and taps pass through
-/// to the message.
-struct MediaPill: View {
-    let text: String
+/// Short labels over the top-leading corner of a picture, side by side, such as a video's length
+/// (“0:22”, “1:02:05”) and the size of media waiting to be downloaded (“24 MB”). Each is white on
+/// a small dark translucent capsule, like a video's length in Photos: plain rather than glass, so
+/// it reads the same over any picture. Any pill that comes or goes fades on the gentle curve, and
+/// the ones after it slide into place; with Reduce Motion they only fade. They only show:
+/// VoiceOver reads the same with the message, and taps pass through to the message.
+struct MediaPills: View {
+    /// One label; its id keeps it the same pill while its text changes.
+    struct Pill: Identifiable, Equatable {
+        let id: String
+        let text: String
+    }
 
-    init(_ text: String) { self.text = text }
+    let pills: [Pill]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(_ pills: [Pill]) { self.pills = pills }
 
     var body: some View {
-        Text(text)
-            .font(.caption.weight(.semibold).monospacedDigit())
-            .foregroundStyle(.white)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(.black.opacity(0.45), in: .capsule)
-            // Past this it would cover too much of a small picture.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        HStack(spacing: 4) {
+            ForEach(pills) { pill in
+                Text(pill.text)
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.45), in: .capsule)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Motion.gentle(reduceMotion: reduceMotion), value: pills)
+        // Past this it would cover too much of a small picture.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// A video's length: minutes and seconds, with hours from an hour.
