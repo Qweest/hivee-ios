@@ -98,8 +98,10 @@ struct ChatRoomView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    // Only a room with a conversation asks first; one that never connected has
+                    // nothing to lose.
                     Button("Delete Room", systemImage: "trash", role: .destructive) {
-                        confirmsDeletion = true
+                        if isConnected { confirmsDeletion = true } else { deleteRoom() }
                     }
                 } label: {
                     Label("Room Options", systemImage: optionsSymbol)
