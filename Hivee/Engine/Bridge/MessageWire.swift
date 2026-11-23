@@ -56,6 +56,8 @@ nonisolated struct EngineMessage: Equatable, Sendable {
     var media: EngineMedia?
     /// A voice message's length in whole seconds, along with its audio file.
     var voiceDuration: Int?
+    /// Received and not yet read on this device: what the engine counts as unread.
+    var isUnread = false
 }
 
 /// Commands, replies and events for sending, reading and deleting text messages.
@@ -286,7 +288,7 @@ nonisolated enum MessageWire {
         return EngineMessage(itemID: id, contactID: contactID, isOutgoing: content.tag == "sndMsgContent",
                              text: text, date: date,
                              isFailed: ["sndError", "sndErrorAuth"].contains(status ?? "") || file?.status == .uploadFailed,
-                             file: file, media: media, voiceDuration: voiceDuration)
+                             file: file, media: media, voiceDuration: voiceDuration, isUnread: status == "rcvNew")
     }
 
     /// The image bytes of a data URI such as `data:image/jpg;base64,…`.

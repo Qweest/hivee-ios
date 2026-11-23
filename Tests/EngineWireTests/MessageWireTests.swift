@@ -44,6 +44,16 @@ final class MessageWireTests: XCTestCase {
         XCTAssertNil(history[0].contactID)
     }
 
+    func testEachMessageCarriesWhetherItIsStillUnread() throws {
+        let history = try MessageWire.history(reply("apiChat", #"{"chat":{"chatItems":["#
+            + [item(id: 1, direction: "rcvMsgContent", status: #"{"rcvNew":{}}"#),
+               item(id: 2, direction: "rcvMsgContent", status: #"{"rcvRead":{}}"#),
+               item(id: 3, direction: "rcvMsgContent", status: #"{"type":"rcvNew"}"#),
+               item(id: 4)].joined(separator: ",") + "]}}"))
+        // An older message left unread is unread, however many newer ones were read.
+        XCTAssertEqual(history.map(\.isUnread), [true, false, true, false])
+    }
+
     func testFailuresAndWarnings() throws {
         func status(_ json: String) throws -> Bool {
             try MessageWire.history(reply("apiChat", #"{"chat":{"chatItems":["# + item(id: 1, status: json) + "]}}"))[0].isFailed

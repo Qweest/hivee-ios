@@ -155,6 +155,7 @@ final class ConversationService: ObservableObject {
         let itemIDs = messages.filter { !$0.isOutgoing }.compactMap(\.itemID)
         guard !itemIDs.isEmpty, let contact = rooms.contact(for: id) else { return }
         store.setUnread(store.unreadCount(for: id) - itemIDs.count, for: id)
+        store.updateConversation(id) { $0.markRead(Set(itemIDs)) }
         Task {
             try? MessageWire.validateRead(try await runtime.command(
                 MessageWire.readCommand(contactID: contact.contactID, itemIDs: itemIDs)))
@@ -546,7 +547,8 @@ final class ConversationService: ObservableObject {
     private static func chatMessage(_ message: EngineMessage) -> ChatMessage {
         .stored(itemID: message.itemID, isOutgoing: message.isOutgoing, text: message.text,
                 date: message.date, isFailed: message.isFailed,
-                file: message.file.map { attachment($0, media: message.media, voiceDuration: message.voiceDuration) })
+                file: message.file.map { attachment($0, media: message.media, voiceDuration: message.voiceDuration) },
+                isUnread: message.isUnread)
     }
 
     /// The engine's files folder. Finding it also creates the engine's folders, which can fail

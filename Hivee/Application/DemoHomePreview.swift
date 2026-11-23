@@ -52,6 +52,7 @@ struct DemoHomePreview: View {
                        },
                        seen: { messages in
                            chatRooms.setUnread(chatRooms.unreadCount(for: id) - messages.count, for: id)
+                           chatRooms.updateConversation(id) { $0.markRead(Set(messages.compactMap(\.itemID))) }
                        },
                        sendFiles: { files in files.map { sendFile(name: $0.name, size: $0.size, in: id) } },
                        download: { message in
@@ -293,16 +294,23 @@ enum DemoMessages {
     /// the date pills show each kind of day: the latest few messages today, a few yesterday, a few
     /// earlier this week and this season, and the rest in earlier years, a month apart. Within a
     /// day, quick follow-ups mix with pauses of a few minutes.
-    static func conversation(count: Int = lines.count + 1, endingDaysAgo: Int = 0) -> [ChatMessage] {
+    /// `unread` marks that many of the latest messages from the other person as not yet read.
+    static func conversation(count: Int = lines.count + 1, endingDaysAgo: Int = 0, unread: Int = 0) -> [ChatMessage] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
-        return (0..<count).map { index in
+        let messages: [ChatMessage] = (0..<count).map { index in
             let isLast = index == count - 1 && count > 1
             let day = calendar.date(byAdding: .day, value: -(endingDaysAgo + daysAgo(count - 1 - index)), to: today) ?? today
             let file = isLast ? nil : files[index]
             return .stored(itemID: Int64(index), isOutgoing: isLast || index % 3 != 1,
                            text: isLast || file != nil ? (isLast ? failedLine : "") : lines[index % lines.count],
                            date: day.addingTimeInterval(9 * 3600 + time(index)), isFailed: isLast, file: file)
+        }
+        let unreadIDs = Set(messages.filter { !$0.isOutgoing }.suffix(unread).map(\.id))
+        return messages.map { message in
+            var message = message
+            message.isUnread = unreadIDs.contains(message.id)
+            return message
         }
     }
 

@@ -105,15 +105,7 @@ final class ChatRoomStore: ObservableObject {
     /// Unread messages per room, as Home's bubbles show them. Rooms without any are left out.
     @Published private(set) var unreadCounts: [UUID: Int] = [:]
     /// The room on screen, set by navigation. Its messages count as read as they are seen.
-    @Published var openRoomID: UUID? {
-        willSet {
-            guard let newValue, newValue != openRoomID else { return }
-            unreadWhenOpened[newValue] = unreadCount(for: newValue)
-        }
-    }
-    /// How many messages were unread when each room was last opened: the room opens at the first
-    /// of them, and they stay new for that visit as the count goes down.
-    private(set) var unreadWhenOpened: [UUID: Int] = [:]
+    @Published var openRoomID: UUID?
 
     func state(for id: UUID) -> RoomConnectionState {
         states[id] ?? .creatingInvite
@@ -127,7 +119,6 @@ final class ChatRoomStore: ObservableObject {
         states[id] = nil
         conversations[id] = nil
         unreadCounts[id] = nil
-        unreadWhenOpened[id] = nil
     }
 
     func unreadCount(for id: UUID) -> Int {

@@ -14,9 +14,6 @@ struct ChatRoomView: View {
     let state: RoomConnectionState
     var messages: [ChatMessage] = []
     var newMessageCount = 0
-    /// Messages from the other person that were unread when the room opened; they pop in as they
-    /// are first seen.
-    var unreadCount = 0
     var actions = MessageActions()
     /// Creates the room's invite link if it has none; failures are handled by the screen's owner.
     let prepareInvite: () async -> Void
@@ -62,7 +59,7 @@ struct ChatRoomView: View {
         ZStack {
             // Once connected: the messages, with the composer pinned to the keyboard.
             if isConnected {
-                MessageCollection(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount,
+                MessageCollection(messages: messages, newMessageCount: newMessageCount,
                                   hasLeft: state == .left,
                                   retry: actions.retry, delete: actions.delete, download: actions.download,
                                   open: { message in open(message) }, seen: actions.seen,

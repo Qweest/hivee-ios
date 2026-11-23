@@ -58,7 +58,7 @@ struct RoomNavigation: View {
                 }
         }
         // The room on top counts as open from when it is pushed until it starts leaving. Opening
-        // also sets it together with the push, so the room starts with its unread count.
+        // also sets it together with the push, so its messages count as read from the first frame.
         .onChange(of: path.last?.id, initial: true) { _, id in chatRooms.openRoomID = id }
         .onChange(of: reduceMotion, initial: true) { _, reduces in reducesMotion = reduces }
         .onChange(of: chatRooms.roomToOpen) { _, id in
@@ -109,7 +109,6 @@ struct RoomNavigation: View {
         let chat = ChatRoomView(room: room, state: chatRooms.state(for: room.id),
                                 messages: chatRooms.messages(for: room.id),
                                 newMessageCount: chatRooms.newMessageCount(for: room.id),
-                                unreadCount: chatRooms.unreadWhenOpened[room.id] ?? 0,
                                 actions: messageActions(room.id),
                                 prepareInvite: { await prepareInvite(room.id) },
                                 deleteRoom: { delete(room.id) }, updateRoom: updateRoom)

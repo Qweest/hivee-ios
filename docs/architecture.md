@@ -195,7 +195,7 @@ The conversation is a UIKit `UICollectionView` in a `UIViewControllerRepresentab
   - Messages present at the first real update count as seen. An empty stand-in applied in `viewDidLoad` made stored messages pop in again.
   - Waiting rows reveal as their top rises above the bar, 40 ms apart.
   - The bubble draws itself offset and scaled from 0.4 and springs into place. With Reduce Motion it only fades.
-- **Unread count.** `ChatRoomStore.openRoomID` records the unread count in `willSet`, because by `didSet` the service has already cleared it.
+- **Which messages are unread.** Each message carries the engine's own status (`ChatMessage.isUnread`, from `rcvNew`), and the list waits on exactly those, with "New" above the first. Counting back from the newest message by the room's unread count put "New" on the wrong message and never marked an older unread item read, so one left unread (a file further up, say) kept the badge at 1 for good. Seen messages are also marked read in the room's cached conversation, so a later visit doesn't treat them as new before its history reloads.
 - **Dates.** `MessageDay.label` asks the relative formatter about the real today and yesterday. Rows regroup on day-change and time-change notifications.
 - **"Left the room".** It's a row appended while the room is `left`. Leaving is always the last event.
 - **Bubble width.** Capped at 520 pt (`ReadableWidth.max`, which also caps the footer pages' controls) by a small `Layout`. A `maxWidth` frame stretches short bubbles.

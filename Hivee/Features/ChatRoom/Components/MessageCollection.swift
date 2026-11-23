@@ -11,9 +11,6 @@ import UIKit
 struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     let messages: [ChatMessage]
     let newMessageCount: Int
-    /// Messages from the other person unread when the room opened: the list opens with the first
-    /// of them just above the composer, and each pops in as it is first seen.
-    var unreadCount = 0
     /// The other person has deleted the room: "Left the room" ends the conversation.
     var hasLeft = false
     var retry: (ChatMessage) -> Void = { _ in }
@@ -32,8 +29,7 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: MessageCollectionController, context: Context) {
-        controller.update(messages: messages, newMessageCount: newMessageCount, unreadCount: unreadCount,
-                          hasLeft: hasLeft, launch: launch,
+        controller.update(messages: messages, newMessageCount: newMessageCount, hasLeft: hasLeft, launch: launch,
                           retry: retry, delete: delete, download: download, open: open, seen: seen, bar: AnyView(bar),
                           reduceMotion: context.environment.accessibilityReduceMotion,
                           textSize: context.environment.dynamicTypeSize)
@@ -66,7 +62,6 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var popsRetried = false
     /// When the next pop-in may start, so rows that come into view together pop in one by one.
     private var nextReveal: TimeInterval = 0
-    private var unreadCount = 0
     /// Whether the list has had its first messages, even none.
     private var hasOpened = false
     /// The first message that was unread when the room opened: the "New" pill sits right above it
@@ -323,7 +318,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     // MARK: Updates
 
-    func update(messages list: [ChatMessage], newMessageCount: Int, unreadCount: Int, hasLeft: Bool, launch: SendLaunch?,
+    func update(messages list: [ChatMessage], newMessageCount: Int, hasLeft: Bool, launch: SendLaunch?,
                 retry: @escaping (ChatMessage) -> Void, delete: @escaping (ChatMessage) -> Void,
                 download: @escaping (ChatMessage) -> Void, open: @escaping (ChatMessage) -> Void, seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool,
                 textSize: DynamicTypeSize) {
@@ -339,8 +334,6 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             // Rows are measured again at the new size.
             if isViewLoaded { collection.collectionViewLayout.invalidateLayout() }
         }
-        // Navigation sets the count as it opens the room; it only matters until the list lands.
-        if !hasLanded { self.unreadCount = unreadCount }
         self.hasLeft = hasLeft
         self.bar = bar
         showBar()
@@ -386,9 +379,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             }
         }
         if !hasLanded {
-            // Until the list lands, the latest messages from the other person, as many as were
-            // unread, wait too. Picked before the rows are drawn, so none is drawn in place first.
-            let unread = order.filter { messages[$0]?.isOutgoing == false }.suffix(unreadCount)
+            // Until the list lands, the messages from the other person still unread wait too, by
+            // the engine's own status rather than by counting back from the newest: an older
+            // message left unread would otherwise never be seen. Picked before the rows are
+            // drawn, so none is drawn in place first.
+            let unread = order.filter { messages[$0].map { !$0.isOutgoing && $0.isUnread } == true }
             waiting.formUnion(unread)
             revealed.subtract(unread)
             firstUnread = unread.first
@@ -761,7 +756,7 @@ private struct MessageCollectionPreview: View {
     var unread = 0
 
     var body: some View {
-        MessageCollection(messages: DemoMessages.conversation(count: count), newMessageCount: 0, unreadCount: unread,
+        MessageCollection(messages: DemoMessages.conversation(count: count, unread: unread), newMessageCount: 0,
                           bar: EmptyView())
             .ignoresSafeArea()
             .background(BubbleAppearance.color(index: 2, dark: false).ignoresSafeArea())

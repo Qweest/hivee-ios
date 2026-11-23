@@ -95,6 +95,9 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var arrivedLive = false
     /// Set for a file message; its text is not shown.
     var file: FileAttachment?
+    /// From the other person and not yet read on this device, as the engine has it: the room opens
+    /// at the first such message, and each counts as read once it is seen.
+    var isUnread = false
 
     /// A message just written here, before the engine has stored it.
     static func local(text: String, date: Date = .now) -> ChatMessage {
@@ -109,9 +112,9 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
 
     /// A message the engine has stored.
     static func stored(itemID: Int64, isOutgoing: Bool, text: String, date: Date, isFailed: Bool = false,
-                       file: FileAttachment? = nil) -> ChatMessage {
+                       file: FileAttachment? = nil, isUnread: Bool = false) -> ChatMessage {
         ChatMessage(id: "item-\(itemID)", itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed,
-                    file: file)
+                    file: file, isUnread: isUnread)
     }
 }
 
@@ -158,6 +161,14 @@ struct Conversation: Equatable, Sendable {
                 messages.append(message)
                 newMessageCount += 1
             }
+        }
+    }
+
+    /// Messages seen here count as read, so a later visit doesn't treat them as new before the
+    /// engine's copy is loaded again.
+    mutating func markRead(_ itemIDs: Set<Int64>) {
+        for index in messages.indices where messages[index].isUnread {
+            if let itemID = messages[index].itemID, itemIDs.contains(itemID) { messages[index].isUnread = false }
         }
     }
 
@@ -221,6 +232,7 @@ struct Conversation: Equatable, Sendable {
 
 private extension ChatMessage {
     func withID(_ id: String) -> ChatMessage {
-        ChatMessage(id: id, itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed, file: file)
+        ChatMessage(id: id, itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed, file: file,
+                    isUnread: isUnread)
     }
 }

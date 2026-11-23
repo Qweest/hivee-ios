@@ -117,4 +117,16 @@ final class ConversationTests: XCTestCase {
         // A plain file of the same size waits for a tap.
         XCTAssertFalse(FileAttachment(fileID: 2, name: "a.m4a", size: 48_000, state: .offered).downloadsOnItsOwn)
     }
+
+    func testSeenMessagesStopCountingAsUnread() {
+        var conversation = Conversation()
+        conversation.load([.stored(itemID: 1, isOutgoing: false, text: "Older", date: .now, isUnread: true),
+                           .stored(itemID: 2, isOutgoing: false, text: "Newer", date: .now, isUnread: true)])
+        conversation.markRead([1])
+        XCTAssertEqual(conversation.messages.map(\.isUnread), [false, true])
+        // A fresh load takes the engine's status again.
+        conversation.load([.stored(itemID: 1, isOutgoing: false, text: "Older", date: .now),
+                           .stored(itemID: 2, isOutgoing: false, text: "Newer", date: .now, isUnread: true)])
+        XCTAssertEqual(conversation.messages.map(\.isUnread), [false, true])
+    }
 }
