@@ -20,7 +20,8 @@ struct ChatRoomView: View {
     let deleteRoom: () -> Void
     /// A new name or color for the room, from the edit sheet.
     var updateRoom: (Room) -> Void = { _ in }
-    @State private var confirmsDeletion = false
+    /// The room while its deletion waits for confirmation.
+    @State private var confirmingDeletion: Room?
     @State private var isEditing = false
     /// The edit sheet grows out of the name pill.
     @Namespace private var editTransition
@@ -98,10 +99,8 @@ struct ChatRoomView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    // Only a room with a conversation asks first; one that never connected has
-                    // nothing to lose.
                     Button("Delete Room", systemImage: "trash", role: .destructive) {
-                        if isConnected { confirmsDeletion = true } else { deleteRoom() }
+                        if state.asksBeforeDeleting { confirmingDeletion = room } else { deleteRoom() }
                     }
                 } label: {
                     Label("Room Options", systemImage: optionsSymbol)
@@ -162,12 +161,7 @@ struct ChatRoomView: View {
         } message: {
             Text("Files larger than 1 GB can’t be sent.")
         }
-        .alert("Delete “\(room.name)”?", isPresented: $confirmsDeletion) {
-            Button("Delete", role: .destructive, action: deleteRoom)
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This room will be removed from this device.")
-        }
+        .roomDeletionAlert(for: $confirmingDeletion) { _ in deleteRoom() }
     }
 
     /// Creating the invite, loading messages, and the other person leaving.

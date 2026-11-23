@@ -14,9 +14,14 @@ struct HomeView: View, Equatable {
     var focusRoomID: UUID? = nil
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
+    /// A room's delete button was tapped while editing; navigation confirms if the room asks first.
+    var deleteRoom: (Room) -> Void = { _ in }
     /// Whether Home can be seen: the bubbles pop in once it is, not behind the startup cover.
     var isRevealed = true
     @State private var intro = HomeIntro.waiting
+    /// Editing rooms: started by holding a bubble or the field, every room bubble wobbles until a
+    /// tap anywhere on the field ends it. Previews can start in it.
+    @State var isEditing = false
 
     /// Everything but the actions, which only add a room or open the one they are given.
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -30,7 +35,9 @@ struct HomeView: View, Equatable {
         BubbleScrollView(layout: rooms.layout,
                          transitionNamespace: transitionNamespace, transitionRoomID: transitionRoomID,
                          focusRoomID: focusRoomID, vanishingRoomIDs: rooms.vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro,
-                         reduceMotion: reduceMotion, addRoom: addRoom, openRoom: openRoom)
+                         reduceMotion: reduceMotion, isEditing: isEditing,
+                         beginEditing: { isEditing = true }, endEditing: { isEditing = false },
+                         deleteRoom: deleteRoom, addRoom: addRoom, openRoom: openRoom)
             // All regions, the keyboard's included: a keyboard still up as a room closes must not
             // shorten the field. The controller keeps clear of the window's own insets.
             .ignoresSafeArea()
@@ -44,7 +51,15 @@ struct HomeView: View, Equatable {
         .background(Color(uiColor: .systemBackground))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-
+        .onChange(of: isEditing, initial: true) { _, editing in rooms.holdsMovesWhileEditing = editing }
+        // A room opening by itself, such as from an invite link, ends editing.
+        .onChange(of: transitionRoomID) { _, id in
+            if id != nil { isEditing = false }
+        }
+        // Deleting the last room leaves nothing to edit.
+        .onChange(of: rooms.layout.placements.contains { $0.room != nil }) { _, hasRooms in
+            if !hasRooms { isEditing = false }
+        }
     }
 }
 
@@ -72,6 +87,16 @@ enum HomeIntro: Equatable {
 #Preview("Dark / 40 rooms") {
     DemoHomePreview(initialRooms: Room.fixtures(count: 40))
         .preferredColorScheme(.dark)
+}
+
+#Preview("Seven rooms / editing") {
+    DemoHomePreview(initialRooms: Room.fixtures(count: 7), editing: true)
+}
+
+#Preview("Dark / editing / large type") {
+    DemoHomePreview(initialRooms: Room.fixtures(count: 7), unread: true, editing: true)
+        .preferredColorScheme(.dark)
+        .environment(\.dynamicTypeSize, .accessibility3)
 }
 
 #Preview("Seven rooms / unread") {

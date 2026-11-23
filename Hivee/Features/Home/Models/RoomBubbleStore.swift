@@ -17,6 +17,12 @@ final class RoomBubbleStore: ObservableObject {
     var holdsMoves = false {
         didSet { if !holdsMoves { applyPendingMoves() } }
     }
+    /// While Home is being edited, rooms with new activity also wait, so a delete button never
+    /// slides out from under the finger; they move once editing ends.
+    var holdsMovesWhileEditing = false {
+        didSet { if !holdsMovesWhileEditing { applyPendingMoves() } }
+    }
+    private var movesHeld: Bool { holdsMoves || holdsMovesWhileEditing }
     /// Rooms waiting to move next to Add, oldest activity first.
     private var pendingCenterIDs: [UUID] = []
     /// Moves asked for in one turn of the main thread (one engine event can bring several rooms)
@@ -75,7 +81,7 @@ final class RoomBubbleStore: ObservableObject {
         let queueChanged = pendingCenterIDs.last != id
         pendingCenterIDs.removeAll { $0 == id }
         pendingCenterIDs.append(id)
-        if holdsMoves || !vanishingRoomIDs.isEmpty {
+        if movesHeld || !vanishingRoomIDs.isEmpty {
             // Saved as if already moved, so the move isn't lost if the app ends before Home is seen.
             if queueChanged { onLayoutChange?() }
         } else if !movesScheduled {
@@ -88,7 +94,7 @@ final class RoomBubbleStore: ObservableObject {
     }
 
     private func applyPendingMoves() {
-        guard !holdsMoves, vanishingRoomIDs.isEmpty, !pendingCenterIDs.isEmpty else { return }
+        guard !movesHeld, vanishingRoomIDs.isEmpty, !pendingCenterIDs.isEmpty else { return }
         let next = layout.movingToCenter(pendingCenterIDs.filter { id in rooms.contains { $0.id == id } })
         pendingCenterIDs.removeAll()
         if next.revision != layout.revision { layout = next }

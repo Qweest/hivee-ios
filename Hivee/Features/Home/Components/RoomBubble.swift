@@ -10,12 +10,15 @@ struct RoomBubble: View, Equatable {
     var unreadCount = 0
     /// Source for the room's zoom transition; nil disables it (previews, Reduce Motion).
     var transitionNamespace: Namespace.ID? = nil
+    /// Home is being edited: activating the bubble only ends editing, and VoiceOver says so.
+    var isEditing = false
     /// Opens the room, or adds one for the Add bubble.
     let action: () -> Void
     @Environment(\.colorScheme) private var colorScheme
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.room == rhs.room && lhs.unreadCount == rhs.unreadCount && lhs.transitionNamespace == rhs.transitionNamespace
+            && lhs.isEditing == rhs.isEditing
     }
 
     var body: some View {
@@ -31,12 +34,13 @@ struct RoomBubble: View, Equatable {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(accessibilityLabel(for: room))
-            .accessibilityHint("Opens the room")
+            .accessibilityHint(isEditing ? "Ends editing" : "Opens the room")
             .accessibilityIdentifier("room-\(room.id.uuidString)")
         } else {
-            AddButton(action: action)
+            AddButton(isEditing: isEditing, action: action)
         }
     }
+
 
     private func accessibilityLabel(for room: Room) -> String {
         let label = "\(room.name), \(room.emoji)"
@@ -50,6 +54,7 @@ struct RoomBubble: View, Equatable {
 
 /// Add, with the soft haptic on each completed tap; only Add needs the tap count behind it.
 private struct AddButton: View {
+    let isEditing: Bool
     let action: () -> Void
     @State private var taps = 0
 
@@ -63,7 +68,7 @@ private struct AddButton: View {
         .buttonStyle(.plain)
         .sensoryFeedback(BubbleAppearance.addFeedback, trigger: taps)
         .accessibilityLabel("Add room")
-        .accessibilityHint("Adds a room")
+        .accessibilityHint(isEditing ? "Ends editing" : "Adds a room")
         .accessibilityIdentifier("add-room")
     }
 
@@ -77,38 +82,25 @@ private struct AddButton: View {
 }
 
 
-/// The number of unread messages, up to 99+, in white on a red capsule ringed with the
-/// background color, like an app icon badge. It springs in from nothing and the number rolls as it
-/// changes; with Reduce Motion it fades instead.
+/// The number of unread messages, up to 99+, as a red rim badge. It springs in from nothing and
+/// the number rolls as it changes; with Reduce Motion it fades instead.
 private struct UnreadBadge: View {
     let count: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum Metrics {
-        static let minSize: CGFloat = 28
-        static let horizontalPadding: CGFloat = 7
-        static let ring: CGFloat = 3
-        static let maxCount = 99
-    }
+    private static let maxCount = 99
 
     var body: some View {
         ZStack {
             if count > 0 {
-                Text(count > Metrics.maxCount ? "\(Metrics.maxCount)+" : "\(count)")
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .contentTransition(.numericText(value: Double(count)))
-                    .padding(.horizontal, Metrics.horizontalPadding)
-                    .frame(minWidth: Metrics.minSize, minHeight: Metrics.minSize)
-                    .background(Color(uiColor: .systemRed), in: .capsule)
-                    .padding(Metrics.ring)
-                    .background(Color(uiColor: .systemBackground), in: .capsule)
-                    .transition(reduceMotion ? .opacity : .scale)
+                RimBadge(fill: Color(uiColor: .systemRed)) {
+                    Text(count > Self.maxCount ? "\(Self.maxCount)+" : "\(count)")
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(count)))
+                }
+                .transition(reduceMotion ? .opacity : .scale)
             }
         }
-        // The bubble keeps its size at every text size; the badge grows only so far with it.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .animation(Motion.spring(reduceMotion: reduceMotion), value: count)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

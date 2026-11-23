@@ -29,6 +29,8 @@ enum BubbleMetrics {
     static let badgeAngle: CGFloat = .pi / 6
     /// Where the badge's center sits from the bubble's center, in the bubble's own points.
     static let badgeOffset = CGSize(width: diameter / 2 * cos(badgeAngle), height: -diameter / 2 * sin(badgeAngle))
+    /// The delete button while editing: on the rim 30° above the leading side, mirroring the badge.
+    static let deleteOffset = CGSize(width: -badgeOffset.width, height: badgeOffset.height)
 
     /// How far from the screen's middle a point is, as a share of the half-width and half-height:
     /// 1 is the ellipse touching the screen's sides.

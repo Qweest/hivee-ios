@@ -24,6 +24,12 @@ struct BubbleScrollView: UIViewControllerRepresentable {
     let unreadCounts: [UUID: Int]
     let intro: HomeIntro
     let reduceMotion: Bool
+    /// Editing rooms: every room bubble wobbles.
+    var isEditing = false
+    var beginEditing: () -> Void = {}
+    var endEditing: () -> Void = {}
+    /// A room's delete button was tapped while editing.
+    var deleteRoom: (Room) -> Void = { _ in }
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
 
@@ -37,11 +43,13 @@ struct BubbleScrollView: UIViewControllerRepresentable {
         let unreadCounts: [UUID: Int]
         let intro: HomeIntro
         let reduceMotion: Bool
+        let isEditing: Bool
     }
 
     fileprivate var contentKey: ContentKey {
         ContentKey(revision: layout.revision, detailsVersion: layout.detailsVersion, transitionRoomID: transitionRoomID,
-                   vanishingRoomIDs: vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro, reduceMotion: reduceMotion)
+                   vanishingRoomIDs: vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro, reduceMotion: reduceMotion,
+                   isEditing: isEditing)
     }
 
     func makeUIViewController(context: Context) -> BubbleScrollController {
@@ -53,7 +61,7 @@ struct BubbleScrollView: UIViewControllerRepresentable {
     }
 }
 
-final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
+final class BubbleScrollController: UIViewController, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var configuration: BubbleScrollView
     private let scroll = BubbleUIScrollView()
     private let viewport = BubbleViewport()
@@ -83,6 +91,8 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     private var lastDetent: TimeInterval = 0
     /// Ticks closer together than this are skipped, so a hard fling taps rather than buzzes.
     private static let detentInterval: TimeInterval = 0.04
+    /// The firm tap when holding starts editing, like the Home Screen's.
+    private lazy var editingFeedback = UIImpactFeedbackGenerator(style: .medium, view: view)
 
     init(configuration: BubbleScrollView) {
         self.configuration = configuration
@@ -107,6 +117,12 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         // (`delaysContentTouches`) and are cancelled once a pan begins (`canCancelContentTouches`,
         // with `touchesShouldCancel` always agreeing), and the field pans in any direction.
         scroll.backgroundColor = .clear
+        // Holding a bubble or the empty field starts editing. The press cancels the touch it holds,
+        // so the bubble under the finger does not open when it lifts; moving the finger first scrolls.
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed(_:)))
+        press.minimumPressDuration = BubbleAppearance.Wobble.pressDuration
+        press.delegate = self
+        scroll.addGestureRecognizer(press)
         view.addSubview(scroll)
         // Rooms near the edges are drawn small and hidden from VoiceOver; the rotor reaches every
         // room in ring order, bringing each to the middle of the screen.
@@ -124,6 +140,34 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         host.didMove(toParent: self)
     }
 
+    @objc private func pressed(_ press: UILongPressGestureRecognizer) {
+        switch press.state {
+        case .began:
+            isHolding = true
+            // With no rooms there is nothing to edit.
+            guard !configuration.isEditing, configuration.layout.placements.contains(where: { $0.room != nil }) else { return }
+            editingFeedback.impactOccurred()
+            configuration.beginEditing()
+        case .ended, .cancelled, .failed:
+            // The bubble's own tap lands as the finger lifts, in either order with this.
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.holdReleaseGrace) { [weak self] in
+                self?.isHolding = false
+            }
+        default:
+            break
+        }
+    }
+
+    /// The hold runs alongside the bubbles' own gestures, which would otherwise keep it from starting.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
+
+    /// A hold is under way or has just ended: the tap that ends it is not a tap on the bubble.
+    private var isHolding = false
+    private static let holdReleaseGrace: TimeInterval = 0.15
+
     private var content: BubbleFieldContent {
         BubbleFieldContent(layout: configuration.layout, viewport: viewport, canvasSize: hostingSize,
                            transitionNamespace: configuration.transitionNamespace,
@@ -131,8 +175,21 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
                            vanishingRoomIDs: configuration.vanishingRoomIDs,
                            unreadCounts: configuration.unreadCounts,
                            intro: configuration.intro,
-                           reduceMotion: configuration.reduceMotion, addRoom: configuration.addRoom,
-                           openRoom: configuration.openRoom)
+                           reduceMotion: configuration.reduceMotion,
+                           isEditing: configuration.isEditing, beginEditing: configuration.beginEditing,
+                           endEditing: { [weak self] in
+                               guard let self, !isHolding else { return }
+                               configuration.endEditing()
+                           },
+                           deleteRoom: { [weak self] room in self?.configuration.deleteRoom(room) },
+                           addRoom: { [weak self] in
+                               guard let self, !isHolding else { return }
+                               configuration.addRoom()
+                           },
+                           openRoom: { [weak self] room in
+                               guard let self, !isHolding else { return }
+                               configuration.openRoom(room)
+                           })
     }
 
     func update(configuration: BubbleScrollView) {

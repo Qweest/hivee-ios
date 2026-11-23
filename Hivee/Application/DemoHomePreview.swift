@@ -7,17 +7,19 @@ import SwiftUI
 /// containing "fail" fails to send. Picked files upload after a moment (a name containing "fail"
 /// fails) and the partner answers each with a file of their own, which downloads after a moment
 /// when tapped. Each reply counts as unread until it is seen in the room.
-/// With `unread`, a few rooms start with unread messages.
+/// With `unread`, a few rooms start with unread messages; with `editing`, Home starts in editing.
 struct DemoHomePreview: View {
     @StateObject private var rooms: RoomBubbleStore
     @StateObject private var chatRooms = ChatRoomStore()
     private let invitesFail: Bool
     private let unread: Bool
+    private let editing: Bool
 
-    init(initialRooms: [Room] = [], invitesFail: Bool = false, unread: Bool = false) {
+    init(initialRooms: [Room] = [], invitesFail: Bool = false, unread: Bool = false, editing: Bool = false) {
         _rooms = StateObject(wrappedValue: RoomBubbleStore(rooms: initialRooms))
         self.invitesFail = invitesFail
         self.unread = unread
+        self.editing = editing
     }
 
     var body: some View {
@@ -27,7 +29,7 @@ struct DemoHomePreview: View {
                            chatRooms.clear(id)
                            rooms.removeRoom(id)
                        },
-                       messageActions: messageActions, updateRoom: { rooms.updateRoom($0) })
+                       messageActions: messageActions, updateRoom: { rooms.updateRoom($0) }, startsEditing: editing)
             .onAppear {
                 guard unread else { return }
                 for (room, count) in zip(rooms.rooms, [1, 12, 0, 150]) { chatRooms.setUnread(count, for: room.id) }

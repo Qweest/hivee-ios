@@ -71,7 +71,9 @@ A room's own settings accept any single emoji.
 | Room emoji size | 59.5 |
 | Add plus symbol size | 45.5 |
 | Pinned Add diameter | 80 |
-| Unread badge | minimum 28 tall, 7 horizontal padding, 3 ring, "99+" above 99; centered on the bubble's rim at 30° above the trailing side (offset 70 cos 30°, −70 sin 30° = 60.6, −35), in the gap between the right and upper-right neighbors |
+| Rim badge (unread count and delete button) | white subheadline semibold content on a capsule at least 28 tall, never narrower than tall, and wider only when the content plus 7 padding each side needs it (so one digit or symbol is a circle at every text size), ringed 3 in the background color; text size capped at xxxLarge |
+| Unread badge | rim badge in system red, "99+" above 99; centered on the bubble's rim at 30° above the trailing side (offset 70 cos 30°, −70 sin 30° = 60.6, −35), in the gap between the right and upper-right neighbors |
+| Delete button (while editing) | rim badge in system gray with a bold, small-scale xmark; the tap area is the badge itself (34 across with its ring), centered on the rim at 30° above the leading side (offset −60.6, −35), mirroring the unread badge; springs in on the shared spring, or fades with Reduce Motion |
 
 ### The honeycomb
 
@@ -118,6 +120,9 @@ The camera can move so that every room can reach the full-size middle area: the 
 | Home reduced | ease-out 0.15 | Home with Reduce Motion |
 | Bubble vanish | smooth 0.35 | a deleted bubble shrinking before the gap closes |
 | Composer bar | spring, duration 0.7, bounce 0.3, after 0.1 | the bar rising (no delay when it leaves) |
+| Wobble settling | the gentle spring | a wobbling bubble returning to rest when editing ends |
+
+While editing, each room bubble wobbles continuously; nothing about it is an animation curve. At t seconds into editing its tilt is `e · A · sin(2πt / P + φ)` degrees and its center sits at `e · D · (cos θ, sin θ)` points, with `θ = 2πt / Q + ψ`. The envelope `e` eases from 0 to 1 over the first 0.2 s (smoothstep of t / 0.2). Each room draws its own A from 1.6…2.4°, P from 0.24…0.3 s, D from 0.8…1.4 pt, Q from 0.32…0.42 s, and phases φ and ψ from 0…2π, with a SplitMix64 generator seeded from its id (the first eight bytes of its UUID XOR the last eight, big-endian), so a room wobbles the same way on every launch. The wobble is applied inside the bubble's edge scale, so small bubbles wobble proportionally less. Add never wobbles; with Reduce Motion nothing wobbles.
 
 Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and damping" are the classic form: response is the period in seconds, damping is the damping ratio. A duration-and-bounce spring is the same as response = duration and damping = 1 − bounce. On Android the classic form converts to stiffness = (2π / response)² and dampingRatio = damping, with mass 1.
 
@@ -125,6 +130,8 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | --- | --- |
 | Home intro, delay per ring outward | 0.09 |
 | Home intro, total window | 1.2 |
+| Hold to start editing Home | 0.5 |
+| After a hold ends, taps ignored | 0.15 |
 | New room: bubble emerges, then zoom opens | 0.7 |
 | Delete from message menu, wait for menu to close | 0.35 |
 | Pop-in stagger between messages | 0.04 |
@@ -206,6 +213,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | --- | --- | --- |
 | Tapping Add | soft impact, intensity 0.65 | `HapticFeedbackConstants.CONFIRM` or a light `EFFECT_TICK` |
 | Scroll tick on Home | selection changed | `HapticFeedbackConstants.SEGMENT_FREQUENT_TICK` or `CLOCK_TICK` |
+| Holding to start editing Home | medium impact | `HapticFeedbackConstants.LONG_PRESS` |
 
 No other action plays a haptic.
 

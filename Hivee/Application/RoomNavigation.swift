@@ -16,6 +16,8 @@ struct RoomNavigation: View {
     var updateRoom: (Room) -> Void = { _ in }
     /// Whether Home can be seen yet; the running app keeps it under the startup cover at first.
     var isHomeRevealed = true
+    /// Previews only: Home opens in editing.
+    var startsEditing = false
     /// The path holds copies of the open rooms, so a room screen keeps its content after the
     /// room's data is deleted, through the zoom back to Home.
     @State private var path: [Room] = []
@@ -34,6 +36,8 @@ struct RoomNavigation: View {
     @State private var zoomingRoomID: UUID?
     /// When Home's launch intro is over: a room waiting to open from a link opens after it.
     @State private var introEnd: ContinuousClock.Instant?
+    /// A room deleted from Home, waiting for its confirmation.
+    @State private var confirmingDeletion: Room?
     @Namespace private var roomTransition
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Reduce Motion as it is now, for `push`. Bubbles and Home keep the open action they were
@@ -51,7 +55,7 @@ struct RoomNavigation: View {
         NavigationStack(path: $path) {
             HomeView(rooms: rooms, unreadCounts: chatRooms.unreadCounts, transitionNamespace: roomTransition,
                      transitionRoomID: transitionRoomID, focusRoomID: focusRoomID, addRoom: addRoom, openRoom: open,
-                     isRevealed: isHomeRevealed)
+                     deleteRoom: deleteFromHome, isRevealed: isHomeRevealed, isEditing: startsEditing)
                 .equatable()
                 .navigationDestination(for: Room.self) { room in
                     destination(for: room)
@@ -93,6 +97,7 @@ struct RoomNavigation: View {
             chatRooms.problem = nil
             handle(problem)
         }
+        .roomDeletionAlert(for: $confirmingDeletion, delete: deleteNow)
         .alert(alertTitle, isPresented: Binding(
             get: { shownProblem != nil }, set: { if !$0 { shownProblem = nil } }
         ), presenting: shownProblem) { _ in
@@ -153,6 +158,21 @@ struct RoomNavigation: View {
             vanish(id)
             if path.isEmpty { rooms.holdsMoves = false }
         }
+    }
+
+    /// From a bubble's delete button while editing Home: the same rule as the room menu. The room
+    /// is deleted and saved at once and its bubble shrinks away where it is.
+    private func deleteFromHome(_ room: Room) {
+        if chatRooms.state(for: room.id).asksBeforeDeleting {
+            confirmingDeletion = room
+        } else {
+            deleteNow(room)
+        }
+    }
+
+    private func deleteNow(_ room: Room) {
+        deleteRoom(room.id)
+        rooms.vanishRoom(room.id)
     }
 
     /// An open room closes before its alert; a failed join's bubble then shrinks away.

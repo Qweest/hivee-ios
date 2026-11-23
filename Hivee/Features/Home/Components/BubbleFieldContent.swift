@@ -12,6 +12,11 @@ struct BubbleFieldContent: View {
     let unreadCounts: [UUID: Int]
     let intro: HomeIntro
     let reduceMotion: Bool
+    let isEditing: Bool
+    let beginEditing: () -> Void
+    let endEditing: () -> Void
+    /// A room's delete button was tapped while editing.
+    let deleteRoom: (Room) -> Void
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
 
@@ -38,8 +43,12 @@ struct BubbleFieldContent: View {
                                    // the setting changed after it zoomed open.
                                    transitionNamespace: reduceMotion && placement.room?.id != transitionRoomID
                                        ? nil : transitionNamespace,
-                                   reduceMotion: reduceMotion) {
-                    if let room = placement.room { openRoom(room) } else { addRoom() }
+                                   reduceMotion: reduceMotion,
+                                   isEditing: isEditing,
+                                   delete: placement.room.map { room in { deleteRoom(room) } }) {
+                    // Reached while editing only through VoiceOver, since bubbles then take no
+                    // touches; it ends editing like any other tap.
+                    if isEditing { endEditing() } else if let room = placement.room { openRoom(room) } else { addRoom() }
                 }
                 // Compared without the values below, so a scroll frame only moves, scales and fades
                 // each bubble rather than rebuilding it.
@@ -48,6 +57,10 @@ struct BubbleFieldContent: View {
                 .opacity(Double(shown.opacity))
                 .allowsHitTesting(interactive)
                 .accessibilityHidden(!interactive)
+                // VoiceOver's way into editing, in place of holding.
+                .accessibilityActions {
+                    if !isEditing, placement.room != nil { Button("Edit Rooms", action: beginEditing) }
+                }
                 .position(x: shown.point.x, y: shown.point.y)
                 // Deleted bubbles have already shrunk away before they leave the layout.
                 .transition(.identity)
@@ -57,6 +70,16 @@ struct BubbleFieldContent: View {
         .frame(width: 0, height: 0, alignment: .topLeading)
         .animation(reduceMotion ? BubbleAppearance.reducedMotion : BubbleAppearance.layoutSpring, value: layout.revision)
         .frame(width: canvasSize.width, height: canvasSize.height)
+        // While editing, bubbles take no touches, so a tap anywhere on the field lands here and
+        // ends it; only the delete buttons above still take theirs.
+        .background {
+            if isEditing {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: endEditing)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 
@@ -73,6 +96,10 @@ private struct EmergingRoomBubble: View, Equatable {
     let introPlays: Bool
     let transitionNamespace: Namespace.ID?
     let reduceMotion: Bool
+    /// Home is being edited: a room bubble wobbles.
+    let isEditing: Bool
+    /// Deletes the room, from its button while editing; nil for Add.
+    let delete: (() -> Void)?
     let action: () -> Void
     @State private var arrived: Bool
     /// Popped in for the intro, or never part of it.
@@ -80,7 +107,7 @@ private struct EmergingRoomBubble: View, Equatable {
 
     init(room: Room?, startsAtAdd: Bool, sourceOffset: CGSize, vanishing: Bool, unreadCount: Int,
          introDelay: TimeInterval?, introPlays: Bool,
-         transitionNamespace: Namespace.ID?, reduceMotion: Bool, action: @escaping () -> Void) {
+         transitionNamespace: Namespace.ID?, reduceMotion: Bool, isEditing: Bool, delete: (() -> Void)?, action: @escaping () -> Void) {
         self.room = room
         self.startsAtAdd = startsAtAdd
         self.sourceOffset = sourceOffset
@@ -91,6 +118,8 @@ private struct EmergingRoomBubble: View, Equatable {
         _isIntroduced = State(initialValue: introDelay == nil)
         self.transitionNamespace = transitionNamespace
         self.reduceMotion = reduceMotion
+        self.isEditing = isEditing
+        self.delete = delete
         self.action = action
         _arrived = State(initialValue: !startsAtAdd || reduceMotion)
     }
@@ -103,11 +132,28 @@ private struct EmergingRoomBubble: View, Equatable {
             && lhs.vanishing == rhs.vanishing && lhs.unreadCount == rhs.unreadCount
             && lhs.introDelay == rhs.introDelay && lhs.introPlays == rhs.introPlays
             && lhs.transitionNamespace == rhs.transitionNamespace && lhs.reduceMotion == rhs.reduceMotion
+            && lhs.isEditing == rhs.isEditing
     }
 
+    private static let addSeed = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+
     var body: some View {
-        RoomBubble(room: room, unreadCount: unreadCount, transitionNamespace: transitionNamespace, action: action)
+        RoomBubble(room: room, unreadCount: unreadCount, transitionNamespace: transitionNamespace,
+                   isEditing: isEditing, action: action)
             .equatable()
+            // While editing, the bubble itself takes no touches: a tap falls through to the field
+            // and ends editing. Controls meant for editing go in the overlay, which still takes them.
+            .allowsHitTesting(!isEditing)
+            .overlay {
+                if isEditing, let delete, let room {
+                    RoomDeleteButton(roomName: room.name, action: delete)
+                        .offset(BubbleMetrics.deleteOffset)
+                        .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
+                }
+            }
+            .animation(Motion.spring(reduceMotion: reduceMotion), value: isEditing)
+            // Add never wobbles: it is not a room.
+            .bubbleWobble(isEditing && room != nil, seed: room?.id ?? Self.addSeed, reduceMotion: reduceMotion)
             .scaleEffect(arrived ? 1 : BubbleAppearance.insertionScale)
             .offset(arrived ? .zero : sourceOffset)
             .animation(reduceMotion ? BubbleAppearance.reducedMotion : BubbleAppearance.insertionSpring,

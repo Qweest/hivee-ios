@@ -87,6 +87,22 @@ enum BubbleAppearance {
     }
 
     static let addFeedback = SensoryFeedback.impact(flexibility: .soft, intensity: 0.65)
+
+    /// Room bubbles while Home is being edited. Each bubble draws its own values from these ranges.
+    enum Wobble {
+        /// How far it tilts each way, in degrees.
+        static let degrees: ClosedRange<Double> = 1.6...2.4
+        /// One tilt back and forth, in seconds.
+        static let period: ClosedRange<Double> = 0.24...0.3
+        /// How far its center loops around its place, in points.
+        static let drift: ClosedRange<Double> = 0.8...1.4
+        /// One loop of the drift, in seconds.
+        static let driftPeriod: ClosedRange<Double> = 0.32...0.42
+        /// The wobble grows from rest to full over this long when editing starts.
+        static let rampIn: TimeInterval = 0.2
+        /// How long a bubble or the empty field is held before editing starts.
+        static let pressDuration: TimeInterval = 0.5
+    }
 }
 
 #endif
