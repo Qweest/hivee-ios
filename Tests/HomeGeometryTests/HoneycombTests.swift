@@ -93,6 +93,77 @@ final class HoneycombTests: XCTestCase {
         XCTAssertEqual(farther.movingToCenter(newest).insertedRoomID == newest, false)
     }
 
+    func testAMovedRoomLandsOnItsOwnSideAndTheNextNewRoomGoesElsewhere() {
+        var inserted = HoneycombLayout(rooms: [])
+        for room in Room.fixtures(count: 100) { inserted = inserted.inserting(room) }
+        // A field with gaps left by deletions, as saved and opened again.
+        var deleted = HoneycombLayout(rooms: [])
+        for room in Room.fixtures(count: 110) { deleted = deleted.inserting(room) }
+        for room in Room.fixtures(count: 110) where room.paletteIndex == 4 { deleted = deleted.removing(room.id) }
+        let gapped = HoneycombLayout(rooms: deleted.placements.compactMap(\.room), savedCells: deleted.roomCells)
+        let next = Room(id: UUID(), createdAt: Date(timeIntervalSince1970: 1_000_000), name: "Next", emoji: "🍋", paletteIndex: 0)
+        for (layout, compact) in [(inserted, true), (HoneycombLayout(rooms: Room.fixtures(count: 100)), true), (gapped, false)] {
+            for placement in layout.placements where placement.cell.ringFromCenter > 1 {
+                let id = placement.room!.id
+                let moved = layout.movingToCenter(id)
+                let from = placement.point, to = moved.roomCells[id]!.point
+                XCTAssertEqual(moved.roomCells[id]?.ringFromCenter, 1)
+                // It stays on its own side, so its straight path never takes it under Add.
+                XCTAssertGreaterThan(from.x * to.x + from.y * to.y, 0)
+                let t = max(0, min(1, (from.x * (from.x - to.x) + from.y * (from.y - to.y))
+                    / ((from.x - to.x) * (from.x - to.x) + (from.y - to.y) * (from.y - to.y))))
+                XCTAssertGreaterThan(hypot(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t),
+                                     BubbleMetrics.diameter / 2)
+                // The next new room turns away from it instead of pushing it straight back out. Where
+                // deletions left gaps, it fills the nearest one and can still push it.
+                if compact { XCTAssertEqual(moved.inserting(next).roomCells[id]?.ringFromCenter, 1) }
+                // Edits keep that turn.
+                let edited = moved.replacing(placement.room!.edited(name: "Edited"))
+                XCTAssertEqual(edited.inserting(next).placements.map(\.cell), moved.inserting(next).placements.map(\.cell))
+            }
+        }
+    }
+
+    func testNeighborsMovingTogetherBothEndNextToAdd() {
+        var layout = HoneycombLayout(rooms: [])
+        for room in Room.fixtures(count: 60) { layout = layout.inserting(room) }
+        let ringTwo = layout.placements.filter { $0.room != nil && $0.cell.ringFromCenter == 2 }
+        var pairs = 0
+        for first in ringTwo {
+            for second in ringTwo where first.cell.neighbors.contains(second.cell) {
+                // Moves wait while a room is open and then apply in order, as one layout change.
+                let moved = layout.movingToCenter(first.room!.id).movingToCenter(second.room!.id)
+                XCTAssertEqual(moved.roomCells[first.room!.id]?.ringFromCenter, 1)
+                XCTAssertEqual(moved.roomCells[second.room!.id]?.ringFromCenter, 1)
+                pairs += 1
+            }
+        }
+        XCTAssertEqual(pairs, 24)
+    }
+
+    func testRoomsMovingTogetherAllStayDrawnWhileTheyTravel() {
+        var layout = HoneycombLayout(rooms: [])
+        for room in Room.fixtures(count: 100) { layout = layout.inserting(room) }
+        let outer = layout.placements.filter { $0.room != nil && $0.cell.ringFromCenter > 3 }.prefix(3).map { $0.room!.id }
+        let moved = layout.movingToCenter(outer)
+        XCTAssertEqual(moved.movedRoomIDs, Set(outer))
+        XCTAssertEqual(moved.movedRoomID, outer.last)
+        XCTAssertEqual(moved.revision, layout.revision + outer.count)
+        // Applied one by one, in order, as a single layout change.
+        let stepped = outer.reduce(layout) { $0.movingToCenter($1) }
+        XCTAssertEqual(moved.placements.map(\.cell), stepped.placements.map(\.cell))
+        // From a camera far from Add, every room that moved is still rendered.
+        let far = CGRect(x: 3000, y: 3000, width: 402, height: 874)
+        let rendered = Set(moved.visible(in: far).compactMap(\.room?.id))
+        XCTAssertTrue(Set(outer).isSubset(of: rendered))
+        // Rooms already next to Add don't count, and a batch with nothing to move changes nothing.
+        let inner = layout.placements.first { $0.cell.ringFromCenter == 1 }!.room!.id
+        XCTAssertEqual(layout.movingToCenter([inner]).revision, layout.revision)
+        // Any other change ends the travel.
+        XCTAssertTrue(moved.inserting(Room.fixtures(count: 101)[100]).movedRoomIDs.isEmpty)
+        XCTAssertTrue(moved.removing(outer[0]).movedRoomIDs.isEmpty)
+    }
+
     func testARoomNextToAddStaysWhereItIs() {
         var layout = HoneycombLayout(rooms: [])
         for room in Room.fixtures(count: 20) { layout = layout.inserting(room) }
@@ -117,8 +188,8 @@ final class HoneycombTests: XCTestCase {
 
     func testRoomNamesAreDeterministicAndAvoidUsedCombinations() {
         XCTAssertEqual(Set(RoomNameGenerator.adjectives).count, RoomNameGenerator.adjectives.count)
-        XCTAssertEqual(Set(RoomNameGenerator.settings).count, RoomNameGenerator.settings.count)
-        let names = (0..<RoomNameGenerator.combinationCount).map { RoomNameGenerator.fixture(at: $0) }
+        XCTAssertEqual(Set(RoomNameGenerator.places).count, RoomNameGenerator.places.count)
+        let names = (0..<RoomNameGenerator.combinationCount).map { RoomNameGenerator.name(at: $0) }
         XCTAssertEqual(Set(names).count, RoomNameGenerator.combinationCount)
         let available = names[123]
         XCTAssertEqual(RoomNameGenerator.random(excluding: Set(names).subtracting([available])), available)
@@ -288,7 +359,7 @@ final class HoneycombTests: XCTestCase {
                                                 viewport: CGRect(x: 0, y: 0, width: 60, height: 60))
         XCTAssertEqual(tiny.point, CGPoint(x: 30, y: 30))
         let rooms = Room.fixtures(count: 10)
-        let layout = HoneycombLayout(rooms: rooms, insertedRoomID: rooms.last!.id)
+        let layout = HoneycombLayout(rooms: Array(rooms.dropLast())).inserting(rooms.last!)
         let distant = layout.visible(in: viewport.offsetBy(dx: 10000, dy: 10000))
         XCTAssertTrue(distant.contains { $0.room == nil })
         XCTAssertTrue(distant.contains { $0.room?.id == rooms.last!.id })
@@ -339,7 +410,7 @@ final class HoneycombTests: XCTestCase {
         for room in Room.fixtures(count: 60) { layout = layout.inserting(room) }
         for victim in Room.fixtures(count: 60).shuffled().prefix(30) {
             let before = Dictionary(uniqueKeysWithValues: layout.placements.map { ($0.id, $0.cell) })
-            let removedCell = before[victim.id.uuidString]!
+            let removedCell = before[victim.id]!
             let after = layout.removing(victim.id)
             XCTAssertEqual(after.revision, layout.revision + 1)
             XCTAssertNil(after.insertedRoomID)

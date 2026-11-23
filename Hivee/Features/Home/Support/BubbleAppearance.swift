@@ -33,6 +33,11 @@ enum BubbleAppearance {
     static let layoutSpring = Animation.spring(response: 0.48, dampingFraction: 0.78)
     static let insertionSpring = Animation.spring(response: 0.65, dampingFraction: 0.58)
     static let insertionScale: CGFloat = 0.15
+    /// How long a new bubble waits at Add, so its starting frame is drawn before it springs out.
+    static let arrivalCommitDelay: Duration = .milliseconds(20)
+    /// The scale a deleted bubble shrinks to, and the one each bubble pops in from in the launch intro.
+    static let vanishScale: CGFloat = 0.01
+    static let introStartScale: CGFloat = 0.01
     static let reducedMotion = Animation.easeOut(duration: 0.15)
     /// A deleted bubble shrinks in place for this long before the hive closes the gap.
     static let vanishSeconds = 0.35

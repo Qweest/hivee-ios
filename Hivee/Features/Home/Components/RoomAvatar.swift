@@ -1,8 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// Shared room identity, independent of button behavior and navigation: the room's emoji on its
-/// color.
+/// A room's identity on Home, independent of button behavior and navigation: the room's emoji on
+/// its color.
 struct RoomAvatar: View {
     @Environment(\.colorScheme) private var colorScheme
     let room: Room

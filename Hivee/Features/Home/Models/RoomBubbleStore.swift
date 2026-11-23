@@ -6,7 +6,8 @@ final class RoomBubbleStore: ObservableObject {
     @Published private(set) var layout: HoneycombLayout {
         didSet { if layout.revision != oldValue.revision { onLayoutChange?() } }
     }
-    /// Called after rooms move to new cells (added, removed or restored), so their places can be saved.
+    /// Called after rooms move to new cells (added, removed, restored or moved next to Add), and when a
+    /// move is held, so their places can be saved.
     var onLayoutChange: (() -> Void)?
     /// Deleted rooms whose bubbles are shrinking in place before leaving the layout.
     @Published private(set) var vanishingRoomIDs: Set<UUID> = []
@@ -18,6 +19,9 @@ final class RoomBubbleStore: ObservableObject {
     }
     /// Rooms waiting to move next to Add, oldest activity first.
     private var pendingCenterIDs: [UUID] = []
+    /// Moves asked for in one turn of the main thread (one engine event can bring several rooms)
+    /// are applied together, so every room that moves is drawn travelling.
+    private var movesScheduled = false
 
     init(rooms: [Room] = [], savedCells: [UUID: HoneycombCell] = [:]) {
         self.rooms = rooms
@@ -68,17 +72,34 @@ final class RoomBubbleStore: ObservableObject {
     /// it is already there. The move waits while a room is open or a deleted bubble is shrinking.
     func bringToCenter(_ id: UUID) {
         guard rooms.contains(where: { $0.id == id }) else { return }
+        let queueChanged = pendingCenterIDs.last != id
         pendingCenterIDs.removeAll { $0 == id }
         pendingCenterIDs.append(id)
-        applyPendingMoves()
+        if holdsMoves || !vanishingRoomIDs.isEmpty {
+            // Saved as if already moved, so the move isn't lost if the app ends before Home is seen.
+            if queueChanged { onLayoutChange?() }
+        } else if !movesScheduled {
+            movesScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                self?.movesScheduled = false
+                self?.applyPendingMoves()
+            }
+        }
     }
 
     private func applyPendingMoves() {
         guard !holdsMoves, vanishingRoomIDs.isEmpty, !pendingCenterIDs.isEmpty else { return }
-        var next = layout
-        for id in pendingCenterIDs where rooms.contains(where: { $0.id == id }) { next = next.movingToCenter(id) }
+        let next = layout.movingToCenter(pendingCenterIDs.filter { id in rooms.contains { $0.id == id } })
         pendingCenterIDs.removeAll()
-        layout = next
+        if next.revision != layout.revision { layout = next }
+    }
+
+    /// Each room's cell as it will be once the shrinking bubbles have left and the held moves have
+    /// played: what is saved, so a relaunch puts rooms where the user would have seen them next.
+    var cellsForSaving: [UUID: HoneycombCell] {
+        var next = layout
+        for id in vanishingRoomIDs { next = next.removing(id) }
+        return next.movingToCenter(pendingCenterIDs.filter { id in rooms.contains { $0.id == id } }).roomCells
     }
 
     @discardableResult

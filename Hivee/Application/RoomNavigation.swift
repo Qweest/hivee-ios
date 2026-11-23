@@ -25,17 +25,34 @@ struct RoomNavigation: View {
     /// A problem for an open room; the alert appears once its screen has gone.
     @State private var pendingProblem: RoomProblem?
     @State private var shownProblem: RoomProblem?
+    /// The room an invite link asked to open, waiting for Home to be seen and to settle on it.
+    @State private var pendingOpenID: UUID?
+    /// The room Home glides to before it opens.
+    @State private var focusRoomID: UUID?
+    /// The room that zooms open and closed on this visit, decided as it opens, so changing Reduce
+    /// Motion during a visit doesn't rebuild the room screen.
+    @State private var zoomingRoomID: UUID?
+    /// When Home's launch intro is over: a room waiting to open from a link opens after it.
+    @State private var introEnd: ContinuousClock.Instant?
     @Namespace private var roomTransition
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Reduce Motion as it is now, for `push`. Bubbles and Home keep the open action they were
+    /// first built with (their equality leaves actions out), and an environment value read through
+    /// such an older copy of this view can be out of date; state is always current.
+    @State private var reducesMotion = false
 
     /// Lets a new room's bubble emerge from Add, and Home settle on it, before it zooms open.
     private static let openDelay: Duration = .milliseconds(700)
+    /// How long a deleted room's bubble waits for its screen to report disappearing before it
+    /// shrinks away anyway.
+    private static let vanishFallbackDelay: Duration = .seconds(1)
 
     var body: some View {
         NavigationStack(path: $path) {
             HomeView(rooms: rooms, unreadCounts: chatRooms.unreadCounts, transitionNamespace: roomTransition,
-                     transitionRoomID: transitionRoomID, addRoom: addRoom, openRoom: open,
+                     transitionRoomID: transitionRoomID, focusRoomID: focusRoomID, addRoom: addRoom, openRoom: open,
                      isRevealed: isHomeRevealed)
+                .equatable()
                 .navigationDestination(for: Room.self) { room in
                     destination(for: room)
                 }
@@ -43,21 +60,33 @@ struct RoomNavigation: View {
         // The room on top counts as open from when it is pushed until it starts leaving. Opening
         // also sets it together with the push, so the room starts with its unread count.
         .onChange(of: path.last?.id, initial: true) { _, id in chatRooms.openRoomID = id }
+        .onChange(of: reduceMotion, initial: true) { _, reduces in reducesMotion = reduces }
         .onChange(of: chatRooms.roomToOpen) { _, id in
             guard let id else { return }
             chatRooms.roomToOpen = nil
             // Already open: stay. Popping and re-pushing the same room leaves a blank screen.
             guard path.last?.id != id else { return }
-            Task {
-                try? await Task.sleep(for: Self.openDelay)
-                guard path.last?.id != id, let room = rooms.rooms.first(where: { $0.id == id }) else { return }
-                if path.isEmpty {
-                    open(room)
-                } else {
-                    // Another room is open: replace it in one step rather than pop then push.
-                    push(room)
-                }
-            }
+            pendingOpenID = id
+        }
+        .onChange(of: isHomeRevealed, initial: true) { _, revealed in
+            if revealed, introEnd == nil { introEnd = .now + HomeIntro.length }
+        }
+        // A link's room opens only once Home can be seen and its launch intro has played, so the
+        // user sees Home settle on the room before it zooms open, even when the link launched the app.
+        .task(id: OpenRequest(roomID: pendingOpenID, isHomeRevealed: isHomeRevealed)) {
+            guard isHomeRevealed, let id = pendingOpenID, let introEnd else { return }
+            let introLeft = max(.zero, introEnd - .now)
+            if introLeft > .zero { try? await Task.sleep(for: introLeft) }
+            guard !Task.isCancelled else { return }
+            // Home glides to the room (a new one is already centered), then it opens.
+            focusRoomID = id
+            try? await Task.sleep(for: Self.openDelay)
+            guard !Task.isCancelled else { return }
+            pendingOpenID = nil
+            focusRoomID = nil
+            guard path.last?.id != id, let room = rooms.rooms.first(where: { $0.id == id }) else { return }
+            // Pushing replaces any room that is open in one step, rather than pop then push.
+            push(room)
         }
         .onChange(of: chatRooms.problem) { _, problem in
             guard let problem else { return }
@@ -85,10 +114,10 @@ struct RoomNavigation: View {
                                 prepareInvite: { await prepareInvite(room.id) },
                                 deleteRoom: { delete(room.id) }, updateRoom: updateRoom)
             .onDisappear { screenGone(room) }
-        if reduceMotion {
-            chat
-        } else {
+        if zoomingRoomID == room.id {
             chat.navigationTransition(.zoom(sourceID: room.id, in: roomTransition))
+        } else {
+            chat
         }
     }
 
@@ -109,6 +138,7 @@ struct RoomNavigation: View {
         rooms.holdsMoves = true
         chatRooms.openRoomID = room.id
         transitionRoomID = room.id
+        zoomingRoomID = reducesMotion ? nil : room.id
         path = [room]
     }
 
@@ -120,7 +150,7 @@ struct RoomNavigation: View {
         path.removeAll()
         // Fallback in case the room screen never reports disappearing.
         Task {
-            try? await Task.sleep(for: .seconds(1))
+            try? await Task.sleep(for: Self.vanishFallbackDelay)
             vanish(id)
             if path.isEmpty { rooms.holdsMoves = false }
         }
@@ -148,8 +178,12 @@ struct RoomNavigation: View {
 
     private func screenGone(_ room: Room) {
         vanish(room.id)
-        // Back on Home: rooms with new activity move now that the zoom has landed.
-        if path.isEmpty { rooms.holdsMoves = false }
+        // Back on Home: rooms with new activity move now that the zoom has landed, and the closed
+        // room's bubble no longer needs to stay rendered or centered on a resize.
+        if path.isEmpty {
+            rooms.holdsMoves = false
+            if transitionRoomID == room.id { transitionRoomID = nil }
+        }
         if pendingProblem?.room.id == room.id {
             shownProblem = pendingProblem
             pendingProblem = nil
@@ -161,6 +195,11 @@ struct RoomNavigation: View {
         pendingVanish = nil
         if transitionRoomID == id { transitionRoomID = nil }
         rooms.vanishRoom(id)
+    }
+
+    private struct OpenRequest: Equatable {
+        let roomID: UUID?
+        let isHomeRevealed: Bool
     }
 
     private var alertTitle: String {

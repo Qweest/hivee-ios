@@ -151,13 +151,13 @@ Tapping a Hivee invite link on a device with Hivee installed opens Hivee, after 
 3. The room shows the round glass spinner, with no text, while the two devices connect. VoiceOver announces it as “Connecting”.
 4. Once the connection is complete, the spinner fades out and the composer slides up; the room is ready.
 
-This works whether Hivee was already running or the link launched it; on a cold launch the room appears once the app has started.
+This works whether Hivee was already running or the link launched it. On a cold launch the steps wait until the startup cover has lifted and Home's ripple has played; the new bubble pops in with the rest of the field rather than out of Add, then Home glides to it and the room zooms open.
 
-Opening a link that this device already has a room for (its own invite, or a link it already joined with) opens that room instead of creating a second one; if that room is already open, it stays as it is.
+Opening a link that this device already has a room for (its own invite, or a link it already joined with) glides Home to that room's bubble and opens it instead of creating a second one; if that room is already open, it stays as it is.
 
 ### When joining fails
 
-If the link cannot be used (it was already used or deleted, it is not a room invitation, there is no internet connection, or the messaging engine is not ready within about ten seconds), the room closes, zooming back into its bubble, the bubble shrinks away, and an alert appears: “Couldn’t Join Room” with the message “The invitation may already have been used or deleted. Check your internet connection and ask for a new link.” and an **OK** button. The room is removed from this device only.
+If the link cannot be used (it was already used or deleted, it is not a room invitation, there is no internet connection, or the messaging engine is not ready within about ten seconds), the room closes, zooming back into its bubble, the bubble shrinks away, and an alert appears: “Couldn’t Join Room” with the message “The invitation may already have been used or deleted. Check your internet connection and ask for a new link.” and an **OK** button. If joining fails before the room has opened, the bubble shrinks away and the same alert appears; the room never opens. The room is removed from this device only.
 
 Once the request has reached the creator's relay, there is no failure state: the spinner stays until the creator's app receives it, however long that takes.
 

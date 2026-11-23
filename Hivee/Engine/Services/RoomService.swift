@@ -48,6 +48,9 @@ final class RoomService: ObservableObject {
     private var needsSave = false
     /// A save waiting for edits to pause, so typing a name does not write every room per letter.
     private var pendingSave: Task<Void, Never>?
+    /// A write is queued for the end of this turn of the main thread, so changes made together
+    /// (a new room's place and its record, a deletion and the moves it releases) are written once.
+    private var saveScheduled = false
     private static let editSaveDelay: Duration = .milliseconds(600)
     /// One engine connection being made at a time per room (an invite or a join), shared by
     /// every caller and by a deletion that races it.
@@ -95,14 +98,15 @@ final class RoomService: ObservableObject {
         pendingSave = Task { [weak self] in
             try? await Task.sleep(for: Self.editSaveDelay)
             guard !Task.isCancelled else { return }
-            self?.save()
+            self?.write()
         }
     }
 
-    /// Writes an edit still waiting for its pause, as the app leaves the screen.
+    /// Writes an edit still waiting for its pause, or a write queued this turn, as the app leaves
+    /// the screen.
     func saveNow() {
-        guard pendingSave != nil else { return }
-        save()
+        guard pendingSave != nil || saveScheduled else { return }
+        write()
     }
 
     // MARK: Creating invites
@@ -323,10 +327,21 @@ final class RoomService: ObservableObject {
         }
     }
 
+    /// Saves at the end of this turn of the main thread, once for everything changed in it.
     private func save() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, saveScheduled else { return }
+            write()
+        }
+    }
+
+    private func write() {
+        saveScheduled = false
         pendingSave?.cancel()
         pendingSave = nil
-        let cells = rooms.layout.roomCells
+        let cells = rooms.cellsForSaving
         for index in records.indices { records[index].cell = cells[records[index].room.id] }
         // The room is already on screen; the write happens in the background. On failure the
         // rooms stay in memory and the next save or activation tries again. Completions arrive

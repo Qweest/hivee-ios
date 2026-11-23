@@ -21,7 +21,13 @@ final class EmojiCatalogTests: XCTestCase {
         for emoji in ["😡", "🤮", "💀", "🖕", "👮", "🇺🇦", "🔣", "💉", "🔫", "⚰️", "🍆", "🦠", "⛪", "🕐", "🕧", "🧻"] {
             XCTAssertFalse(pool.contains(emoji), emoji)
         }
-        XCTAssertTrue(pool.allSatisfy { $0.first?.isRoomEmoji == true })
+        // Each is drawn as an emoji: by default, or made into one by a variation selector, skin
+        // tone or joiner.
+        XCTAssertTrue(pool.allSatisfy { emoji in
+            let scalars = emoji.unicodeScalars
+            guard let first = scalars.first, first.properties.isEmoji else { return false }
+            return first.properties.isEmojiPresentation || scalars.count > 1
+        })
     }
 
     func testEveryExcludedOrFriendlyEmojiExists() {

@@ -4,10 +4,11 @@ import CoreGraphics
 /// Geometry-only constants, shared by rendering and the independent layout tests.
 enum BubbleMetrics {
     static let diameter: CGFloat = 140
-    static let roomEmojiSize: CGFloat = 59.5
     static let addDiameter = diameter
     static let stickyAddDiameter: CGFloat = 80
-    static let addSymbolSize: CGFloat = 26 * 1.75
+    /// Sized so they read as 34 pt and 26 pt on a bubble shrunk to pinned Add's size.
+    static let roomEmojiSize: CGFloat = 34 * diameter / stickyAddDiameter
+    static let addSymbolSize: CGFloat = 26 * diameter / stickyAddDiameter
     static let spacing: CGFloat = 6
     static let pitch = diameter + spacing
     static let minimumScale: CGFloat = 0.5
@@ -15,28 +16,58 @@ enum BubbleMetrics {
     static let compressionStrength: CGFloat = 0.85
     static let minimumOpacity: CGFloat = 0.25
     static let fullScaleRadius: CGFloat = 0.35
-    static let renderMargin: CGFloat = pitch * 2
+    /// How far outside the screen bubbles stay rendered, so a neighbor pushed by one layout change
+    /// (up to √3 cells, when a room moves next to Add) springs instead of popping in or out.
+    static let renderMargin: CGFloat = 200
     static let scrollEdgeAllowance: CGFloat = 24
     static let stickyEdgeGap: CGFloat = 12
     static let stickyCornerRadius: CGFloat = 28
     static let stickyBlendDistance: CGFloat = 48
     static let minimumInteractiveScale: CGFloat = 0.55
+    /// The unread badge sits on the rim 30° above the trailing side: in the honeycomb's gap between
+    /// the right and upper-right neighbors, so it doesn't reach into either.
+    static let badgeAngle: CGFloat = .pi / 6
+    /// Where the badge's center sits from the bubble's center, in the bubble's own points.
+    static let badgeOffset = CGSize(width: diameter / 2 * cos(badgeAngle), height: -diameter / 2 * sin(badgeAngle))
 
-    static func normalizedDistance(_ point: CGPoint, viewport: CGRect) -> CGFloat {
+    /// How far from the screen's middle a point is, as a share of the half-width and half-height:
+    /// 1 is the ellipse touching the screen's sides.
+    private static func normalizedDistance(_ point: CGPoint, viewport: CGRect) -> CGFloat {
         guard viewport.width > 0, viewport.height > 0 else { return .infinity }
         return hypot((point.x - viewport.midX) / (viewport.width / 2),
                      (point.y - viewport.midY) / (viewport.height / 2))
     }
 
+    /// Where a bubble is drawn, how large and how faded, near the edges of the visible area.
+    struct Presentation {
+        let point: CGPoint
+        let scale: CGFloat
+        let opacity: CGFloat
+    }
+
+    /// A room bubble's whole presentation, from one distance: what the field works out for every
+    /// bubble on every scroll frame.
+    static func presentation(at point: CGPoint, viewport: CGRect) -> Presentation {
+        let radius = normalizedDistance(point, viewport: viewport)
+        let visibility = edgeVisibility(radius: radius)
+        return Presentation(point: displayPoint(point, viewport: viewport, radius: radius),
+                            scale: minimumScale + (1 - minimumScale) * visibility,
+                            opacity: minimumOpacity + (1 - minimumOpacity) * visibility)
+    }
+
     static func scale(at point: CGPoint, viewport: CGRect) -> CGFloat {
-        minimumScale + (1 - minimumScale) * edgeVisibility(at: point, viewport: viewport)
+        minimumScale + (1 - minimumScale) * edgeVisibility(radius: normalizedDistance(point, viewport: viewport))
     }
 
     static func opacity(at point: CGPoint, viewport: CGRect) -> CGFloat {
-        minimumOpacity + (1 - minimumOpacity) * edgeVisibility(at: point, viewport: viewport)
+        minimumOpacity + (1 - minimumOpacity) * edgeVisibility(radius: normalizedDistance(point, viewport: viewport))
     }
 
     static func displayPoint(_ point: CGPoint, viewport: CGRect) -> CGPoint {
+        displayPoint(point, viewport: viewport, radius: normalizedDistance(point, viewport: viewport))
+    }
+
+    private static func displayPoint(_ point: CGPoint, viewport: CGRect, radius: CGFloat) -> CGPoint {
         guard viewport.width > 0, viewport.height > 0 else { return point }
         let dx = point.x - viewport.midX
         let dy = point.y - viewport.midY
@@ -45,7 +76,6 @@ enum BubbleMetrics {
         // Integrate the scale falloff along the ray from the viewport center.
         // Neighboring radial spacing then follows their scale, rather than applying
         // the same capped offset to every small bubble near the edge.
-        let radius = normalizedDistance(point, viewport: viewport)
         let span = 1 - fullScaleRadius
         let t = min(1, max(0, (radius - fullScaleRadius) / span))
         let integratedFalloff = span * (t * t * t - 0.5 * t * t * t * t)
@@ -56,15 +86,11 @@ enum BubbleMetrics {
                        y: point.y - dy / distance * travel)
     }
 
-    struct AddPresentation {
-        let point: CGPoint
-        let scale: CGFloat
-        let opacity: CGFloat
-    }
-
-    static func addPresentation(at point: CGPoint, viewport: CGRect, stickyViewport: CGRect? = nil) -> AddPresentation {
+    /// Add's presentation: like a room's, but pinned inside the visible area's edges and blended
+    /// toward its pinned size as it reaches them.
+    static func addPresentation(at point: CGPoint, viewport: CGRect, stickyViewport: CGRect? = nil) -> Presentation {
         guard viewport.width > 0, viewport.height > 0 else {
-            return AddPresentation(point: point, scale: 1, opacity: 1)
+            return Presentation(point: point, scale: 1, opacity: 1)
         }
         let natural = displayPoint(point, viewport: viewport)
         let safeViewport = stickyViewport ?? viewport
@@ -91,15 +117,14 @@ enum BubbleMetrics {
         let blend = smoothstep(t)
         let normalScale = scale(at: point, viewport: viewport)
         let normalOpacity = opacity(at: point, viewport: viewport)
-        return AddPresentation(point: clamped,
+        return Presentation(point: clamped,
                                scale: normalScale + (stickyAddDiameter / addDiameter - normalScale) * blend,
                                opacity: normalOpacity + (1 - normalOpacity) * blend)
     }
 
-    private static func edgeVisibility(at point: CGPoint, viewport: CGRect) -> CGFloat {
-        let distance = normalizedDistance(point, viewport: viewport)
-        guard distance.isFinite else { return 0 }
-        let t = min(1, max(0, (distance - fullScaleRadius) / (1 - fullScaleRadius)))
+    private static func edgeVisibility(radius: CGFloat) -> CGFloat {
+        guard radius.isFinite else { return 0 }
+        let t = min(1, max(0, (radius - fullScaleRadius) / (1 - fullScaleRadius)))
         return 1 - smoothstep(t)
     }
 

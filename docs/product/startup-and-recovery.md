@@ -4,7 +4,7 @@ Opening Hivee brings the user back to their rooms without asking them to recreat
 
 ## Opening the app
 
-On a fresh launch, the user sees a plain background that matches the system's light or dark appearance. It has no logo, spinner, progress bar, or status text. Home cannot be used while this cover is visible.
+On a fresh launch, the user sees a plain background that matches the system's light or dark appearance. It has no logo, spinner, progress bar, or status text. Home cannot be used while this cover is visible, by touch or with VoiceOver, Voice Control or a keyboard.
 
 Once the messaging engine is ready, the cover disappears and Home becomes available with the saved rooms. A fresh launch always starts at Home and does not restore the previous scroll position.
 

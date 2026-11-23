@@ -1,26 +1,39 @@
 #if os(iOS)
 import SwiftUI
 
-struct HomeView: View {
+/// Compared by what it shows, so the chat rooms' frequent changes (messages, transfers, connection
+/// stages) skip Home unless its unread counts or open room change. Its own store still updates it.
+struct HomeView: View, Equatable {
     @ObservedObject var rooms: RoomBubbleStore
     /// Unread messages per room, shown as a badge on its bubble.
     var unreadCounts: [UUID: Int] = [:]
     let transitionNamespace: Namespace.ID
     /// The open room, kept rendered as the zoom transition's source.
     var transitionRoomID: UUID? = nil
+    /// A room Home glides to by itself, such as one about to open from its invite link.
+    var focusRoomID: UUID? = nil
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
     /// Whether Home can be seen: the bubbles pop in once it is, not behind the startup cover.
     var isRevealed = true
     @State private var intro = HomeIntro.waiting
+
+    /// Everything but the actions, which only add a room or open the one they are given.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.rooms === rhs.rooms && lhs.unreadCounts == rhs.unreadCounts
+            && lhs.transitionNamespace == rhs.transitionNamespace && lhs.transitionRoomID == rhs.transitionRoomID
+            && lhs.focusRoomID == rhs.focusRoomID && lhs.isRevealed == rhs.isRevealed
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         BubbleScrollView(layout: rooms.layout,
                          transitionNamespace: transitionNamespace, transitionRoomID: transitionRoomID,
-                         vanishingRoomIDs: rooms.vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro,
+                         focusRoomID: focusRoomID, vanishingRoomIDs: rooms.vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro,
                          reduceMotion: reduceMotion, addRoom: addRoom, openRoom: openRoom)
-            .ignoresSafeArea(.container)
+            // All regions, the keyboard's included: a keyboard still up as a room closes must not
+            // shorten the field. The controller keeps clear of the window's own insets.
+            .ignoresSafeArea()
         // Once per launch: Home stays in place under an open room, so coming back does not replay it.
         .task(id: isRevealed) {
             guard isRevealed, intro == .waiting else { return }

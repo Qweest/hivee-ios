@@ -81,7 +81,7 @@ The startup cover has no progress or entrance animation, and returning to the fo
 | Chat room options | “Room Options” button opening the room menu |
 | Add | “Add room”, with an “Adds a room” hint |
 
-Rooms too small at the edge to interact with are excluded from accessibility until brought closer. There is no alternate linear room list or custom rotor; accessible exploration of a large two-dimensional field remains an area to assess directly.
+Rooms too small at the edge to interact with are excluded from accessibility until brought closer. The “Rooms” rotor on Home reaches every room, ring by ring outward from Add and clockwise from the top within each ring; choosing one brings its bubble to the middle of the screen and moves VoiceOver to it. While the startup cover is up, nothing beneath it can be reached with VoiceOver, Voice Control or a keyboard.
 
 ## Touch and haptics
 

@@ -24,7 +24,10 @@ struct RoomBubble: View, Equatable {
                 RoomAvatar(room: room, diameter: BubbleMetrics.diameter)
                     .roomTransitionSource(room, namespace: transitionNamespace, colorScheme: colorScheme)
                     // Outside the zoom's source, so the room grows out of the bubble alone.
-                    .overlay { UnreadBadge(count: unreadCount).offset(x: Self.badgeOffset, y: -Self.badgeOffset) }
+                    .overlay {
+                        UnreadBadge(count: unreadCount)
+                            .offset(x: BubbleMetrics.badgeOffset.width, y: BubbleMetrics.badgeOffset.height)
+                    }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(accessibilityLabel(for: room))
@@ -34,9 +37,6 @@ struct RoomBubble: View, Equatable {
             AddButton(action: action)
         }
     }
-
-    /// The badge sits on the rim at the top-trailing diagonal.
-    private static let badgeOffset = BubbleMetrics.diameter / 2 * cos(.pi / 4)
 
     private func accessibilityLabel(for room: Room) -> String {
         let label = "\(room.name), \(room.emoji)"

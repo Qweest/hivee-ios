@@ -18,7 +18,8 @@ enum RoomNameGenerator {
         "Bitter", "Spicy", "Feral", "Reckless", "Daring", "Silent", "Echoing", "Distant"
     ]
 
-    static let settings = [
+    /// Places, the second word of every name.
+    static let places = [
         "Forest", "Meadow", "Harbor", "Valley", "Garden", "Island", "Lagoon", "Canyon",
         "Orchard", "Grove", "Glacier", "Desert", "Oasis", "Waterfall", "Marsh", "Reef",
         "Beach", "Mountain", "Prairie", "Tundra", "Mainframe", "Rooftop", "Terminal", "Megacity",
@@ -34,21 +35,22 @@ enum RoomNameGenerator {
         "Outpost", "Lighthouse", "Windmill", "Greenhouse", "Treehouse", "Cabin", "Courtyard", "Bridge"
     ]
 
-    static var combinationCount: Int { adjectives.count * settings.count }
+    static var combinationCount: Int { adjectives.count * places.count }
 
-    static func fixture(at index: Int) -> String {
+    /// The name in a given slot of every adjective-and-place combination, adjectives first.
+    static func name(at index: Int) -> String {
         let slot = index % combinationCount
-        return "\(adjectives[slot % adjectives.count]) \(settings[slot / adjectives.count])"
+        return "\(adjectives[slot % adjectives.count]) \(places[slot / adjectives.count])"
     }
 
     static func random(excluding existing: Set<String> = []) -> String {
         // Random starting point, then a bounded scan guarantees an unused name if one exists.
         let start = Int.random(in: 0..<combinationCount)
         for offset in 0..<combinationCount {
-            let name = fixture(at: (start + offset) % combinationCount)
+            let name = name(at: (start + offset) % combinationCount)
             if !existing.contains(name) { return name }
         }
         // Names are display labels, never identity; allow reuse if the vocabulary is exhausted.
-        return fixture(at: start)
+        return name(at: start)
     }
 }

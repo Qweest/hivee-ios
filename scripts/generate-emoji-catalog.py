@@ -51,8 +51,6 @@ def render(version, groups):
         "extension EmojiCatalog {",
         "    /// Unicode's groups and subgroups, in Unicode's order; each subgroup lists its emoji one per",
         "    /// line as the emoji, a tab, and its name.",
-        f'    static let unicodeVersion = "{version}"',
-        "",
         "    static let groups: [Group] = [",
     ]
     for group, subs in groups:

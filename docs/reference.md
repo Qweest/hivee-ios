@@ -71,19 +71,19 @@ A room's own settings accept any single emoji.
 | Room emoji size | 59.5 |
 | Add plus symbol size | 45.5 |
 | Pinned Add diameter | 80 |
-| Unread badge | minimum 28 tall, 7 horizontal padding, 3 ring, "99+" above 99; centered on the bubble's rim at 45° (upper right) |
+| Unread badge | minimum 28 tall, 7 horizontal padding, 3 ring, "99+" above 99; centered on the bubble's rim at 30° above the trailing side (offset 70 cos 30°, −70 sin 30° = 60.6, −35), in the gap between the right and upper-right neighbors |
 
 ### The honeycomb
 
 Rooms sit on a hexagonal grid in axial coordinates (q, r), with Add at (0, 0). A cell's center is x = pitch × (q + r/2), y = pitch × r × √3/2. Its distance from the center is measured as q² + qr + r².
 
-- **Starting layout** (launch): each room goes back to its saved cell. Going from newest to oldest, a saved cell is kept when it is not Add's, its ring ((|q| + |r| + |q + r|) / 2) is between 1 and the number of rooms, and no newer room has taken it. The remaining rooms, newest first, fill the free cells in order of that distance, then r, then q. With nothing saved, the newest room takes the first cell after Add, the next newest the second, and so on. The golden-angle turn below starts from the number of rooms.
+- **Starting layout** (launch): each room goes back to its saved cell. Going from newest to oldest, a saved cell is kept when it is not Add's, its ring ((|q| + |r| + |q + r|) / 2) is between 1 and the number of rooms, and no newer room has taken it. The remaining rooms, newest first, fill the free cells in order of that distance, then r, then q. With nothing saved, the newest room takes the first cell after Add, the next newest the second, and so on. The golden-angle turn below starts from the number of rooms, with no turn offset.
 - **Adding a room:**
   1. Find the empty cells touching occupied ones, and take the nearest to the center.
-  2. Ties go to the cell furthest along a direction that turns by the golden angle (2.39996 radians) with each change, so new rooms don't keep landing on one side.
+  2. Ties go to the cell furthest along a direction that turns by the golden angle (2.39996 radians) with each change, so new rooms don't keep landing on one side. After a room moves to the center, the turn carries on from the cell it landed on: the next change's direction is that cell's direction plus the golden angle.
   3. Find the shortest chain of occupied cells from Add to that cell, stepping only outward.
   4. Every room on the chain moves one cell outward, and the new room takes the cell next to Add.
-- **Moving a room to the center** (a message received or sent): nothing happens if its ring is 1. Otherwise it is removed as below and then added as above, in one layout change. While a room is open, or a deleted bubble is shrinking, moves queue in order of activity (a repeat moves to the end) and apply together afterwards.
+- **Moving a room to the center** (a message received or sent): nothing happens if its ring is 1. Otherwise it is removed as below and then added as above, in one layout change, with two differences. The chain ends in whichever of the nearest empty cells and the cell the removal emptied lies furthest along the room's own direction from Add (where it was), so it lands on its own side. If that chain would push the room placed next to Add by the previous change (the last room moved there, or else the last room added) out of its cell, the chain starts from another cell next to Add within 60° of the room's direction (at least half a pitch along it) and goes around it, when such a chain reaches one of those cells. While a room is open, or a deleted bubble is shrinking, moves queue in order of activity (a repeat moves to the end) and apply together afterwards; moves asked for in one turn of the main thread (one engine event) also apply together. Rooms moved together are applied in queue order, as one layout change, and all of them stay rendered and raised while they travel. The saved cells are the ones the queued moves will produce.
 - **Removing a room:** from the removed cell, find the outermost room that can be reached by outward steps through rooms. Every room on that chain moves one cell inward. All other rooms stay put.
 
 ### Edge shrinking
@@ -94,6 +94,8 @@ For a point in the visible area, *d* is its distance from the center as a fracti
 - **scale** = 0.5 + 0.5 × visibility
 - **opacity** = 0.25 + 0.75 × visibility
 - A bubble below 0.55 scale can't be tapped and is hidden from VoiceOver.
+- **Culling:** a bubble is rendered when its drawn center is within 200 of the screen, or it is Add, the newest room, a room the last layout change moved next to Add, or the open room. 200 covers the furthest a single change pushes a neighbor (√3 cells when a room moves next to Add: 194.5 at the worst camera position, plus the badge at its largest text size).
+- **Rooms rotor** (VoiceOver): every room, by ring, then clockwise from straight up (atan2(x, −y) in 0…2π); choosing one centers its cell (clamped to the camera range) without animation.
 - **Spacing compression:** each bubble is drawn pulled toward the center by distance / d × 0.5 × F × 0.85, where F = 0.65 × (t³ − 0.5 t⁴) + max(0, d − 1). Bubbles toward the edge close up as they shrink.
 
 ### Pinned Add
@@ -319,4 +321,6 @@ Some parts of Hivee are built from iOS system features. This is what each one do
 | Haptics | See [Haptics](#haptics). | `HapticFeedbackConstants` |
 | Keychain and file protection | The engine database key lives in the Keychain, available after the first unlock and never leaving the device. Saved files are encrypted until the first unlock after a restart. The data folders are excluded from backups. | Android Keystore for the key, with storage readable only after the first unlock (credential-encrypted storage); app-private files under `noBackupFilesDir`, or excluded from Auto Backup |
 | Dynamic Type, Reduce Motion, VoiceOver | Text follows the system size. Reduce Motion turns movement into short fades. VoiceOver labels and hints are listed in the specs. | Font scale, the "Remove animations" setting (animator duration scale 0), TalkBack with the same labels as `contentDescription` and `stateDescription` |
+| VoiceOver custom rotor | Home's “Rooms” rotor steps through every room in ring order and brings each bubble to the middle, since edge rooms are hidden from VoiceOver. | Custom accessibility actions or a traversal order with scroll-into-view |
+| Single window | Hivee runs in one window on iPad (`UIApplicationSupportsMultipleScenes` false), so Home's state is never shared between windows. | One activity, no multi-window |
 | System emoji keyboard layout | The edit sheet's emoji picker mirrors the iOS emoji keyboard: categories in Unicode order, five rows. | The same layout drawn with the platform's emoji font; which emoji show depends on the font's Unicode version |

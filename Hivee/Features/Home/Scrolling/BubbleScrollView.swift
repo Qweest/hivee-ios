@@ -5,8 +5,8 @@ import UIKit
 
 /// One viewport publisher for the whole field, never one geometry observer per bubble.
 final class BubbleViewport: ObservableObject {
-    @Published var rect: CGRect = .zero
-    @Published var stickyRect: CGRect = .zero
+    @Published fileprivate(set) var rect: CGRect = .zero
+    @Published fileprivate(set) var stickyRect: CGRect = .zero
 }
 
 private final class BubbleUIScrollView: UIScrollView {
@@ -18,12 +18,31 @@ struct BubbleScrollView: UIViewControllerRepresentable {
     let layout: HoneycombLayout
     let transitionNamespace: Namespace.ID
     let transitionRoomID: UUID?
+    /// A room Home glides to by itself, such as one about to open from its invite link.
+    var focusRoomID: UUID? = nil
     let vanishingRoomIDs: Set<UUID>
     let unreadCounts: [UUID: Int]
     let intro: HomeIntro
     let reduceMotion: Bool
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
+
+    /// Everything the field draws apart from the visible area: when it changes, the field's content
+    /// is rebuilt; scrolling and resizing only publish the viewport.
+    fileprivate struct ContentKey: Equatable {
+        let revision: Int
+        let detailsVersion: Int
+        let transitionRoomID: UUID?
+        let vanishingRoomIDs: Set<UUID>
+        let unreadCounts: [UUID: Int]
+        let intro: HomeIntro
+        let reduceMotion: Bool
+    }
+
+    fileprivate var contentKey: ContentKey {
+        ContentKey(revision: layout.revision, detailsVersion: layout.detailsVersion, transitionRoomID: transitionRoomID,
+                   vanishingRoomIDs: vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro, reduceMotion: reduceMotion)
+    }
 
     func makeUIViewController(context: Context) -> BubbleScrollController {
         BubbleScrollController(configuration: self)
@@ -38,7 +57,9 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     private var configuration: BubbleScrollView
     private let scroll = BubbleUIScrollView()
     private let viewport = BubbleViewport()
-    private var host: UIHostingController<BubbleFieldContent>!
+    private lazy var host = UIHostingController(rootView: content)
+    /// What the host is drawing now; the content is rebuilt only when this changes.
+    private var shownContent: BubbleScrollView.ContentKey?
     // Keep SwiftUI's local coordinate system fixed while native scroll bounds grow.
     // The host covers a generous world region; only viewport-culled bubbles render.
     private let hostingSize = CGSize(width: 65536, height: 65536)
@@ -51,9 +72,13 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     /// SwiftUI is updating the representable; publishing now would change state mid-update.
     private var isUpdating = false
     private var focusedRoomID: UUID?
+    /// The last `focusRoomID` glided to, so each request moves the camera once.
+    private var requestedFocusID: UUID?
+    /// The room VoiceOver's Rooms rotor last moved to.
+    private var rotorRoomID: UUID?
     /// A light tick each time another bubble comes to the middle of the screen while the user
     /// scrolls, like the Digital Crown's detents on Apple Watch or a picker wheel on iPhone.
-    private let detent = UISelectionFeedbackGenerator()
+    private lazy var detent = UISelectionFeedbackGenerator(view: view)
     private var centeredCell: HoneycombCell?
     private var lastDetent: TimeInterval = 0
     /// Ticks closer together than this are skipped, so a hard fling taps rather than buzzes.
@@ -74,20 +99,23 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         scroll.showsHorizontalScrollIndicator = false
         scroll.showsVerticalScrollIndicator = false
         scroll.contentInsetAdjustmentBehavior = .never
-        scroll.isDirectionalLockEnabled = false
         scroll.alwaysBounceHorizontal = true
         scroll.alwaysBounceVertical = true
         // Tapping the status bar would fling the field to its top edge; Home stays where it is.
         scroll.scrollsToTop = false
-        scroll.canCancelContentTouches = true
-        scroll.delaysContentTouches = true
+        // Left at their defaults on purpose: touches start on a bubble after a short delay
+        // (`delaysContentTouches`) and are cancelled once a pan begins (`canCancelContentTouches`,
+        // with `touchesShouldCancel` always agreeing), and the field pans in any direction.
         scroll.backgroundColor = .clear
         view.addSubview(scroll)
-        host = UIHostingController(rootView: content)
-        // The field places bubbles in its own coordinates. Left on, the host's safe area (status
-        // bar and empty navigation bar above, home indicator below) centered the whole field in
-        // what remained, drawing every bubble 41 points below where the scroll math put it, so
-        // pinned Add sat that much too low at the top and past its spot at the bottom.
+        // Rooms near the edges are drawn small and hidden from VoiceOver; the rotor reaches every
+        // room in ring order, bringing each to the middle of the screen.
+        view.accessibilityCustomRotors = [UIAccessibilityCustomRotor(name: "Rooms") { [weak self] predicate in
+            self?.rotorResult(for: predicate)
+        }]
+        // The field places bubbles in its own coordinates, so the host applies no safe area of its
+        // own; otherwise every bubble would be drawn offset from where the scroll math puts it.
+        shownContent = configuration.contentKey
         host.safeAreaRegions = []
         host.view.backgroundColor = .clear
         host.view.isOpaque = false
@@ -110,24 +138,26 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     func update(configuration: BubbleScrollView) {
         isUpdating = true
         defer { isUpdating = false }
-        let needsContent = configuration.layout.revision != self.configuration.layout.revision
-            || configuration.layout.detailsVersion != self.configuration.layout.detailsVersion
-            || configuration.reduceMotion != self.configuration.reduceMotion
-            || configuration.transitionRoomID != self.configuration.transitionRoomID
-            || configuration.vanishingRoomIDs != self.configuration.vanishingRoomIDs
-            || configuration.unreadCounts != self.configuration.unreadCounts
-            || configuration.intro != self.configuration.intro
         self.configuration = configuration
         guard isViewLoaded else { return }
-        let geometryChanged = updateGeometry()
-        if needsContent && !geometryChanged { host.rootView = content }
+        updateGeometry()
+        refreshContent()
         focusInsertedRoom()
+        focusRequestedRoom()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateGeometry()
         focusInsertedRoom()
+    }
+
+    /// Rebuilds the field's content when what it draws changed, never for scrolling or resizing alone.
+    private func refreshContent() {
+        let key = configuration.contentKey
+        guard key != shownContent else { return }
+        shownContent = key
+        host.rootView = content
     }
 
     private func focusInsertedRoom() {
@@ -139,11 +169,28 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         publishViewport()
     }
 
+    /// Glides to the room Home was asked to show, once per request.
+    private func focusRequestedRoom() {
+        guard configuration.focusRoomID != requestedFocusID else { return }
+        requestedFocusID = configuration.focusRoomID
+        guard lastSize != .zero, let id = requestedFocusID,
+              let placement = configuration.layout.placements.first(where: { $0.room?.id == id }) else { return }
+        scroll.setContentOffset(offset(centeredOn: clampedCenter(placement.point), size: lastSize),
+                                animated: !configuration.reduceMotion)
+        publishViewport()
+    }
+
+    /// The nearest point to `point` the camera can center on.
+    private func clampedCenter(_ point: CGPoint) -> CGPoint {
+        let bounds = configuration.layout.cameraBounds(viewportSize: lastSize)
+        return CGPoint(x: min(bounds.maxX, max(bounds.minX, point.x)), y: min(bounds.maxY, max(bounds.minY, point.y)))
+    }
+
     /// What the field keeps clear of: the status bar, the home indicator and rounded or notched
     /// edges, from the window. Not SwiftUI's safe area, which also counts Home's empty navigation
-    /// bar and pinned Add almost a bar's height lower than the status bar needs. Before the view
-    /// has a window there is nothing to keep clear of; the geometry is worked out again once it
-    /// has one.
+    /// bar and would hold pinned Add almost a bar's height lower than the status bar needs. Before
+    /// the view has a window there is nothing to keep clear of; the geometry is worked out again
+    /// once it has one.
     private var screenInsets: UIEdgeInsets {
         view.window?.safeAreaInsets ?? .zero
     }
@@ -153,12 +200,11 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         updateGeometry()
     }
 
-    @discardableResult
-    private func updateGeometry() -> Bool {
+    private func updateGeometry() {
         let size = view.bounds.size
         let usable = view.bounds.inset(by: screenInsets)
-        guard size.width > 0, size.height > 0 else { return false }
-        guard size != lastSize || usable != lastUsableRect || appliedRevision != configuration.layout.revision else { return false }
+        guard size.width > 0, size.height > 0 else { return }
+        guard size != lastSize || usable != lastUsableRect || appliedRevision != configuration.layout.revision else { return }
         adjusting = true
         var glideTarget: CGPoint?
         let initial = lastSize == .zero
@@ -178,13 +224,19 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
             host.view.frame = CGRect(x: origin.x - hostingSize.width / 2,
                                      y: origin.y - hostingSize.height / 2,
                                      width: hostingSize.width, height: hostingSize.height)
-            let requestedCenter = initial ? configuration.layout.addPoint : worldCenter
+            // A resize while a room is open (a rotation, a fold, a window resize) centers its bubble,
+            // so the room closes back into a bubble on screen.
+            let openRoomPoint = configuration.transitionRoomID.flatMap { id in
+                configuration.layout.placements.first { $0.room?.id == id }?.point
+            }
+            let requestedCenter = initial ? configuration.layout.addPoint
+                : resized ? openRoomPoint ?? worldCenter : worldCenter
             let center = CGPoint(x: min(cameraBounds.maxX, max(cameraBounds.minX, requestedCenter.x)),
                                  y: min(cameraBounds.maxY, max(cameraBounds.minY, requestedCenter.y)))
-            // When the field shrinks around the camera (a deletion leaving few rooms), the camera
-            // is pulled back inside it. That used to happen in one frame, so the Add button jumped
-            // to the middle; it now scrolls there, and the viewport, with Add's size, follows each
-            // frame. The first layout, a rotation or resize, and Reduce Motion still move at once.
+            // When the field shrinks around the camera without a resize (a deletion leaving few
+            // rooms), the camera glides back inside it, so Add slides to the middle while the
+            // viewport, with Add's size, follows each frame. The first layout, a resize and Reduce
+            // Motion move at once.
             if !initial, !resized, !configuration.reduceMotion,
                hypot(center.x - requestedCenter.x, center.y - requestedCenter.y) > 0.5 {
                 scroll.contentOffset = offset(centeredOn: requestedCenter, size: size)
@@ -193,11 +245,10 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
                 scroll.contentOffset = offset(centeredOn: center, size: size)
             }
         }
-        host.rootView = content
+        refreshContent()
         adjusting = false
         publishViewport()
         if let glideTarget { scroll.setContentOffset(glideTarget, animated: true) }
-        return true
     }
 
     private func offset(centeredOn point: CGPoint, size: CGSize) -> CGPoint {
@@ -207,9 +258,7 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard !adjusting else { return }
         // Published at once while scrolling, so what is drawn from the visible area (pinned Add,
-        // edge sizes) moves in the same frame as the field. Deferred to the next turn, pinned Add
-        // was drawn one frame behind the field on every frame of a drag and snapped back,
-        // jittering about a frame's travel.
+        // edge sizes) moves in the same frame as the field rather than a frame behind it.
         publishViewport(immediately: !isUpdating)
         tickIfCenterChanged()
     }
@@ -224,7 +273,8 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         // The screen's center, the same one bubbles grow toward, so the tick follows the largest bubble.
         let world = CGPoint(x: scroll.contentOffset.x - origin.x + lastSize.width / 2,
                             y: scroll.contentOffset.y - origin.y + lastSize.height / 2)
-        guard let cell = configuration.layout.nearestCell(to: world), cell != centeredCell else { return }
+        let cell = configuration.layout.nearestCell(to: world)
+        guard cell != centeredCell else { return }
         let first = centeredCell == nil
         centeredCell = cell
         guard !first, scroll.isTracking || scroll.isDecelerating else { return }
@@ -233,6 +283,54 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate {
         lastDetent = now
         detent.selectionChanged()
         detent.prepare()
+    }
+
+    // MARK: Rooms rotor
+
+    private func rotorResult(for predicate: UIAccessibilityCustomRotorSearchPredicate) -> UIAccessibilityCustomRotorItemResult? {
+        // Ring by ring outward from Add, each ring clockwise from the top.
+        let rooms = configuration.layout.placements.compactMap { placement in
+            placement.room.map { (id: $0.id, cell: placement.cell, point: placement.point) }
+        }.sorted {
+            if $0.cell.ringFromCenter != $1.cell.ringFromCenter { return $0.cell.ringFromCenter < $1.cell.ringFromCenter }
+            return Self.clockAngle($0.point) < Self.clockAngle($1.point)
+        }
+        guard !rooms.isEmpty, lastSize != .zero else { return nil }
+        let current = rotorRoomID.flatMap { id in rooms.firstIndex { $0.id == id } }
+        let index = predicate.searchDirection == .next ? (current.map { $0 + 1 } ?? 0) : (current.map { $0 - 1 } ?? rooms.count - 1)
+        guard rooms.indices.contains(index) else { return nil }
+        let target = rooms[index]
+        rotorRoomID = target.id
+        // VoiceOver moves at once, so the field does too; the bubble is then full size and labeled.
+        scroll.setContentOffset(offset(centeredOn: clampedCenter(target.point), size: lastSize), animated: false)
+        publishViewport(immediately: true)
+        host.view.setNeedsLayout()
+        host.view.layoutIfNeeded()
+        guard let element = Self.accessibilityElement(identifier: "room-\(target.id.uuidString)", in: host.view) else { return nil }
+        return UIAccessibilityCustomRotorItemResult(targetElement: element, targetRange: nil)
+    }
+
+    /// Clockwise from twelve o'clock, in radians from 0 to 2π.
+    private static func clockAngle(_ point: CGPoint) -> CGFloat {
+        let angle = atan2(point.x, -point.y)
+        return angle < 0 ? angle + 2 * .pi : angle
+    }
+
+    private static func accessibilityElement(identifier: String, in container: NSObject, depth: Int = 0) -> NSObject? {
+        // SwiftUI's accessibility nodes answer `accessibilityIdentifier` without declaring the protocol.
+        if container.responds(to: #selector(getter: UIAccessibilityIdentification.accessibilityIdentifier)),
+           container.value(forKey: "accessibilityIdentifier") as? String == identifier { return container }
+        guard depth < 24 else { return nil }
+        var children: [Any] = container.accessibilityElements ?? {
+            let count = container.accessibilityElementCount()
+            guard count != NSNotFound, count > 0 else { return [] }
+            return (0..<count).compactMap { container.accessibilityElement(at: $0) }
+        }()
+        if let view = container as? UIView { children += view.subviews }
+        for case let child as NSObject in children {
+            if let found = accessibilityElement(identifier: identifier, in: child, depth: depth + 1) { return found }
+        }
+        return nil
     }
 
     /// Tells the field what is visible. From layout and representable updates it is deferred to

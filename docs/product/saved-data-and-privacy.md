@@ -11,13 +11,14 @@ Saving happens without a separate screen. There is no save button, “Saved” i
 | Messaging profile | The app reuses the saved profile instead of creating a new identity on every launch |
 | Rooms | Saved rooms return to Home |
 | Local room appearance | Each room's name, emoji and color are saved locally |
+| Room places on Home | Where each room's bubble sits, saved each time rooms are added, removed or move, and as soon as a room is waiting to move next to Add, so Home opens with every room where the user would have seen it next |
 | Room connections | Each room's invite link, once created, or the link it was joined with, and how far its connection has got (invited, connecting, ready, or left once the other person deleted it), are saved with the room |
 
 These depend on saving succeeding and the local data still being available.
 
 ## What is not saved
 
-- **Home position:** the exact scroll position and the arrangement produced during the previous session are not restored. The field is rebuilt from saved rooms.
+- **Home position:** the scroll position is not restored; Home always opens on Add.
 - **Navigation and temporary UI:** a fresh launch starts at Home; animation progress is not restored.
 
 ## What stays local

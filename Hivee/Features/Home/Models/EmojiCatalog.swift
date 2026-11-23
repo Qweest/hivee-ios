@@ -4,8 +4,6 @@
 extension EmojiCatalog {
     /// Unicode's groups and subgroups, in Unicode's order; each subgroup lists its emoji one per
     /// line as the emoji, a tab, and its name.
-    static let unicodeVersion = "16.0"
-
     static let groups: [Group] = [
         Group(name: "Smileys & Emotion", subgroups: [
             Subgroup(name: "face-smiling", list: "😀\tgrinning face\n😃\tgrinning face with big eyes\n😄\tgrinning face with smiling eyes\n😁\tbeaming face with smiling eyes\n😆\tgrinning squinting face\n😅\tgrinning face with sweat\n🤣\trolling on the floor laughing\n😂\tface with tears of joy\n🙂\tslightly smiling face\n🙃\tupside-down face\n🫠\tmelting face\n😉\twinking face\n😊\tsmiling face with smiling eyes\n😇\tsmiling face with halo"),

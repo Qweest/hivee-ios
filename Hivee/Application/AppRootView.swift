@@ -10,6 +10,10 @@ struct AppRootView: View {
                        prepareInvite: rooms.prepareInvite(for:), deleteRoom: rooms.deleteRoom,
                        messageActions: conversations.actions(for:), updateRoom: rooms.updateRoom,
                        isHomeRevealed: rooms.hasStarted)
+            // The cover blocks touches; this also keeps VoiceOver, Voice Control and the keyboard
+            // from reaching Home beneath it.
+            .accessibilityHidden(!rooms.hasStarted)
+            .disabled(!rooms.hasStarted)
             .overlay {
                 if !rooms.hasStarted { StartupCoverView() }
             }
