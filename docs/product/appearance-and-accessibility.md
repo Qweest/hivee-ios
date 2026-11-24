@@ -10,7 +10,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 
 | Surface | Visual treatment |
 | --- | --- |
-| Room bubbles on Home | The room's color as a gentle gradient, with its emoji; nonglass. Unread messages show as a white number on a red capsule on the bubble's upper-right rim, up to “99+” |
+| Room bubbles on Home | The room's color as a gentle gradient, with its emoji; nonglass. Unread messages show as a white number in a red circle on the bubble's upper-right rim, up to “99+” |
 | Add | Circular glass control with a plus symbol |
 | Chat room background | The room's color filling the screen, with its emoji scattered at random sizes and given depth: small ones blurred and faint as if far away, large ones sharper and stronger as if near |
 | Chat room name | Room name on a glass pill in the center of the header, with a small chevron in a circle; tapping it opens the room's edit sheet |
