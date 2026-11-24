@@ -71,10 +71,10 @@ A room's own settings accept any single emoji.
 | Room emoji size | 59.5 |
 | Add plus symbol size | 45.5 |
 | Pinned Add diameter | 80 |
-| Rim badge (unread count and delete button) | white subheadline semibold content centered on a capsule at least 28 wide and tall (scaled with the subheadline text size, capped at xxxLarge), with 4 padding each side, ringed 3 in the background color; one or two digits and the xmark fit the circle, and wider content such as "99+" stretches it |
+| Rim badge (unread count and delete button) | white subheadline semibold content centered on a capsule at least 28 wide and tall (scaled with the subheadline text size, capped at xxxLarge), with 4 padding each side, ringed 3 in the background color; stays in place and shows or hides by scaling from 0 to 1 and back around its own center (0.001 when hidden), without fading (a fade alone with Reduce Motion), on the shared spring, taking no touches while hidden; one or two digits and the xmark fit the circle, and wider content such as "99+" stretches it |
 | Unread badge | rim badge in system red, "99+" above 99; centered on the bubble's rim at 30° above the trailing side (offset 70 cos 30°, −70 sin 30° = 60.6, −35), in the gap between the right and upper-right neighbors |
 | Pressed room bubble | scale 0.94 and 12% black over the bubble (not its badge); in and back on the shared spring; with Reduce Motion only the darkening, on the reduced fade |
-| Delete button (while editing) | rim badge in system gray with a bold, small-scale xmark; the tap area is the badge itself (34 across with its ring at the default text size), centered on the rim at 30° above the leading side (offset −60.6, −35), mirroring the unread badge; springs in on the shared spring, or fades with Reduce Motion |
+| Delete button (while editing) | rim badge in system gray with a bold, small-scale xmark; the tap area is the badge itself (34 across with its ring at the default text size), centered on the rim at 30° above the leading side (offset −60.6, −35), mirroring the unread badge |
 
 ### The honeycomb
 

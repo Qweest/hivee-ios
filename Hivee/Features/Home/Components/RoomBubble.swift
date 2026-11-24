@@ -126,26 +126,27 @@ private struct AddButton: View {
 }
 
 
-/// The number of unread messages, up to 99+, as a red rim badge. It springs in from nothing and
-/// the number rolls as it changes; with Reduce Motion it fades instead.
+/// The number of unread messages, up to 99+, as a red rim badge, shown while there are any. It
+/// grows in and shrinks away with the rim badge, and the number rolls as it changes.
 private struct UnreadBadge: View {
     let count: Int
+    /// The last count above zero, shown while the badge shrinks away so it doesn't read "0".
+    @State private var lastCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let maxCount = 99
 
     var body: some View {
-        ZStack {
-            if count > 0 {
-                RimBadge(fill: Color(uiColor: .systemRed)) {
-                    Text(count > Self.maxCount ? "\(Self.maxCount)+" : "\(count)")
-                        .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(count)))
-                }
-                .transition(reduceMotion ? .opacity : .scale)
-            }
+        let shown = count > 0 ? count : lastCount
+        RimBadge(fill: Color(uiColor: .systemRed), isShown: count > 0) {
+            Text(shown > Self.maxCount ? "\(Self.maxCount)+" : "\(shown)")
+                .monospacedDigit()
+                .contentTransition(.numericText(value: Double(shown)))
         }
-        .animation(Motion.spring(reduceMotion: reduceMotion), value: count)
+        .animation(Motion.spring(reduceMotion: reduceMotion), value: shown)
+        .onChange(of: count, initial: true) { _, count in
+            if count > 0 { lastCount = count }
+        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

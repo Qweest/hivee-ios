@@ -145,13 +145,12 @@ private struct EmergingRoomBubble: View, Equatable {
             // and ends editing. Controls meant for editing go in the overlay, which still takes them.
             .allowsHitTesting(!isEditing)
             .overlay {
-                if isEditing, let delete, let room {
-                    RoomDeleteButton(roomName: room.name, action: delete)
+                // Always there on a room, shown while editing; it grows on the rim, out of its own center.
+                if let delete, let room {
+                    RoomDeleteButton(roomName: room.name, isShown: isEditing, action: delete)
                         .offset(BubbleMetrics.deleteOffset)
-                        .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
                 }
             }
-            .animation(Motion.spring(reduceMotion: reduceMotion), value: isEditing)
             // Add never wobbles: it is not a room.
             .bubbleWobble(isEditing && room != nil, seed: room?.id ?? Self.addSeed, reduceMotion: reduceMotion)
             .scaleEffect(arrived ? 1 : BubbleAppearance.insertionScale)

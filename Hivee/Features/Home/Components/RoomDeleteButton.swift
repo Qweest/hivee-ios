@@ -7,16 +7,20 @@ import SwiftUI
 /// deleted a room.
 struct RoomDeleteButton: View {
     let roomName: String
+    /// Shown while editing; hidden, it shrinks away and takes no touches.
+    var isShown = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            RimBadge(fill: Color(uiColor: .systemGray)) {
+            RimBadge(fill: Color(uiColor: .systemGray), isShown: isShown) {
                 Image(systemName: "xmark").fontWeight(.bold).imageScale(.small)
             }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .allowsHitTesting(isShown)
+        .accessibilityHidden(!isShown)
         .accessibilityLabel("Delete “\(roomName)”")
         .accessibilityIdentifier("delete-room")
     }
