@@ -44,7 +44,7 @@ A file, photo or video that can't be on this device says so with a gray band acr
 
 ### Opening and sharing
 
-Tapping a file that is on this device (one you sent, or one you received once it has downloaded) opens it full screen in the system's Quick Look preview, with its standard animation. Quick Look shows PDFs, images, video and audio, text, iWork and Office documents and the contents of zip files; other files show their icon, name and size. Swiping sideways moves between the room's other files on this device, oldest first, and the list button shows them all. Quick Look's share button saves or sends the file elsewhere (Save to Files, AirDrop, other apps); swiping down or tapping the close button returns to the room.
+Tapping a file that is on this device (one you sent, or one you received once it has downloaded) opens it full screen in the system's Quick Look preview, with its standard animation. Quick Look shows PDFs, images, video and audio, text, iWork and Office documents and the contents of zip files; other files show their icon, name and size. Swiping sideways moves between the room's other files, photos and videos on this device, oldest first, and the list button shows them all. Voice messages aren't among them, since they play in their own bubble. Quick Look's share button saves or sends the file elsewhere (Save to Files, AirDrop, other apps); swiping down or tapping the close button returns to the room.
 
 The long-press menu of a file message has no Copy. For a file on this device it starts with **Share**, which opens the system share sheet for the file without opening it.
 
