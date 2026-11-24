@@ -55,6 +55,8 @@ Panning back toward the field's center lets Add return smoothly to its ordinary 
 
 ## Tapping a room
 
+When a finger lands on a room, its bubble springs a little smaller and slightly darker, like an icon on the Home Screen; its unread badge shrinks with it but keeps its color. Lifting the finger springs it back, and so does scrolling away, which cancels the tap. Both ways use the app's usual spring, with a slight bounce. With Reduce Motion the bubble only darkens. Add has its glass's own press response instead.
+
 Tapping a room opens its [chat room](chat-room.md), which zooms out of the tapped bubble. Returning to Home zooms the room back into the same bubble, which stays in place while the room is open. Opening a room has no haptic; only Add has a soft haptic on supported devices. Cancelling a tap on a room or Add by scrolling does nothing.
 
 ## Editing rooms

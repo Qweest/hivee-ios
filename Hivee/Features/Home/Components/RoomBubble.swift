@@ -26,13 +26,15 @@ struct RoomBubble: View, Equatable {
             Button(action: action) {
                 RoomAvatar(room: room, diameter: BubbleMetrics.diameter)
                     .roomTransitionSource(room, namespace: transitionNamespace, colorScheme: colorScheme)
+                    // Under the badge, so a press darkens the bubble but not its badge.
+                    .overlay { BubblePressShade() }
                     // Outside the zoom's source, so the room grows out of the bubble alone.
                     .overlay {
                         UnreadBadge(count: unreadCount)
                             .offset(x: BubbleMetrics.badgeOffset.width, y: BubbleMetrics.badgeOffset.height)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(BubblePressStyle())
             .accessibilityLabel(accessibilityLabel(for: room))
             .accessibilityHint(isEditing ? "Ends editing" : "Opens the room")
             .accessibilityIdentifier("room-\(room.id.uuidString)")
@@ -50,6 +52,48 @@ struct RoomBubble: View, Equatable {
         default: return label + ", \(unreadCount) unread messages"
         }
     }
+}
+
+/// A room bubble springs a little smaller and slightly darker when a finger lands on it, and springs
+/// back when the finger lifts or a scroll cancels the press, like an icon on the Home Screen. Only
+/// the drawing changes; the button keeps the system's tap, cancel and accessibility behavior. With
+/// Reduce Motion it only darkens.
+private struct BubblePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        BubblePressEffect(isPressed: configuration.isPressed) { configuration.label }
+    }
+}
+
+/// Scales its content while pressed and tells it so, for `BubblePressShade` inside.
+private struct BubblePressEffect<Content: View>: View {
+    let isPressed: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Pressed from outside, as in a preview of the pressed state.
+    @Environment(\.isBubblePressed) private var pressedOutside
+
+    var body: some View {
+        content
+            .environment(\.isBubblePressed, isPressed || pressedOutside)
+            .scaleEffect(isPressed && !reduceMotion ? BubbleAppearance.pressedScale : 1)
+            .animation(Motion.spring(reduceMotion: reduceMotion), value: isPressed)
+    }
+}
+
+/// The darkening over a pressed bubble.
+private struct BubblePressShade: View {
+    @Environment(\.isBubblePressed) private var isPressed
+
+    var body: some View {
+        Circle()
+            .fill(.black.opacity(isPressed ? BubbleAppearance.pressedDarkening : 0))
+            .allowsHitTesting(false)
+    }
+}
+
+extension EnvironmentValues {
+    /// A finger is on the bubble.
+    @Entry var isBubblePressed = false
 }
 
 /// Add, with the soft haptic on each completed tap; only Add needs the tap count behind it.
@@ -140,6 +184,13 @@ private struct RoomBubblePreviewGallery: View {
                 RoomBubble(room: rooms[1], unreadCount: 12) {}.scaleEffect(0.6).frame(width: 84, height: 84)
                 RoomBubble(room: rooms[0], unreadCount: 150) {}.scaleEffect(0.6).frame(width: 84, height: 84)
             }
+            // At rest and pressed.
+            HStack(spacing: BubbleMetrics.spacing) {
+                BubblePressEffect(isPressed: false) { RoomBubble(room: rooms[1], unreadCount: 3) {} }
+                BubblePressEffect(isPressed: true) { RoomBubble(room: rooms[1], unreadCount: 3) {} }
+            }
+            .scaleEffect(0.6)
+            .frame(height: 84)
             HStack(spacing: BubbleMetrics.spacing) {
                 // Edge-shrunk and pinned Add sizes, as they appear while panning.
                 RoomBubble(room: rooms[1]) {}.scaleEffect(BubbleMetrics.minimumScale)

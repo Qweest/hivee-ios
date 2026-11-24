@@ -73,6 +73,7 @@ A room's own settings accept any single emoji.
 | Pinned Add diameter | 80 |
 | Rim badge (unread count and delete button) | white subheadline semibold content on a capsule at least 28 tall, never narrower than tall, and wider only when the content plus 7 padding each side needs it (so one digit or symbol is a circle at every text size), ringed 3 in the background color; text size capped at xxxLarge |
 | Unread badge | rim badge in system red, "99+" above 99; centered on the bubble's rim at 30° above the trailing side (offset 70 cos 30°, −70 sin 30° = 60.6, −35), in the gap between the right and upper-right neighbors |
+| Pressed room bubble | scale 0.94 and 12% black over the bubble (not its badge); in and back on the shared spring; with Reduce Motion only the darkening, on the reduced fade |
 | Delete button (while editing) | rim badge in system gray with a bold, small-scale xmark; the tap area is the badge itself (34 across with its ring), centered on the rim at 30° above the leading side (offset −60.6, −35), mirroring the unread badge; springs in on the shared spring, or fades with Reduce Motion |
 
 ### The honeycomb

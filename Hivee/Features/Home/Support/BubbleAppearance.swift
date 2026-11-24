@@ -87,6 +87,9 @@ enum BubbleAppearance {
     }
 
     static let addFeedback = SensoryFeedback.impact(flexibility: .soft, intensity: 0.65)
+    /// A room bubble while a finger is on it: a little smaller and slightly darker.
+    static let pressedScale: CGFloat = 0.94
+    static let pressedDarkening: Double = 0.12
 
     /// Room bubbles while Home is being edited. Each bubble draws its own values from these ranges.
     enum Wobble {
