@@ -112,6 +112,14 @@ struct ChatRoomView: View {
                     Label("Room Options", systemImage: optionsSymbol)
                 }
                 .accessibilityIdentifier("chat-room-options")
+                // On the menu button, so the confirmations come out of it.
+                .roomDeletionAlert(for: $confirmingDeletion, style: .dialog) { _ in deleteRoom() }
+                .confirmationDialog("Clear Messages?", isPresented: $isConfirmingClear, titleVisibility: .visible) {
+                    Button("Clear", role: .destructive) { actions.clear() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("All messages and files in this room will be removed from this device. The other person keeps their copy.")
+                }
             }
         }
         .sheet(isPresented: $isEditing) {
@@ -166,13 +174,6 @@ struct ChatRoomView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Files larger than 1 GB can’t be sent.")
-        }
-        .roomDeletionAlert(for: $confirmingDeletion) { _ in deleteRoom() }
-        .alert("Clear Messages?", isPresented: $isConfirmingClear) {
-            Button("Clear", role: .destructive) { actions.clear() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("All messages and files in this room will be removed from this device. The other person keeps their copy.")
         }
     }
 

@@ -49,7 +49,7 @@ private struct RimBadgeGallery: View {
             RimBadge(fill: Color(uiColor: .systemRed)) { Text("3") }
             RimBadge(fill: Color(uiColor: .systemRed)) { Text("12") }
             RimBadge(fill: Color(uiColor: .systemRed)) { Text("99+") }
-            RimBadge(fill: Color(uiColor: .systemGray)) { Image(systemName: "xmark").fontWeight(.bold).imageScale(.small) }
+            RimBadge(fill: Color(uiColor: .systemGray)) { Image(systemName: "minus").fontWeight(.bold).imageScale(.small) }
         }
         .padding()
         .background(Color.teal)
