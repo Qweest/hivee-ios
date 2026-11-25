@@ -41,6 +41,8 @@ struct MessageActions {
     var retry: (ChatMessage) -> Void = { _ in }
     /// Deletes a message from this device only.
     var delete: (ChatMessage) -> Void = { _ in }
+    /// Deletes every message in the room, and their files, from this device only.
+    var clear: () -> Void = {}
     /// Messages from the other person that have just been seen: they no longer count as unread.
     var seen: ([ChatMessage]) -> Void = { _ in }
     /// Sends files picked from the Files app, one message each, and returns their ids on screen.

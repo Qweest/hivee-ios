@@ -121,6 +121,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         static let newSenderSpacing: CGFloat = 12
         static let nearEnd: CGFloat = 80
         static let removalScale: CGFloat = 0.4
+        /// The gap between bubbles leaving together when the room is cleared, bottom one first.
+        static let clearStagger: TimeInterval = 0.03
+        /// How long the room's notes take to fade when the room is cleared.
+        static let clearFade: TimeInterval = 0.25
         /// How long the long-press menu takes to close.
         static let menuClose: TimeInterval = 0.35
         /// The gap between pop-ins of rows that come into view together.
@@ -405,6 +409,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
                 || retimed(above) || retimed(below)
             return messages[id] != oldMessages[id] || neighborChanged ? id : nil
         }
+        // Every message going at once, as when the room is cleared: the ones on screen sweep out.
+        if hasLanded, !reduceMotion, !oldMessages.isEmpty, oldMessages.keys.allSatisfy({ messages[$0] == nil }) {
+            sweepOut(oldMessages)
+        }
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
         snapshot.appendItems(order)
@@ -547,19 +555,55 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         }
         picture.frame = collection.convert(cell.contentView.frame, from: cell)
         collection.addSubview(picture)
-        // Scale about the row's bottom corner on the bubble's side: the bubble sits against that
-        // side, so it shrinks into its own corner.
-        let size = picture.bounds.size
-        let anchor = CGPoint(x: message.isOutgoing ? 1 : 0, y: 1)
-        let frame = picture.frame
-        picture.layer.anchorPoint = anchor
-        picture.frame = frame
-        let slide = message.isOutgoing ? size.width : -size.width
         // The row itself leaves unseen: otherwise the collection view's own removal fades it in
         // place under the picture.
         cell.contentView.isHidden = true
         remove(message)
-        UIView.animate(springDuration: 0.4, bounce: 0) {
+        slide(picture, outgoing: message.isOutgoing)
+    }
+
+    /// The rows on screen when every message goes at once: each bubble's picture slides out as a
+    /// deleted one does, the bottom one first and each one above a moment later, and the day and
+    /// "New" pills fade. The pictures sit over the list but under the bar, outside the scrolling
+    /// content, so the list emptying and its offset jumping back don't move them. "Left the room"
+    /// stays and simply moves up with the list.
+    private func sweepOut(_ oldMessages: [String: ChatMessage]) {
+        let shown = collection.bounds.inset(by: collection.contentInset)
+        let cells = collection.indexPathsForVisibleItems.sorted { $0.item > $1.item }.compactMap { indexPath in
+            collection.cellForItem(at: indexPath).flatMap { cell in
+                dataSource.itemIdentifier(for: indexPath).map { (cell: cell, id: $0) }
+            }
+        }
+        var delay: TimeInterval = 0
+        for (cell, id) in cells where id != Self.leftPill && !cell.contentView.isHidden && cell.frame.intersects(shown) {
+            guard let picture = cell.contentView.snapshotView(afterScreenUpdates: false) else { continue }
+            picture.frame = view.convert(cell.contentView.frame, from: cell)
+            view.insertSubview(picture, belowSubview: barHost.view)
+            cell.contentView.isHidden = true
+            if let message = oldMessages[id] {
+                slide(picture, outgoing: message.isOutgoing, delay: delay)
+                delay += Metrics.clearStagger
+            } else {
+                UIView.animate(withDuration: Metrics.clearFade) {
+                    picture.alpha = 0
+                } completion: { _ in
+                    picture.removeFromSuperview()
+                }
+            }
+        }
+    }
+
+    /// The pop-in in reverse for a row's picture: it slides to its bubble's side while shrinking
+    /// into the bottom corner on that side, then goes.
+    private func slide(_ picture: UIView, outgoing: Bool, delay: TimeInterval = 0) {
+        // Scale about the row's bottom corner on the bubble's side: the bubble sits against that
+        // side, so it shrinks into its own corner.
+        let size = picture.bounds.size
+        let frame = picture.frame
+        picture.layer.anchorPoint = CGPoint(x: outgoing ? 1 : 0, y: 1)
+        picture.frame = frame
+        let slide = outgoing ? size.width : -size.width
+        UIView.animate(springDuration: 0.4, bounce: 0, delay: delay) {
             picture.transform = CGAffineTransform(translationX: slide, y: 0)
                 .scaledBy(x: Metrics.removalScale, y: Metrics.removalScale)
         } completion: { _ in

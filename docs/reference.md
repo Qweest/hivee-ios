@@ -136,6 +136,8 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | New room: bubble emerges, then zoom opens | 0.7 |
 | Delete from message menu, wait for menu to close | 0.35 |
 | Pop-in stagger between messages | 0.04 |
+| Clearing a room, delay between bubbles leaving (bottom first) | 0.03 |
+| Clearing a room, day and “New” pills fading out | 0.25 |
 | Send animation, measuring the new row before take-off | 0.05 |
 | Send animation, delay between messages sent together (files from one pick) | 0.04 (the pop-in stagger) |
 | Room edit, delay before saving to disk | 0.6 |
@@ -169,6 +171,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Tail | reaches 5 past the side, spans 28 up the side and along the bottom, curls up 3.5 |
 | Pop-in (the other person's new message, a retried message's copy) | from 0.4 scale at the bottom corner on the sender's side, one bubble-width out |
 | Removal (deleted or retried message) | slides to its own side while shrinking to 0.4, after the menu's 0.35 s close |
+| Clearing a room | the bubbles on screen do the removal together, each 0.03 s after the one below it; the spring is 0.4 s with no bounce |
 | Auto-scroll for an arriving message | when within 80 of the end |
 | First unread message on opening | placed 100 above the composer |
 | Messages loaded per room | the latest 200 |
@@ -260,6 +263,7 @@ The engine link is UTF-8 bytes in URL-safe base64 (`-` and `_`), with the `=` pa
 | History | `/_get chat @<contactId> count=200` | `apiChat`: `chat.chatItems` |
 | Mark read | `/_read chat items @<contactId> <id>,<id>` | `itemsReadForChat` |
 | Delete message here | `/_delete item @<contactId> <id>,<id> internal` | `chatItemsDeleted` |
+| Clear room here | `/_clear chat @<contactId>`: deletes every item and its files on this device, keeping the contact | `chatCleared` |
 | Delete unused invite | `/_delete :<connectionId>` | `contactConnectionDeleted` |
 | Delete room | `/_delete @<contactId> full notify=on` (ready) or `notify=off` (otherwise) | `contactDeleted` |
 

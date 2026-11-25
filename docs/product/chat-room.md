@@ -1,6 +1,6 @@
 # Chat room
 
-The chat room is the screen a room opens into from Home. It gives each room its own space, dressed in the room's color and emoji. The room shows its invite link, as a QR code and a share button, until someone joins; then both people wait for the connection, and once the room is ready they exchange [messages](messages.md). The user can delete the room at any time.
+The chat room is the screen a room opens into from Home. It gives each room its own space, dressed in the room's color and emoji. The room shows its invite link, as a QR code and a share button, until someone joins; then both people wait for the connection, and once the room is ready they exchange [messages](messages.md). The user can clear its messages once it has connected, and delete the room at any time.
 
 ## Opening a room
 
@@ -169,7 +169,7 @@ Messages only move while Hivee is open on both devices: there is no background d
 
 ## Room menu and deleting a room
 
-The options button opens a native menu with one action, **Delete Room**, shown in red with a trash icon.
+The options button opens a native menu. Once the room has connected, including after the other person has left, it starts with **Clear Messages**, shown in red with an eraser icon and dimmed while the room has no messages; see [Clearing messages](messages.md#clearing-messages). It always ends with **Delete Room**, shown in red with a trash icon.
 
 In a room that has a conversation, whether connected or one the other person has left, choosing it shows a confirmation alert: “Delete “Room name”?” with the message “This room will be removed from this device.” and the buttons **Cancel** and **Delete**. A room that never connected, one still showing its invite or still connecting, is deleted straight away with no alert, since it has no messages to lose.
 

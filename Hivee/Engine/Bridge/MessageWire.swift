@@ -208,6 +208,16 @@ nonisolated enum MessageWire {
         guard reply.name == "chatItemsDeleted" else { throw EngineFailure.unsupportedResponse }
     }
 
+    /// Deletes every message with a contact, and their files, from this device only; the contact
+    /// stays and the other person keeps their copy.
+    static func clearCommand(contactID: Int64) -> String {
+        "/_clear chat @\(contactID)"
+    }
+
+    static func validateClearing(_ reply: EngineReply) throws {
+        guard reply.name == "chatCleared" else { throw EngineFailure.unsupportedResponse }
+    }
+
     // MARK: Unread
 
     /// Unread messages per contact, from the reply to `ConnectionWire.chatsCommand`. Contacts

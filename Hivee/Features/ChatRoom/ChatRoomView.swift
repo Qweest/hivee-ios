@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 /// A room opened from Home: its invite as a QR code with a share button, a spinner while the
 /// invite is created or someone is connecting, and once connected its messages with the
 /// composer. Once the other person has deleted the room, the composer goes and the conversation
-/// ends with "Left the room". The room menu deletes the room.
+/// ends with "Left the room". The room menu clears the messages and deletes the room.
 struct ChatRoomView: View {
     let room: Room
     let state: RoomConnectionState
@@ -22,6 +22,7 @@ struct ChatRoomView: View {
     var updateRoom: (Room) -> Void = { _ in }
     /// The room while its deletion waits for confirmation.
     @State private var confirmingDeletion: Room?
+    @State private var isConfirmingClear = false
     @State private var isEditing = false
     /// The edit sheet grows out of the name pill.
     @Namespace private var editTransition
@@ -99,6 +100,11 @@ struct ChatRoomView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    if isConnected {
+                        Button("Clear Messages", systemImage: "eraser", role: .destructive) { isConfirmingClear = true }
+                            .disabled(messages.isEmpty)
+                            .accessibilityIdentifier("chat-room-clear")
+                    }
                     Button("Delete Room", systemImage: "trash", role: .destructive) {
                         if state.asksBeforeDeleting { confirmingDeletion = room } else { deleteRoom() }
                     }
@@ -162,6 +168,12 @@ struct ChatRoomView: View {
             Text("Files larger than 1 GB can’t be sent.")
         }
         .roomDeletionAlert(for: $confirmingDeletion) { _ in deleteRoom() }
+        .alert("Clear Messages?", isPresented: $isConfirmingClear) {
+            Button("Clear", role: .destructive) { actions.clear() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("All messages and files in this room will be removed from this device. The other person keeps their copy.")
+        }
     }
 
     /// Creating the invite, loading messages, and the other person leaving.

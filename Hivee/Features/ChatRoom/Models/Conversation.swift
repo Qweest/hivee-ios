@@ -218,6 +218,27 @@ struct Conversation: Equatable, Sendable {
         deletingItemIDs.remove(itemID)
     }
 
+    /// Removes every message and returns them, so the clearing can be undone. Stored ones stay out
+    /// of reloads and updates until `finishDeleting` or `restore`.
+    mutating func removeAll() -> [ChatMessage] {
+        let removed = messages
+        messages = []
+        deletingItemIDs.formUnion(removed.compactMap(\.itemID))
+        return removed
+    }
+
+    /// The engine confirmed clearing: its history no longer has these messages.
+    mutating func finishDeleting(_ removed: [ChatMessage]) {
+        deletingItemIDs.subtract(removed.compactMap(\.itemID))
+    }
+
+    /// The engine refused clearing: the messages return before any that arrived meanwhile.
+    mutating func restore(_ removed: [ChatMessage]) {
+        deletingItemIDs.subtract(removed.compactMap(\.itemID))
+        let shown = Set(messages.map(\.id))
+        messages = removed.filter { !shown.contains($0.id) } + messages
+    }
+
     /// The engine refused the deletion: the message returns to its place.
     mutating func restore(_ message: ChatMessage, at index: Int) {
         if let itemID = message.itemID { deletingItemIDs.remove(itemID) }

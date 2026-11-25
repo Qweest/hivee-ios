@@ -36,6 +36,7 @@ final class ConversationService: ObservableObject {
                        send: { [weak self] text in self?.send(text, in: id) },
                        retry: { [weak self] message in self?.retry(message, in: id) },
                        delete: { [weak self] message in self?.delete(message, in: id) },
+                       clear: { [weak self] in self?.clear(id) },
                        seen: { [weak self] messages in self?.markSeen(messages, in: id) },
                        sendFiles: { [weak self] files in self?.send(files, in: id) ?? [] },
                        download: { [weak self] message in self?.download(message, in: id) },
@@ -521,14 +522,7 @@ final class ConversationService: ObservableObject {
     private func delete(_ message: ChatMessage, in id: UUID) {
         var removed: (message: ChatMessage, index: Int)?
         store.updateConversation(id) { removed = $0.remove(message.id) }
-        if let removed, removed.message.itemID == nil, removed.message.isFailed,
-           let path = removed.message.file?.path, let folder = Self.filesFolder {
-            let url = folder.appending(path: path)
-            Task.detached(priority: .utility) {
-                try? FileManager.default.removeItem(at: url)
-                EngineStorage.removeEmptyFileFolders()
-            }
-        }
+        if let removed { removeUnstoredCopies(of: [removed.message]) }
         guard let removed, let itemID = removed.message.itemID, let contact = rooms.contact(for: id) else { return }
         Task {
             do {
@@ -541,6 +535,46 @@ final class ConversationService: ObservableObject {
             } catch {
                 store.updateConversation(id) { $0.restore(removed.message, at: removed.index) }
             }
+        }
+    }
+
+    /// Optimistic: the room empties at once and its unread count goes, and the engine deletes
+    /// every message and file in the background. If it refuses, the messages come back; either
+    /// way the room reloads its history and counts afterwards, to match the engine.
+    private func clear(_ id: UUID) {
+        var removed: [ChatMessage] = []
+        store.updateConversation(id) { removed = $0.removeAll() }
+        store.setUnread(0, for: id)
+        removeUnstoredCopies(of: removed)
+        guard removed.contains(where: { $0.itemID != nil }), let contact = rooms.contact(for: id) else {
+            store.updateConversation(id) { $0.finishDeleting(removed) }
+            return
+        }
+        Task {
+            do {
+                try MessageWire.validateClearing(try await runtime.command(MessageWire.clearCommand(contactID: contact.contactID)))
+                store.updateConversation(id) { $0.finishDeleting(removed) }
+                // Clearing cancels transfers, which send no events of their own.
+                transferringFileIDs.subtract(removed.compactMap(\.file?.fileID))
+                EngineStorage.removeEmptyFileFolders()
+            } catch {
+                store.updateConversation(id) { $0.restore(removed) }
+            }
+            await load(id)
+            refreshUnread()
+        }
+    }
+
+    /// A failed file the engine never stored has only this app's copy, which goes with its message.
+    private func removeUnstoredCopies(of messages: [ChatMessage]) {
+        guard let folder = Self.filesFolder else { return }
+        let urls = messages.compactMap { message in
+            message.itemID == nil && message.isFailed ? message.file?.path.map { folder.appending(path: $0) } : nil
+        }
+        guard !urls.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            for url in urls { try? FileManager.default.removeItem(at: url) }
+            EngineStorage.removeEmptyFileFolders()
         }
     }
 

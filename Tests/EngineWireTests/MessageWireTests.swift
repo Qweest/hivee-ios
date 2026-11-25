@@ -21,6 +21,12 @@ final class MessageWireTests: XCTestCase {
                        #"/_send @9 json [{"mentions":{},"msgContent":{"text":"Hi \"there\"","type":"text"}}]"#)
         XCTAssertEqual(MessageWire.historyCommand(contactID: 9, count: 200), "/_get chat @9 count=200")
         XCTAssertEqual(MessageWire.deleteCommand(contactID: 9, itemIDs: [3, 4]), "/_delete item @9 3,4 internal")
+        XCTAssertEqual(MessageWire.clearCommand(contactID: 9), "/_clear chat @9")
+    }
+
+    func testClearingIsConfirmedByChatCleared() {
+        XCTAssertNoThrow(try MessageWire.validateClearing(reply("chatCleared", "{}")))
+        XCTAssertThrowsError(try MessageWire.validateClearing(reply("chatCmdError", "{}")))
     }
 
     func testSentReplyGivesTheStoredMessage() throws {

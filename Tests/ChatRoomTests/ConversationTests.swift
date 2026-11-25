@@ -105,6 +105,21 @@ final class ConversationTests: XCTestCase {
         XCTAssertTrue(conversation.deletingItemIDs.isEmpty)
     }
 
+    func testClearedMessagesStayGoneUntilTheEngineAnswers() {
+        var conversation = Conversation(messages: [stored(1), stored(2, at: 1)])
+        let removed = conversation.removeAll()
+        XCTAssertTrue(conversation.messages.isEmpty)
+        conversation.load([stored(1), stored(2, at: 1)])
+        conversation.apply([stored(2, at: 1), stored(3, at: 2)])
+        XCTAssertEqual(conversation.messages.compactMap(\.itemID), [3])
+        conversation.restore(removed)
+        XCTAssertEqual(conversation.messages.compactMap(\.itemID), [1, 2, 3])
+        let again = conversation.removeAll()
+        conversation.finishDeleting(again)
+        conversation.apply([stored(4, at: 3)])
+        XCTAssertEqual(conversation.messages.compactMap(\.itemID), [4])
+    }
+
     func testVoiceMessagesDownloadOnTheirOwnUpToTheirLimit() {
         func voice(size: Int64, state: FileAttachment.State = .offered) -> FileAttachment {
             FileAttachment(fileID: 1, name: "voice.m4a", size: size, state: state, voice: .init(duration: 30))

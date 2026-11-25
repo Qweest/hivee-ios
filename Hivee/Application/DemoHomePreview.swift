@@ -52,6 +52,13 @@ struct DemoHomePreview: View {
                                if let itemID = message.itemID { $0.finishDeleting(itemID) }
                            }
                        },
+                       clear: {
+                           chatRooms.updateConversation(id) { conversation in
+                               let removed = conversation.removeAll()
+                               conversation.finishDeleting(removed)
+                           }
+                           chatRooms.setUnread(0, for: id)
+                       },
                        seen: { messages in
                            chatRooms.setUnread(chatRooms.unreadCount(for: id) - messages.count, for: id)
                            chatRooms.updateConversation(id) { $0.markRead(Set(messages.compactMap(\.itemID))) }
