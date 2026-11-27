@@ -225,6 +225,8 @@ No other action plays a haptic.
 
 Hivee runs the SimpleX chat core **7.1.0.9** (source `ffcc2258cc28755ac6e2f5eeea588e6fc9139680`), sending text commands and reading JSON replies and events. SimpleX's own Android app drives the same Haskell core through JNI with the same command strings, so an Android build of the same version speaks the same dialect. Rooms on different platforms can talk to each other as long as both use compatible engine versions.
 
+The prebuilt libraries are patched to use Hivee's notification server, `ntf://jgKTK1R8plDHd_yQqrsC22J81Vz2j23ZALXT8BB-HaA=@smp.interslavic.space:5225`, in place of SimpleX's `ntf3.simplex.im` and `ntf4.simplex.im`, so another platform's build has to point at it the same way. That server pushes with Hivee's Apple key, for the app ID `com.midnightcat.hivee` and team `BZH8KWWH32`.
+
 ### Profile
 
 On first launch, when no profile exists:

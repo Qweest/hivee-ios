@@ -1,5 +1,5 @@
 # Adapted from the SimpleX reference project pinned iOS setup; distributed under AGPL v3.
-"""Install the pinned iOS engine and prepare ARM64 simulator archives."""
+"""Install the pinned iOS engine, point it at Hivee's notification server and prepare ARM64 simulator archives."""
 
 import argparse
 import hashlib
@@ -22,6 +22,23 @@ LIBRARIES = {
     "libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a",
     "libgmp.a", "libgmpxx.a", "libffi.a",
 }
+PREPARATION_VERSION = 2
+
+# The engine has its notification servers compiled in (`_defaultNtfServers` in
+# src/Simplex/Chat/Library/Commands.hs) and no command to change them. SimpleX's servers push
+# with SimpleX Chat's Apple key, which Apple refuses for Hivee, so both literals are overwritten
+# with Hivee's server. Each is a zero-terminated string read up to its first zero byte, so the
+# shorter address is padded with zeros and no offsets or sizes change. Both slots get the same
+# address: an empty string would fail to parse when the engine starts.
+NOTIFICATION_SERVER = b"ntf://jgKTK1R8plDHd_yQqrsC22J81Vz2j23ZALXT8BB-HaA=@smp.interslavic.space:5225"
+SIMPLEX_NOTIFICATION_SERVERS = (
+    b"ntf://KmpZNNXiVZJx_G2T7jRUmDFxWXM3OAnunz3uLT0tqAA=@ntf3.simplex.im,pxculznuryunjdvtvh6s6szmanyadumpbmvevgdpe4wk5c65unyt4yid.onion",
+    b"ntf://CJ5o7X6fCxj2FFYRU2KuCo70y4jSqz7td2HYhLnXWbU=@ntf4.simplex.im,wtvuhdj26jwprmomnyfu5wfuq2hjkzfcc72u44vi6gdhrwxldt6xauad.onion",
+)
+PATCHED_LIBRARIES = {
+    "libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ.a": "f33bcf864a5cff4feb484e4234cf8179f26fd65964fe3b2e62f3e60311c58790",
+    "libHSsimplex-chat-7.1.0.9-9mhfZbTAo5U3zLPm7EYmQQ-ghc9.6.3.a": "408ae823dcb85fbdc46792fa889af77eae586e1e788cc415d5fa3b3b610bb371",
+}
 
 
 def digest(path):
@@ -30,6 +47,21 @@ def digest(path):
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def notification_server(path):
+    """Replaces each SimpleX notification server literal, once each, with Hivee's server."""
+    data = bytearray(path.read_bytes())
+    for old in SIMPLEX_NOTIFICATION_SERVERS:
+        literal = b"\0" + old + b"\0"
+        if data.count(literal) != 1:
+            raise ValueError(f"Expected one notification server literal in {path.name}; the engine changed")
+        at = data.index(literal) + 1
+        data[at:at + len(old)] = NOTIFICATION_SERVER.ljust(len(old), b"\0")
+    path.write_bytes(data)
+    if digest(path) != PATCHED_LIBRARIES[path.name]:
+        raise ValueError(f"Patched {path.name} SHA-256 mismatch")
+    print(f"Set the notification server in {path.name}", flush=True)
 
 
 def simulator_archive(path, work):
@@ -86,7 +118,8 @@ def installed(root):
     try:
         manifest = json.loads((root / "setup-manifest.json").read_text())
         return (
-            manifest.get("preparationVersion") == 1
+            manifest.get("preparationVersion") == PREPARATION_VERSION
+            and manifest.get("notificationServer") == NOTIFICATION_SERVER.decode()
             and manifest.get("archiveSha256") == ARCHIVE_SHA256
             and set(manifest["librarySha256"]) == {
                 f"{platform}/{name}" for platform in ("ios", "sim") for name in LIBRARIES
@@ -136,13 +169,16 @@ def main():
                 raise ValueError("Unexpected ZIP contents")
             for name in sorted(LIBRARIES):
                 (device / name).write_bytes(zipped.read(name))
+                if name in PATCHED_LIBRARIES:
+                    notification_server(device / name)
                 shutil.copyfile(device / name, simulator / name)
                 simulator_archive(simulator / name, stage)
 
         manifest = {
-            "preparationVersion": 1, "sourceRevision": SOURCE_REVISION,
+            "preparationVersion": PREPARATION_VERSION, "sourceRevision": SOURCE_REVISION,
             "buildUrl": BUILD_URL, "archiveSha256": ARCHIVE_SHA256,
             "architecture": "arm64", "simulatorPlatform": 7,
+            "notificationServer": NOTIFICATION_SERVER.decode(),
             "librarySha256": {f"{platform}/{name}": digest(stage / platform / name)
                               for platform in ("ios", "sim") for name in sorted(LIBRARIES)},
         }

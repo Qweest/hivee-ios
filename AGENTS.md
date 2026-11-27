@@ -1,6 +1,6 @@
 # Hivee guidelines
 
-Hivee is a standalone iOS app (iOS 27+) on the unchanged SimpleX engine. What the app does is specified in `docs/product`, its exact values in `docs/reference.md`, how the code works in `docs/architecture.md`, and setup in README.
+Hivee is a standalone iOS app (iOS 27+) on the SimpleX engine, unchanged except for its notification server address. What the app does is specified in `docs/product`, its exact values in `docs/reference.md`, how the code works in `docs/architecture.md`, and setup in README.
 
 ## Workflow
 
@@ -53,7 +53,7 @@ Writing a spec in `docs/product`:
 
 - EngineRuntime owns the lifecycle and the one engine receiver; services subscribe to its events. Never start a second controller.
 - All blocking engine calls run on EngineWorker.
-- Keep the pinned library checksums. Never log payloads or keys.
+- Keep the pinned library checksums: the downloaded archive's and the patched libraries'. Change the prebuilt libraries only through `scripts/setup-prebuilt-libraries.py`. Never log payloads or keys.
 - A random nickname is created only when no saved profile exists.
 - Never register the SimpleX URL scheme or claim its universal-link domains.
 

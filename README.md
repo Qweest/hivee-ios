@@ -18,7 +18,7 @@ Hivee is a small iPhone and iPad app for private one-to-one rooms. Each room is 
 
 ## Getting started
 
-1. Install the messaging engine libraries. They're checksum-pinned and land in the git-ignored `Libraries/` folder:
+1. Install the messaging engine libraries. They're checksum-pinned, pointed at Hivee's notification server, and land in the git-ignored `Libraries/` folder:
 
    ```bash
    ./scripts/setup-engine.sh

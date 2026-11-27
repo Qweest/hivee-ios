@@ -25,7 +25,9 @@ The Swift package (`Package.swift`) compiles the pure parts of each feature as s
 
 ### Library
 
-`scripts/setup-engine.sh` installs the checksum-pinned SimpleX engine 7.1.0.9 (source `ffcc2258cc28755ac6e2f5eeea588e6fc9139680`, build 2215204) into the ignored `Libraries/` folder. `setup-manifest.json` records where the libraries came from and their checksums. There is no Intel simulator slice. Changing the Haskell engine requires a matching rebuilt archive. No original SimpleX Swift framework is linked.
+`scripts/setup-engine.sh` installs the checksum-pinned SimpleX engine 7.1.0.9 (source `ffcc2258cc28755ac6e2f5eeea588e6fc9139680`, build 2215204) into the ignored `Libraries/` folder. `setup-manifest.json` records where the libraries came from, their checksums and the notification server they point at. There is no Intel simulator slice. Changing the Haskell engine requires a matching rebuilt archive.
+
+**Notification server.** The engine has its notification servers compiled in (`_defaultNtfServers`) and no command to change them, and SimpleX's servers push with SimpleX Chat's own Apple key, which Apple refuses for Hivee. So the setup script overwrites both server addresses in the two `libHSsimplex-chat` libraries with Hivee's own server, before preparing the simulator copies. Each address is a zero-terminated string the engine reads up to its first zero byte, so the shorter address is padded with zeros and no offsets or sizes change. Both slots get the same address because an empty one would fail to parse. The script requires exactly one of each SimpleX address per library and pins the patched libraries' checksums, so a different engine build fails setup instead of shipping SimpleX's servers. A new address has to fit in the 129 bytes of the shorter slot. Rebuilding the engine from source with the address changed (its Nix cross-compile) was rejected as hours of build time and an archive to host for a one-string change. No original SimpleX Swift framework is linked.
 
 ### Runtime
 
