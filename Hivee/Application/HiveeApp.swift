@@ -3,10 +3,12 @@ import SwiftUI
 @main
 struct HiveeApp: App {
 #if os(iOS)
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var engine: EngineRuntime
     @StateObject private var rooms: RoomService
     @StateObject private var conversations: ConversationService
     @State private var backgroundTransfers = BackgroundTransfers()
+    private let pushRegistration: PushRegistration
 
     init() {
         let runtime = EngineRuntime()
@@ -14,6 +16,8 @@ struct HiveeApp: App {
         _engine = StateObject(wrappedValue: runtime)
         _rooms = StateObject(wrappedValue: rooms)
         _conversations = StateObject(wrappedValue: ConversationService(runtime: runtime, rooms: rooms))
+        pushRegistration = PushRegistration(runtime: runtime)
+        AppDelegate.pushRegistration = pushRegistration
     }
     @Environment(\.scenePhase) private var scenePhase
 #endif
@@ -24,6 +28,7 @@ struct HiveeApp: App {
                 .task {
                     guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
                     engine.setActive(true)
+                    pushRegistration.start()
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
