@@ -56,8 +56,9 @@ Hivee/
   Features/      Home and ChatRoom, each with its own Models, Layout, Components, Support
   Shared/        components and motion used by more than one feature
   Engine/        everything that talks to the SimpleX engine (Bridge, Runtime, Services)
+NotificationService/  notification extension (target HiveeNotifications); shares engine files from Hivee/
 Tests/           Swift package tests (see Package.swift)
-Config/          Info.plist
+Config/          Info.plists and entitlements for the app and the extension
 scripts/         engine setup, emoji catalog generator
 ci_scripts/      Xcode Cloud setup after cloning
 docs/            product specs and architecture notes

@@ -61,7 +61,54 @@ nonisolated struct PushVerification: Equatable, Sendable {
     let code: String
 }
 
-/// Commands and replies for registering this device with the notification server.
+/// One connection a message push points at, as the engine decrypts it.
+nonisolated struct PushConnection: Equatable, Sendable {
+    /// The contact behind the connection; nil for anything that isn't a one-to-one contact.
+    let contactID: Int64?
+    let agentConnectionID: String
+    let queueID: Int64
+    /// The message the push was sent for. Nil when the push couldn't be decoded.
+    let expected: ExpectedMessage?
+
+    /// The message's id and the relay's timestamp, kept exactly as the engine wrote it so it can
+    /// go back into a command.
+    struct ExpectedMessage: Equatable, Sendable {
+        let messageID: String
+        let timestamp: String
+    }
+}
+
+/// The engine's signal that it finished processing one message of a connection.
+nonisolated struct ProcessedMessage: Equatable, Sendable {
+    let contactID: Int64?
+    let messageID: String
+}
+
+/// A saved room as far as a notification needs it.
+nonisolated struct NotificationRoom: Equatable, Sendable, Decodable {
+    let id: UUID
+    let name: String
+    let emoji: String
+    let contactID: Int64?
+
+    private enum Keys: String, CodingKey { case room, connection, id, name, emoji, contactID }
+
+    init(id: UUID, name: String, emoji: String, contactID: Int64?) {
+        self.id = id; self.name = name; self.emoji = emoji; self.contactID = contactID
+    }
+
+    init(from decoder: Decoder) throws {
+        let record = try decoder.container(keyedBy: Keys.self)
+        let room = try record.nestedContainer(keyedBy: Keys.self, forKey: .room)
+        id = try room.decode(UUID.self, forKey: .id)
+        name = try room.decode(String.self, forKey: .name)
+        emoji = try room.decode(String.self, forKey: .emoji)
+        contactID = try? record.nestedContainer(keyedBy: Keys.self, forKey: .connection).decodeIfPresent(Int64.self, forKey: .contactID)
+    }
+}
+
+/// Commands and replies for registering this device with the notification server, and for the
+/// notification extension reading the message a push points at.
 nonisolated enum NotificationWire {
     private typealias Object = [String: Any]
 
@@ -107,6 +154,101 @@ nonisolated enum NotificationWire {
               let nonce = data["nonce"] as? String, let code = data["verification"] as? String,
               isWord(nonce), isWord(code) else { return nil }
         return PushVerification(nonce: nonce, code: code)
+    }
+
+    // MARK: Reading a message push
+
+    /// The encrypted pointer in a message push, if the push carries one: its nonce and the
+    /// encrypted connection list, as `notificationData.nonce` and `notificationData.message`.
+    static func pointer(_ userInfo: [AnyHashable: Any]) -> (nonce: String, message: String)? {
+        guard let data = userInfo["notificationData"] as? [AnyHashable: Any],
+              let nonce = data["nonce"] as? String, let message = data["message"] as? String,
+              isWord(nonce), isWord(message) else { return nil }
+        return (nonce, message)
+    }
+
+    /// Starts the engine without subscribing to every connection, as a notification extension does.
+    static let extensionStartCommand = "/_start main=off snd_files=off"
+    /// Reopens a suspended engine in the extension without restoring the app's subscriptions.
+    static let extensionActivateCommand = "/_app activate restore=off"
+
+    static func connectionsCommand(nonce: String, message: String) -> String {
+        "/_ntf conns \(nonce) \(message)"
+    }
+
+    /// The connections the push points at.
+    static func connections(_ reply: EngineReply) throws -> [PushConnection] {
+        guard reply.name == "ntfConns", let root = try object(reply.payload),
+              let list = root["ntfConns"] as? [Object] else { throw EngineFailure.unsupportedResponse }
+        return list.compactMap { entry in
+            guard let connection = entry["agentConnId"] as? String, isWord(connection),
+                  let queue = entry["agentDbQueueId"] as? Int64 else { return nil }
+            var expected: PushConnection.ExpectedMessage?
+            if let message = entry["expectedMsg_"] as? Object, let id = message["msgId"] as? String,
+               let timestamp = message["msgTs"] as? String, isWord(id), isWord(timestamp) {
+                expected = .init(messageID: id, timestamp: timestamp)
+            }
+            return PushConnection(contactID: contactID(entry["connEntity"]), agentConnectionID: connection,
+                                  queueID: queue, expected: expected)
+        }
+    }
+
+    /// Asks the relays for the expected message of each connection. Its content arrives as events.
+    static func fetchCommand(_ connections: [PushConnection]) -> String? {
+        let requests = connections.compactMap { connection in
+            connection.expected.map { "\(connection.agentConnectionID):\(connection.queueID):\($0.timestamp)" }
+        }
+        return requests.isEmpty ? nil : "/_ntf conn messages " + requests.joined(separator: ",")
+    }
+
+    /// For each requested connection in order, whether its relay had a message to deliver.
+    static func fetched(_ reply: EngineReply) throws -> [Bool] {
+        guard reply.name == "connNtfMessages", let root = try object(reply.payload),
+              let list = root["receivedMsgs"] as? [Any] else { throw EngineFailure.unsupportedResponse }
+        return list.map { entry in
+            guard let info = tagged(entry), info.tag == "info" else { return false }
+            return info.body["ntfMsgInfo"] is Object
+        }
+    }
+
+    /// The engine finished a connection's message, from its `ntfMessage` event.
+    static func processed(_ event: EngineReply) -> ProcessedMessage? {
+        guard event.name == "ntfMessage", let root = try? object(event.payload),
+              let message = root["ntfMessage"] as? Object, let id = message["msgId"] as? String else { return nil }
+        return ProcessedMessage(contactID: contactID(root["connEntity"]), messageID: id)
+    }
+
+    /// The room a contact belongs to, from the saved rooms file. Broken records are skipped.
+    static func room(contactID: Int64, in rooms: Data) -> NotificationRoom? {
+        let records = (try? RoomArchiveDecoder.decode(NotificationRoom.self, from: rooms) { $0.id }) ?? []
+        return records.first { $0.contactID == contactID }
+    }
+
+    /// The text a notification shows for a message: its own text, or what kind of message it is.
+    static func preview(_ message: EngineMessage) -> String {
+        let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty { return text }
+        if message.voiceDuration != nil { return String(localized: "Voice message") }
+        switch message.media?.kind {
+        case .photo: return String(localized: "Photo")
+        case .video: return String(localized: "Video")
+        case nil: return message.file?.name ?? String(localized: "New message")
+        }
+    }
+
+    /// The contact of a connection entity, written as `{"rcvDirectMsgConnection":{"contact":{…}}}`.
+    private static func contactID(_ entity: Any?) -> Int64? {
+        guard let entity = tagged(entity), entity.tag == "rcvDirectMsgConnection" else { return nil }
+        return (entity.body["contact"] as? Object)?["contactId"] as? Int64
+    }
+
+    /// A sum type as the engine writes it: a key naming the case next to the engine's `_owsf`
+    /// marker, or a `type` field.
+    private static func tagged(_ value: Any?) -> (tag: String, body: Object)? {
+        guard let object = value as? Object else { return nil }
+        if let type = object["type"] as? String { return (type, object) }
+        guard let tag = object.keys.first(where: { $0 != "_owsf" }) else { return nil }
+        return (tag, object[tag] as? Object ?? [:])
     }
 
     /// The host part of a server address, the only part worth showing or logging.

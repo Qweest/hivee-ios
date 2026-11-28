@@ -78,6 +78,25 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(conversation.newMessageCount, 2)
     }
 
+    func testUnreadMessagesAReloadCatchesUpOnArriveAsIfLive() {
+        func unread(_ id: Int64, at seconds: Double, outgoing: Bool = false) -> ChatMessage {
+            .stored(itemID: id, isOutgoing: outgoing, text: "m\(id)", date: t0.addingTimeInterval(seconds), isUnread: true)
+        }
+        var conversation = Conversation()
+        conversation.load([stored(1), unread(2, at: 2)])
+        XCTAssertEqual(conversation.newMessageCount, 0, "what a room opens with is never new")
+        XCTAssertFalse(conversation.messages[1].arrivedLive)
+        // Back from the background: one unread message from the other person arrived meanwhile,
+        // plus one of ours sent from another device and an old unread one the history now reaches.
+        conversation.load([unread(0, at: -5), stored(1), unread(2, at: 2), unread(3, at: 3), unread(4, at: 4, outgoing: true)])
+        XCTAssertEqual(conversation.newMessageCount, 1)
+        XCTAssertEqual(conversation.messages.map(\.itemID), [0, 1, 2, 3, 4])
+        XCTAssertEqual(conversation.messages.map(\.arrivedLive), [false, false, false, true, false])
+        conversation.load([stored(1), unread(2, at: 2), unread(3, at: 3)])
+        XCTAssertEqual(conversation.newMessageCount, 1, "a message counts once, and keeps arriving live")
+        XCTAssertTrue(conversation.messages.first { $0.itemID == 3 }?.arrivedLive == true)
+    }
+
     func testOnlyIncomingMessagesArrivingLiveAreMarkedLive() {
         var conversation = Conversation()
         conversation.load([stored(1), stored(2, at: 2)])

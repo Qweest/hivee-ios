@@ -11,6 +11,8 @@ import UIKit
 struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     let messages: [ChatMessage]
     let newMessageCount: Int
+    /// A reload is on its way: the list waits for it before opening, so it lands on what is new.
+    var isOutdated = false
     /// The other person has deleted the room: "Left the room" ends the conversation.
     var hasLeft = false
     var retry: (ChatMessage) -> Void = { _ in }
@@ -29,7 +31,7 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: MessageCollectionController, context: Context) {
-        controller.update(messages: messages, newMessageCount: newMessageCount, hasLeft: hasLeft, launch: launch,
+        controller.update(messages: messages, newMessageCount: newMessageCount, isOutdated: isOutdated, hasLeft: hasLeft, launch: launch,
                           retry: retry, delete: delete, download: download, open: open, seen: seen, bar: AnyView(bar),
                           reduceMotion: context.environment.accessibilityReduceMotion,
                           textSize: context.environment.dynamicTypeSize)
@@ -43,6 +45,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var messages: [String: ChatMessage] = [:]
     private var order: [String] = []
     private var newMessageCount = 0
+    private var isOutdated = false
     private var launch: SendLaunch?
     private var retry: (ChatMessage) -> Void = { _ in }
     private var delete: (ChatMessage) -> Void = { _ in }
@@ -322,7 +325,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     // MARK: Updates
 
-    func update(messages list: [ChatMessage], newMessageCount: Int, hasLeft: Bool, launch: SendLaunch?,
+    func update(messages list: [ChatMessage], newMessageCount: Int, isOutdated: Bool, hasLeft: Bool, launch: SendLaunch?,
                 retry: @escaping (ChatMessage) -> Void, delete: @escaping (ChatMessage) -> Void,
                 download: @escaping (ChatMessage) -> Void, open: @escaping (ChatMessage) -> Void, seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool,
                 textSize: DynamicTypeSize) {
@@ -340,6 +343,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         }
         self.hasLeft = hasLeft
         self.bar = bar
+        let wasOutdated = self.isOutdated
+        self.isOutdated = isOutdated
         showBar()
         // The first update can come before the view has loaded; it is applied then.
         guard isViewLoaded else {
@@ -347,6 +352,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             return
         }
         apply(list, newMessageCount: newMessageCount)
+        // A reload that changed nothing still lets the list open.
+        if wasOutdated, !isOutdated { land() }
     }
 
     private func apply(_ list: [ChatMessage], newMessageCount: Int) {
@@ -476,7 +483,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// a little above the bar and the ones after it waiting, or at the end when nothing was unread.
     /// Near the top it stops at the top, and everything unread that fits pops in at once.
     private func land() {
-        guard !hasLanded, !order.isEmpty, hasInsets, collection.bounds.height > 0 else { return }
+        guard !hasLanded, !isOutdated, !order.isEmpty, hasInsets, collection.bounds.height > 0 else { return }
         hasLanded = true
         collection.layoutIfNeeded()
         guard let index = order.firstIndex(where: waiting.contains),

@@ -23,11 +23,18 @@ final class ConversationService: ObservableObject {
         self.rooms = rooms
         runtime.events.sink { [weak self] event in self?.receive(event) }.store(in: &subscriptions)
         runtime.$state.sink { [weak self] state in
-            // Readiness marks startup or a return to the foreground: catch up on rooms already
-            // opened, in case messages arrived while the app was suspended.
-            guard let self, case .running = state else { return }
-            for id in self.store.conversations.keys { Task { await self.load(id) } }
-            self.refreshUnread()
+            guard let self else { return }
+            switch state {
+            case .suspending, .suspended:
+                // Messages may arrive while suspended; the notification extension stores them.
+                for id in self.store.conversations.keys { self.store.setOutdated(true, for: id) }
+            case .running:
+                // Readiness marks startup or a return to the foreground: catch up on rooms already
+                // opened, in case messages arrived while the app was suspended.
+                for id in self.store.conversations.keys { Task { await self.load(id) } }
+                self.refreshUnread()
+            default: break
+            }
         }.store(in: &subscriptions)
     }
 
@@ -51,7 +58,11 @@ final class ConversationService: ObservableObject {
         guard let contact = rooms.contact(for: id) else { return }
         // An entry from now on lets new messages merge in while the history loads.
         store.updateConversation(id) { _ in }
-        guard let reply = try? await runtime.command(MessageWire.historyCommand(contactID: contact.contactID,
+        // Whether or not it succeeds, the room then shows what it has.
+        defer { store.setOutdated(false, for: id) }
+        // A room opened as the app comes back waits for the engine instead of failing at once.
+        guard (try? await rooms.readyProfile()) != nil,
+              let reply = try? await runtime.command(MessageWire.historyCommand(contactID: contact.contactID,
                                                                                 count: Self.historyCount)),
               let history = try? MessageWire.history(reply) else { return }
         // Failing quietly keeps what the room already shows; the next opening tries again.

@@ -14,6 +14,8 @@ struct ChatRoomView: View {
     let state: RoomConnectionState
     var messages: [ChatMessage] = []
     var newMessageCount = 0
+    /// The messages may be missing some that arrived while the app was away; a reload is coming.
+    var isOutdated = false
     var actions = MessageActions()
     /// Creates the room's invite link if it has none; failures are handled by the screen's owner.
     let prepareInvite: () async -> Void
@@ -61,7 +63,7 @@ struct ChatRoomView: View {
         ZStack {
             // Once connected: the messages, with the composer pinned to the keyboard.
             if isConnected {
-                MessageCollection(messages: messages, newMessageCount: newMessageCount,
+                MessageCollection(messages: messages, newMessageCount: newMessageCount, isOutdated: isOutdated,
                                   hasLeft: state == .left,
                                   retry: actions.retry, delete: actions.delete, download: actions.download,
                                   open: { message in open(message) }, seen: actions.seen,

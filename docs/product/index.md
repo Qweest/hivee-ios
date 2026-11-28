@@ -13,7 +13,7 @@ The documents describe the product as it is today, including its limits. Ideas n
 | [Appearance and accessibility](appearance-and-accessibility.md) | Shared visual rules, light/dark appearance, larger text, motion, VoiceOver, native interaction, and Liquid Glass |
 | [Home](home.md) | Room bubbles, creating rooms, panning, and the floating Add control |
 | [Chat room](chat-room.md) | Opening a room with the zoom transition, the room background and header, editing the room's name, emoji and color, the invite link with its QR code and sharing, joining from a link, connecting, the message composer, the room without a composer, ending with “Left the room”, when the other person deletes it, and deleting a room; a proposal for a Notes room |
-| [Notifications](notifications.md) | Registering the device with Hivee's notification server (development builds only for now), what a push carries, and the stages still to come |
+| [Notifications](notifications.md) | Notifications for new messages with the room and the text, the app icon badge, tapping to open a room, and how they stay out of the way while Hivee is open (development builds only for now) |
 | [Messages](messages.md) | The conversation in a connected room: bubbles, sending, failed messages, the long-press menu (Copy, Retry, Delete), reading and scrolling, the date above each day's first message, and loading history |
 
 The first three documents cover behavior across the whole app. The others cover individual screens.

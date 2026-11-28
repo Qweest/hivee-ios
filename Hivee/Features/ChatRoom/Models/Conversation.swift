@@ -122,9 +122,13 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
 /// here. Each message appears once, keeps its identity on screen, and keeps its place.
 struct Conversation: Equatable, Sendable {
     private(set) var messages: [ChatMessage] = []
-    /// Goes up for each message sent here or arriving live, never for a history load, so the
-    /// room can bring genuinely new messages into view without reacting to reloads.
+    /// Goes up for each message sent here or arriving live, so the room can bring genuinely new
+    /// messages into view without reacting to reloads. A reload counts only for unread messages
+    /// from the other person newer than everything shown before it: those arrived while the app was
+    /// in the background (read then by the notification extension) and arrive as if live.
     private(set) var newMessageCount = 0
+    /// Whether history has loaded once; the first load is what the room opens with, never new.
+    private var hasLoaded = false
     /// Stored messages deleted here whose deletion the engine has not confirmed yet. Reloads and
     /// updates leave them out, so a deleted message never comes back while the engine catches up.
     private(set) var deletingItemIDs: Set<Int64> = []
@@ -138,9 +142,21 @@ struct Conversation: Equatable, Sendable {
     /// arrived while it loaded, stay at the end.
     mutating func load(_ history: [ChatMessage]) {
         let history = history.filter { !isBeingDeleted($0) }
-        let existing = Dictionary(messages.compactMap { m in m.itemID.map { ($0, m.id) } }, uniquingKeysWith: { a, _ in a })
+        let existing = Dictionary(messages.compactMap { m in m.itemID.map { ($0, m) } }, uniquingKeysWith: { a, _ in a })
+        let shownNewest = messages.filter { $0.itemID != nil }.map(\.date).max() ?? .distantPast
+        let catchesUp = hasLoaded
+        hasLoaded = true
         let stored = history.map { message in
-            message.itemID.flatMap { existing[$0] }.map(message.withID) ?? message
+            if let known = message.itemID.flatMap({ existing[$0] }) {
+                var reloaded = message.withID(known.id)
+                reloaded.arrivedLive = known.arrivedLive
+                return reloaded
+            }
+            guard catchesUp, !message.isOutgoing, message.isUnread, message.date > shownNewest else { return message }
+            var arrived = message
+            arrived.arrivedLive = true
+            newMessageCount += 1
+            return arrived
         }
         let storedIDs = Set(history.compactMap(\.itemID))
         let newest = history.last?.date ?? .distantPast

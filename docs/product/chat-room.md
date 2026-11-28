@@ -165,7 +165,7 @@ Once the request has reached the creator's relay, there is no failure state: the
 
 The joining device asks the messaging engine to resolve the short link and checks whether it is its own or already known, then sends its half of the connection to the creator's relay. The creator's app accepts it automatically when it receives it, which changes the creator's room to connecting; both rooms become ready when the engine reports the connection complete. Each room remembers its stage on the device.
 
-Messages only move while Hivee is open on both devices: there is no background delivery or notifications yet (see [Notifications](notifications.md)). Whenever Hivee becomes active again, it re-reads the state of every unfinished connection, so a room never stays stuck on the spinner because an update arrived while it was in the background.
+In development builds, messages arriving while Hivee is in the background or closed show as notifications, and tapping one opens its room (see [Notifications](notifications.md)); otherwise messages only move while Hivee is open on both devices. Whenever Hivee becomes active again, it re-reads the state of every unfinished connection, so a room never stays stuck on the spinner because an update arrived while it was in the background.
 
 ## Room menu and deleting a room
 

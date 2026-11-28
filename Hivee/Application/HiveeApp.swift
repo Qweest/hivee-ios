@@ -9,6 +9,7 @@ struct HiveeApp: App {
     @StateObject private var conversations: ConversationService
     @State private var backgroundTransfers = BackgroundTransfers()
     private let pushRegistration: PushRegistration
+    private let notifications: AppNotifications
 
     init() {
         let runtime = EngineRuntime()
@@ -18,6 +19,8 @@ struct HiveeApp: App {
         _conversations = StateObject(wrappedValue: ConversationService(runtime: runtime, rooms: rooms))
         pushRegistration = PushRegistration(runtime: runtime)
         AppDelegate.pushRegistration = pushRegistration
+        notifications = AppNotifications(store: rooms.chatRooms)
+        AppDelegate.notifications = notifications
     }
     @Environment(\.scenePhase) private var scenePhase
 #endif

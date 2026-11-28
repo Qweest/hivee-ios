@@ -20,6 +20,8 @@ struct BubbleScrollView: UIViewControllerRepresentable {
     let transitionRoomID: UUID?
     /// A room Home glides to by itself, such as one about to open from its invite link.
     var focusRoomID: UUID? = nil
+    /// Moves to `focusRoomID` in one step instead of gliding, as for a tapped notification.
+    var focusJumps = false
     let vanishingRoomIDs: Set<UUID>
     let unreadCounts: [UUID: Int]
     let intro: HomeIntro
@@ -233,7 +235,7 @@ final class BubbleScrollController: UIViewController, UIScrollViewDelegate, UIGe
         guard lastSize != .zero, let id = requestedFocusID,
               let placement = configuration.layout.placements.first(where: { $0.room?.id == id }) else { return }
         scroll.setContentOffset(offset(centeredOn: clampedCenter(placement.point), size: lastSize),
-                                animated: !configuration.reduceMotion)
+                                animated: !configuration.reduceMotion && !configuration.focusJumps)
         publishViewport()
     }
 

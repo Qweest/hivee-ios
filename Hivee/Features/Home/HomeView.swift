@@ -12,6 +12,8 @@ struct HomeView: View, Equatable {
     var transitionRoomID: UUID? = nil
     /// A room Home glides to by itself, such as one about to open from its invite link.
     var focusRoomID: UUID? = nil
+    /// Home moves to `focusRoomID` in one step instead of gliding.
+    var focusJumps = false
     let addRoom: () -> Void
     let openRoom: (Room) -> Void
     /// A room's delete button was tapped while editing; navigation confirms if the room asks first.
@@ -27,14 +29,14 @@ struct HomeView: View, Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.rooms === rhs.rooms && lhs.unreadCounts == rhs.unreadCounts
             && lhs.transitionNamespace == rhs.transitionNamespace && lhs.transitionRoomID == rhs.transitionRoomID
-            && lhs.focusRoomID == rhs.focusRoomID && lhs.isRevealed == rhs.isRevealed
+            && lhs.focusRoomID == rhs.focusRoomID && lhs.focusJumps == rhs.focusJumps && lhs.isRevealed == rhs.isRevealed
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         BubbleScrollView(layout: rooms.layout,
                          transitionNamespace: transitionNamespace, transitionRoomID: transitionRoomID,
-                         focusRoomID: focusRoomID, vanishingRoomIDs: rooms.vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro,
+                         focusRoomID: focusRoomID, focusJumps: focusJumps, vanishingRoomIDs: rooms.vanishingRoomIDs, unreadCounts: unreadCounts, intro: intro,
                          reduceMotion: reduceMotion, isEditing: isEditing,
                          beginEditing: { isEditing = true }, endEditing: { isEditing = false },
                          deleteRoom: deleteRoom, addRoom: addRoom, openRoom: openRoom)

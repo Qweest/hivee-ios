@@ -15,6 +15,7 @@ final class EngineRuntime: ObservableObject {
     private let logger = Logger(subsystem: "Hivee", category: "Engine")
     private var receiver: Task<Void, Never>?
     private var lifecycle: Task<Void, Never>?
+    private var handoffRefresh: Task<Void, Never>?
     private var desiredActive = false
     private var appliedActive: Bool?
 
@@ -56,6 +57,7 @@ final class EngineRuntime: ObservableObject {
         do {
             if active {
                 state = .starting
+                await claimDatabase()
                 let profile = try await worker.activate()
                 state = profile.map(State.running) ?? .initialized(nil)
                 logger.info("Engine initialized; active profile present: \(profile != nil, privacy: .public)")
@@ -76,8 +78,12 @@ final class EngineRuntime: ObservableObject {
 #endif
             } else {
                 state = .suspending
+                handoffRefresh?.cancel()
+                handoffRefresh = nil
+                EngineHandoff.setApp(.suspending)
                 await stopReceiver()
                 try await worker.suspend()
+                EngineHandoff.setApp(.suspended)
                 state = .suspended
             }
             return true
@@ -86,6 +92,22 @@ final class EngineRuntime: ObservableObject {
             state = .failed(error.localizedDescription)
             logger.error("Engine lifecycle failed: \(error.localizedDescription, privacy: .public)")
             return false
+        }
+    }
+
+    /// Waits briefly for a notification extension still using the database, then marks the app's
+    /// engine active and keeps that mark fresh while it runs.
+    private func claimDatabase() async {
+        for _ in 0..<30 where EngineHandoff.extensionBusy {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        EngineHandoff.setApp(.active)
+        handoffRefresh?.cancel()
+        handoffRefresh = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: EngineHandoff.appRefresh)
+                if !Task.isCancelled { EngineHandoff.setApp(.active) }
+            }
         }
     }
 

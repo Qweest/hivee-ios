@@ -1,0 +1,105 @@
+import OSLog
+import UserNotifications
+
+/// iOS runs this for every message push before showing it. The push carries only the server's
+/// placeholder text and an encrypted pointer; this replaces the placeholder with the room and the
+/// message, read through the extension's own engine session. When the message can't be read in
+/// time, it shows the room (if known) with “New message”, quietly.
+nonisolated final class NotificationService: UNNotificationServiceExtension, @unchecked Sendable {
+    private let lock = NSLock()
+    private var contentHandler: ((UNNotificationContent) -> Void)?
+    private var fallback: UNNotificationContent?
+    /// iOS allows about 30 seconds; the rest is left for suspending the engine and handing over.
+    private static let budget: TimeInterval = 20
+
+    override func didReceive(_ request: UNNotificationRequest,
+                             withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
+        let original = request.content
+        ExtensionTrace.note("push received")
+        let fallback = Self.content(original, room: nil, lines: [])
+        lock.withLock {
+            self.contentHandler = contentHandler
+            self.fallback = fallback
+        }
+        guard let pointer = NotificationWire.pointer(original.userInfo) else {
+            ExtensionTrace.note("no pointer")
+            deliver(fallback)
+            return
+        }
+        let deadline = Date().addingTimeInterval(Self.budget)
+        Task {
+            let outcome = await NotificationEngine.shared.receive(nonce: pointer.nonce, message: pointer.message, until: deadline)
+            switch outcome {
+            case .appActive:
+                // Hivee is running and shows the message itself, so this one goes again at once.
+                deliver(Self.seen(fallback), removingAfterwards: request.identifier)
+            case .alreadySeen(let room):
+                deliver(Self.seen(Self.content(original, room: room, lines: [])), removingAfterwards: request.identifier)
+            case .nothing(let room):
+                deliver(Self.content(original, room: room, lines: []))
+            case .messages(let messages, let room):
+                deliver(Self.content(original, room: room, lines: messages.map(NotificationWire.preview)))
+            }
+        }
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        ExtensionTrace.note("time expired")
+        if let fallback = lock.withLock({ fallback }) { deliver(fallback) }
+    }
+
+    /// Hands content to iOS once; later calls do nothing. Every push has to show something, so one
+    /// with nothing new is delivered quietly and then removed again; Hivee also removes any left
+    /// over (marked `seen`) when it becomes active.
+    private func deliver(_ content: UNNotificationContent, removingAfterwards identifier: String? = nil) {
+        let handler = lock.withLock {
+            let handler = contentHandler
+            contentHandler = nil
+            return handler
+        }
+        guard let handler else { return }
+        ExtensionTrace.note("delivered: \(identifier != nil ? "seen, removing" : content.interruptionLevel == .passive ? "fallback" : "message")")
+        handler(content)
+        if let identifier {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
+                UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [identifier])
+            }
+        }
+    }
+
+    /// A notification for something already seen: quiet, without a badge, marked for removal.
+    private static func seen(_ content: UNNotificationContent) -> UNNotificationContent {
+        let seen = (content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
+        seen.userInfo[seenKey] = true
+        seen.badge = nil
+        seen.sound = nil
+        seen.interruptionLevel = .passive
+        return seen
+    }
+
+    static let seenKey = "seen"
+
+    /// The room's emoji and name as the title and the newest messages as lines. Without messages
+    /// it reads “New message” and arrives quietly, without a sound or lighting the screen.
+    private static func content(_ original: UNNotificationContent, room: NotificationRoom?,
+                                lines: [String]) -> UNNotificationContent {
+        let content = (original.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
+        content.title = room.map { "\($0.emoji) \($0.name)" } ?? "Hivee"
+        content.subtitle = ""
+        if let room {
+            content.threadIdentifier = room.id.uuidString
+            content.userInfo["roomID"] = room.id.uuidString
+        }
+        if lines.isEmpty {
+            content.body = String(localized: "New message")
+            content.sound = nil
+            content.interruptionLevel = .passive
+        } else {
+            content.body = lines.suffix(4).joined(separator: "\n")
+            content.badge = NSNumber(value: NotificationBadge.add(lines.count))
+            content.sound = .default
+            content.interruptionLevel = .active
+        }
+        return content
+    }
+}

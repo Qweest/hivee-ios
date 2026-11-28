@@ -27,13 +27,15 @@ nonisolated struct EngineStorage {
         }
     }
 
-    func databaseKey() throws -> String {
+    /// The database key. Only the app may create one, for a brand-new database; the notification
+    /// extension passes `create: false`.
+    func databaseKey(create: Bool = true) throws -> String {
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "hivee.messaging.database", kSecAttrAccount as String: "primary"]
         var value: CFTypeRef?
         let status = SecItemCopyMatching((query.merging([kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]) { _, new in new }) as CFDictionary, &value)
         if status == errSecSuccess, let data = value as? Data, let key = String(data: data, encoding: .utf8) { return key }
-        guard status == errSecItemNotFound else { throw EngineFailure.keychain }
+        guard status == errSecItemNotFound, create else { throw EngineFailure.keychain }
         // Never generate a replacement key for existing encrypted databases.
         guard !FileManager.default.fileExists(atPath: prefix.path + "_chat.db"),
               !FileManager.default.fileExists(atPath: prefix.path + "_agent.db") else { throw EngineFailure.keychain }

@@ -1,6 +1,6 @@
 # Notifications
 
-Hivee is being prepared to show a notification when a message arrives while the app is closed. The pieces are built in stages. Two are in place: registering the device, in development builds only, and storing data where the notification part can read it, in every build.
+When a message arrives while Hivee is in the background or closed, the phone shows a notification with the room and the message, the app icon counts unread messages, and tapping a notification opens its room. For now this is switched on in development builds only.
 
 ## Current behavior
 
@@ -10,6 +10,8 @@ Nothing changes: Hivee never asks for notification permission and shows no notif
 
 ### Development builds
 
+#### Turning on
+
 On every launch, once the messaging engine is ready, Hivee asks for permission to show notifications with the system prompt (shown only the first time; the answer stays in Settings after that). Whatever the answer, it then registers the device with Hivee's notification server in the background:
 
 1. The device gets a push address from Apple, and the messaging engine hands it to Hivee's notification server.
@@ -18,7 +20,36 @@ On every launch, once the messaging engine is ready, Hivee asks for permission t
 
 Nothing on screen shows any of this. Registering again on later launches only repeats what the server still needs.
 
-When a message arrives for a registered device while Hivee is closed, the phone shows a notification that reads “Encrypted message or another app event”. That is the server's stand-in text: showing the room and the message needs the notification extension, which isn't built yet. This is why only development builds register.
+#### What a notification shows
+
+A push arrives only for a new message: text, photo, video, file or voice message. Delivery receipts, edits and the other person leaving never send one. The push itself carries nothing readable, so a small part of Hivee wakes up on the phone, fetches the message from the relay, decrypts it and builds the notification:
+
+- **Title:** the room's emoji and name, as on Home, such as “🎰 Emerald Mainframe”.
+- **Text:** the message. A photo, video or voice message without text reads “Photo”, “Video” or “Voice message”, and a file shows its name. When several messages come in one push, the newest few show on separate lines.
+- **Sound** and lighting up the screen, as the system settings allow.
+- Notifications from the same room are grouped together.
+
+This usually takes about a second. If the message can't be read in time (no network, the relay not answering, or an error), the notification still arrives, quietly and without a sound: the room's name with “New message”, or “Hivee” with “New message” when even the room is unknown.
+
+#### The app icon badge
+
+The app icon shows how many messages from other people are unread across all rooms, the same unread messages that Home's bubbles count. Each notification adds its messages to the number while Hivee is in the background. When Hivee becomes active, the number is set again from what the messaging engine knows, and it goes down as unread messages are seen in their rooms.
+
+#### Tapping a notification
+
+Tapping a notification opens its room, whether Hivee was in the background or closed. Home jumps straight to the room's bubble, without gliding, and the room zooms open from it at once. When the tap launches Hivee, the room opens as soon as Home appears from behind the startup cover, without waiting for Home's intro. The room then behaves exactly as if its bubble had been tapped: it opens at the first unread message with the “New” pill, and messages are marked read as they pop into view. If another room was open, the notification's room replaces it; if the same room was open, it stays. Going back zooms into the bubble on Home. With Reduce Motion, the room opens without the zoom, as rooms always do then.
+
+#### While Hivee is open
+
+Notifications don't show while Hivee is on screen, since the room or Home already shows the message. Opening a room removes that room's notifications, and so does coming back to Hivee with the room still open.
+
+A room opened as Hivee comes back from the background waits a moment for its latest messages before showing the list, so a message that arrived meanwhile is there to be marked “New”. A room that was left open on screen when Hivee went to the background shows such a message as if it had just arrived: it pops in, the room scrolls to it if you were at the end, and it is marked read. See [Reading and scrolling](messages.md#reading-and-scrolling).
+
+#### Taking turns with the app
+
+The part that reads messages for notifications and Hivee itself never use the messaging engine at the same time. While Hivee is in the background only to finish sending or downloading a file, a push makes it stop at once so the notification can be read; the transfer continues the next time Hivee is opened. When Hivee is just leaving the screen, the notification waits a few seconds for it.
+
+Sometimes Hivee itself received the message just before going to the background, and there is nothing new left on the relay. If that message is still unread and arrived in the last couple of minutes, the notification shows it as usual. If it was already seen, the system still requires something to be shown, so a quiet notification is delivered and removed again straight away; Hivee also removes any left over when it becomes active.
 
 ### Shared storage
 
@@ -26,17 +57,17 @@ The messaging data and the saved rooms are kept where Hivee's notification part 
 
 ### Privacy
 
-The push carries no message, room or contact: only an encrypted pointer that the device alone can read. Apple sees only that a push went to the device. Hivee's notification server knows the device's push address and when messages arrive for it, but not their content or who they are from. The relay servers learn that a room has notifications on, not which device it belongs to.
+The push carries no message, room or contact: only an encrypted pointer that the device alone can read. Apple sees only that a push went to the device. Hivee's notification server knows the device's push address and when messages arrive for it, but not their content or who they are from. The relay servers learn that a room has notifications on, not which device it belongs to. The message is fetched and decrypted on the phone, and the notification is built there.
 
 ## Known gaps
 
-- The verification push is silent, and iOS only delivers silent pushes to apps on a real device. In the simulator the server's push arrives but never reaches Hivee, so registration stops at its first step.
+- Only development builds ask for permission and register. Release and TestFlight builds show no notifications.
+- The verification push is silent, and iOS only delivers silent pushes to apps on a real device. In the simulator the server's push arrives but never reaches Hivee, and the simulator never runs the part that reads messages, so notifications can only be tried on a device.
 - A verification push that arrives while Hivee is in the background is used the next time Hivee opens; if the app is closed before then, the next launch registers again and the server sends a new one.
 - There is no setting to turn notifications off inside Hivee; the system Settings switch hides them but the device stays registered.
+- A notification shows the message text, on the lock screen too as far as the system's preview setting allows. There is no choice inside Hivee to hide it.
+- A message Hivee had already received and you had seen can, rarely, leave a quiet “New message” in Notification Center until Hivee is next opened, if the system stops the notification part before it removes it.
 
 ## Proposals
 
-These are the next stages, in order:
-
-- **Notification extension.** When a push arrives, a small part of Hivee wakes, fetches and decrypts the message from the relay, and shows it with the room's emoji and name. Tapping it opens the room. Pushes only come for new messages, photos, files and voice messages, never for receipts, edits or reactions. While Hivee is open on screen, no notification shows. When the message can't be fetched in time, the notification shows the room with “New message”, quietly, without a sound. Opening a room clears its notifications.
-- **Shipping it.** Choosing when to ask for permission, whether notifications show the message text or a short line, the app icon badge for unread messages, and a switch to turn notifications off.
+- **Shipping it.** Choosing when to ask for permission, whether notifications show the message text or a short line, and a switch to turn notifications off, then turning it on in Release builds.

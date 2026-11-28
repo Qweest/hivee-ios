@@ -31,6 +31,10 @@ struct RoomNavigation: View {
     @State private var pendingOpenID: UUID?
     /// The room Home glides to before it opens.
     @State private var focusRoomID: UUID?
+    /// Home moves to `focusRoomID` in one step instead of gliding.
+    @State private var focusJumps = false
+    /// A tapped notification's room, waiting for Home to be seen.
+    @State private var showingID: UUID?
     /// The room that zooms open and closed on this visit, decided as it opens, so changing Reduce
     /// Motion during a visit doesn't rebuild the room screen.
     @State private var zoomingRoomID: UUID?
@@ -47,6 +51,8 @@ struct RoomNavigation: View {
 
     /// Lets a new room's bubble emerge from Add, and Home settle on it, before it zooms open.
     private static let openDelay: Duration = .milliseconds(700)
+    /// How long a notification's room waits after Home jumps to it, for the bubble to be laid out.
+    private static let jumpSettle: Duration = .milliseconds(50)
     /// How long a deleted room's bubble waits for its screen to report disappearing before it
     /// shrinks away anyway.
     private static let vanishFallbackDelay: Duration = .seconds(1)
@@ -54,7 +60,7 @@ struct RoomNavigation: View {
     var body: some View {
         NavigationStack(path: $path) {
             HomeView(rooms: rooms, unreadCounts: chatRooms.unreadCounts, transitionNamespace: roomTransition,
-                     transitionRoomID: transitionRoomID, focusRoomID: focusRoomID, addRoom: addRoom, openRoom: open,
+                     transitionRoomID: transitionRoomID, focusRoomID: focusRoomID, focusJumps: focusJumps, addRoom: addRoom, openRoom: open,
                      deleteRoom: deleteFromHome, isRevealed: isHomeRevealed, isEditing: startsEditing)
                 .equatable()
                 .navigationDestination(for: Room.self) { room in
@@ -65,12 +71,34 @@ struct RoomNavigation: View {
         // also sets it together with the push, so its messages count as read from the first frame.
         .onChange(of: path.last?.id, initial: true) { _, id in chatRooms.openRoomID = id }
         .onChange(of: reduceMotion, initial: true) { _, reduces in reducesMotion = reduces }
-        .onChange(of: chatRooms.roomToOpen) { _, id in
+        .onChange(of: chatRooms.roomToOpen, initial: true) { _, id in
             guard let id else { return }
             chatRooms.roomToOpen = nil
             // Already open: stay. Popping and re-pushing the same room leaves a blank screen.
             guard path.last?.id != id else { return }
             pendingOpenID = id
+        }
+        // A tapped notification: no intro to wait for and no glide. Once Home can be seen, it jumps
+        // to the room's bubble and the room zooms open from it straight away.
+        .onChange(of: chatRooms.roomToShow, initial: true) { _, id in
+            guard let id else { return }
+            chatRooms.roomToShow = nil
+            pendingOpenID = nil
+            guard path.last?.id != id else { return }
+            showingID = id
+        }
+        .task(id: OpenRequest(roomID: showingID, isHomeRevealed: isHomeRevealed)) {
+            guard isHomeRevealed, let id = showingID else { return }
+            showingID = nil
+            guard let room = rooms.rooms.first(where: { $0.id == id }) else { return }
+            focusJumps = true
+            focusRoomID = id
+            // One layout pass puts the bubble in place, so the zoom starts from where it is.
+            try? await Task.sleep(for: Self.jumpSettle)
+            focusRoomID = nil
+            focusJumps = false
+            guard path.last?.id != id else { return }
+            push(room)
         }
         .onChange(of: isHomeRevealed, initial: true) { _, revealed in
             if revealed, introEnd == nil { introEnd = .now + HomeIntro.length }
@@ -114,6 +142,7 @@ struct RoomNavigation: View {
         let chat = ChatRoomView(room: room, state: chatRooms.state(for: room.id),
                                 messages: chatRooms.messages(for: room.id),
                                 newMessageCount: chatRooms.newMessageCount(for: room.id),
+                                isOutdated: chatRooms.isOutdated(room.id),
                                 actions: messageActions(room.id),
                                 prepareInvite: { await prepareInvite(room.id) },
                                 deleteRoom: { delete(room.id) }, updateRoom: updateRoom)

@@ -307,7 +307,8 @@ final class RoomService: ObservableObject {
 
     /// The active profile once the engine is running, waiting briefly through startup or a
     /// return to the foreground.
-    private func readyProfile() async throws -> EngineProfile {
+    /// The active profile once the engine runs, waiting for it up to `engineReadyTimeout`.
+    func readyProfile() async throws -> EngineProfile {
         if case .running(let profile) = runtime.state { return profile }
         let states = runtime.$state.values
         return try await withThrowingTaskGroup(of: EngineProfile.self) { group in

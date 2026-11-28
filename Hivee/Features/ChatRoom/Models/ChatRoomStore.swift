@@ -102,12 +102,24 @@ final class ChatRoomStore: ObservableObject {
     @Published var problem: RoomProblem?
     /// A room to open without a tap, such as one just created from an invite link.
     @Published var roomToOpen: UUID?
+    /// A room to show at once, without Home settling on it first, as when a notification is tapped.
+    @Published var roomToShow: UUID?
     /// Messages of the rooms opened since launch; a room without an entry has not loaded yet.
     @Published private(set) var conversations: [UUID: Conversation] = [:]
     /// Unread messages per room, as Home's bubbles show them. Rooms without any are left out.
     @Published private(set) var unreadCounts: [UUID: Int] = [:]
     /// The room on screen, set by navigation. Its messages count as read as they are seen.
     @Published var openRoomID: UUID?
+    /// Rooms whose messages in memory may be missing some that arrived while the engine was
+    /// suspended. A room opened in that state waits for its reload before showing the list, as on
+    /// a first opening, so what arrived meanwhile is there to be marked “New”.
+    @Published private(set) var outdatedRooms: Set<UUID> = []
+
+    func setOutdated(_ outdated: Bool, for id: UUID) {
+        if outdated { outdatedRooms.insert(id) } else { outdatedRooms.remove(id) }
+    }
+
+    func isOutdated(_ id: UUID) -> Bool { outdatedRooms.contains(id) }
 
     func state(for id: UUID) -> RoomConnectionState {
         states[id] ?? .creatingInvite
