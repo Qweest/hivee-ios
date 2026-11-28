@@ -2,7 +2,9 @@
 import Foundation
 import Security
 
-/// App-private engine storage, independent of room appearance and other apps.
+/// Engine storage in the container shared with the notification extension, independent of room
+/// appearance and other apps. The database key's keychain item lives in the app's own access group,
+/// which the extension lists too, so both can read it.
 nonisolated struct EngineStorage {
     let directory: URL
     let prefix: URL
@@ -11,7 +13,7 @@ nonisolated struct EngineStorage {
     let assets: URL
 
     init() throws {
-        directory = URL.applicationSupportDirectory.appending(path: "MessagingEngine", directoryHint: .isDirectory)
+        directory = SharedContainer.engine
         prefix = directory.appending(path: "chat")
         files = directory.appending(path: "Files", directoryHint: .isDirectory)
         temporary = directory.appending(path: "Temporary", directoryHint: .isDirectory)

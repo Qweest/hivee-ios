@@ -16,6 +16,8 @@ Saving happens without a separate screen. There is no save button, “Saved” i
 
 These depend on saving succeeding and the local data still being available.
 
+Hivee keeps the messaging data and the saved rooms in a storage area on the device that only Hivee and its own notification part can open, so notifications can read a new message and name its room. Builds from before this change kept the same data in Hivee's private storage; the first launch of a newer build moves it over once, in a moment, and everything is where it was. If moving ever fails, Hivee keeps using the old place and tries again on the next launch.
+
 ## What is not saved
 
 - **Home position:** the scroll position is not restored; Home always opens on Add.
