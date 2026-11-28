@@ -129,6 +129,11 @@ struct Conversation: Equatable, Sendable {
     private(set) var newMessageCount = 0
     /// Whether history has loaded once; the first load is what the room opens with, never new.
     private var hasLoaded = false
+    /// Messages deleted here while still being sent. When the engine stores one, it is deleted
+    /// there too instead of coming back.
+    private var cancelledSends: Set<String> = []
+    /// Stored copies of cancelled sends, waiting to be deleted in the engine.
+    private var cancelledItemIDs: [Int64] = []
     /// Stored messages deleted here whose deletion the engine has not confirmed yet. Reloads and
     /// updates leave them out, so a deleted message never comes back while the engine catches up.
     private(set) var deletingItemIDs: Set<Int64> = []
@@ -140,7 +145,7 @@ struct Conversation: Equatable, Sendable {
     /// Replaces the stored part with freshly loaded history. Messages still only on screen (being
     /// sent, or failed before the engine stored them), and any newer than the history, which
     /// arrived while it loaded, stay at the end.
-    mutating func load(_ history: [ChatMessage]) {
+    mutating func load(_ history: [ChatMessage], deleted: Set<Int64> = []) {
         let history = history.filter { !isBeingDeleted($0) }
         let existing = Dictionary(messages.compactMap { m in m.itemID.map { ($0, m) } }, uniquingKeysWith: { a, _ in a })
         let shownNewest = messages.filter { $0.itemID != nil }.map(\.date).max() ?? .distantPast
@@ -162,8 +167,13 @@ struct Conversation: Equatable, Sendable {
         let newest = history.last?.date ?? .distantPast
         messages = stored + messages.filter { message in
             guard let itemID = message.itemID else { return true }
-            return !storedIDs.contains(itemID) && message.date > newest
+            return !storedIDs.contains(itemID) && !deleted.contains(itemID) && message.date > newest
         }
+    }
+
+    /// Messages deleted elsewhere leave the conversation.
+    mutating func removeDeleted(_ itemIDs: Set<Int64>) {
+        messages.removeAll { $0.itemID.map(itemIDs.contains) == true }
     }
 
     /// New messages are added at the end; known ones take the new state in place.
@@ -197,12 +207,20 @@ struct Conversation: Equatable, Sendable {
     /// The engine stored a message written here: it keeps its place and identity. If the stored
     /// copy already arrived separately, that copy goes.
     mutating func resolve(_ id: String, with stored: ChatMessage) {
+        if cancelledSends.remove(id) != nil, let itemID = stored.itemID {
+            // Deleted while sending: it stays gone and is deleted in the engine (`takeCancelledItemIDs`).
+            deletingItemIDs.insert(itemID)
+            cancelledItemIDs.append(itemID)
+            messages.removeAll { $0.itemID == itemID }
+            return
+        }
         messages.removeAll { $0.id != id && $0.itemID == stored.itemID }
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index] = stored.withID(id)
     }
 
     mutating func markFailed(_ id: String) {
+        cancelledSends.remove(id)
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[index].isFailed = true
     }
@@ -226,7 +244,14 @@ struct Conversation: Equatable, Sendable {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return nil }
         let message = messages.remove(at: index)
         if let itemID = message.itemID { deletingItemIDs.insert(itemID) }
+        if message.itemID == nil, !message.isFailed { cancelledSends.insert(message.id) }
         return (message, index)
+    }
+
+    /// Stored copies of sends deleted while sending, for the engine to delete; each is returned once.
+    mutating func takeCancelledItemIDs() -> [Int64] {
+        defer { cancelledItemIDs = [] }
+        return cancelledItemIDs
     }
 
     /// The engine confirmed the deletion: its history no longer has the message.
@@ -240,6 +265,7 @@ struct Conversation: Equatable, Sendable {
         let removed = messages
         messages = []
         deletingItemIDs.formUnion(removed.compactMap(\.itemID))
+        cancelledSends.formUnion(removed.filter { $0.itemID == nil && !$0.isFailed }.map(\.id))
         return removed
     }
 
@@ -251,6 +277,7 @@ struct Conversation: Equatable, Sendable {
     /// The engine refused clearing: the messages return before any that arrived meanwhile.
     mutating func restore(_ removed: [ChatMessage]) {
         deletingItemIDs.subtract(removed.compactMap(\.itemID))
+        cancelledSends.subtract(removed.map(\.id))
         let shown = Set(messages.map(\.id))
         messages = removed.filter { !shown.contains($0.id) } + messages
     }

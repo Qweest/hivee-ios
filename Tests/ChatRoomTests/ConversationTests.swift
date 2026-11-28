@@ -163,4 +163,36 @@ final class ConversationTests: XCTestCase {
                            .stored(itemID: 2, isOutgoing: false, text: "Newer", date: .now, isUnread: true)])
         XCTAssertEqual(conversation.messages.map(\.isUnread), [false, true])
     }
+
+    func testDeletingAMessageWhileItSendsDeletesItOnceStored() {
+        var conversation = Conversation(messages: [stored(1)])
+        let local = ChatMessage.local(text: "oops", date: t0.addingTimeInterval(5))
+        conversation.append(local)
+        conversation.remove(local.id)
+        conversation.resolve(local.id, with: stored(2, outgoing: true, at: 5))
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1], "the stored copy doesn't come back")
+        XCTAssertEqual(conversation.takeCancelledItemIDs(), [2])
+        XCTAssertEqual(conversation.takeCancelledItemIDs(), [], "each is handed over once")
+        conversation.apply([stored(2, outgoing: true, at: 5)])
+        conversation.load([stored(1), stored(2, outgoing: true, at: 5)])
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1], "updates and reloads leave it out until the engine deletes it")
+        conversation.finishDeleting(2)
+        // A send that failed instead just goes.
+        let failing = ChatMessage.local(text: "x")
+        conversation.append(failing)
+        conversation.remove(failing.id)
+        conversation.markFailed(failing.id)
+        XCTAssertEqual(conversation.takeCancelledItemIDs(), [])
+    }
+
+    func testMessagesDeletedElsewhereLeave() {
+        var conversation = Conversation()
+        conversation.load([stored(1), stored(2, at: 2)])
+        conversation.removeDeleted([2])
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1])
+        // A reload whose history still lists a deleted newest message doesn't keep it either.
+        conversation.apply([stored(3, at: 3)])
+        conversation.load([stored(1)], deleted: [3])
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1])
+    }
 }

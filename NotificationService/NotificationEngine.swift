@@ -38,12 +38,19 @@ actor NotificationEngine {
         }
         EngineHandoff.setExtensionBusy(true)
         defer { EngineHandoff.setExtensionBusy(false) }
+        // The app writes `active` before it looks at the busy mark, and this side the other way
+        // round, so one of them always sees the other.
+        guard EngineHandoff.appState != .active else {
+            ExtensionTrace.note("app came back")
+            return .nothing(room: nil)
+        }
         var room: NotificationRoom?
         // Registered first, so a start that fails after opening the store still closes it.
         defer { close() }
         do {
             try open()
             ExtensionTrace.note("engine open")
+            try yieldIfAppIsBack()
             let connectionsReply = try send(NotificationWire.connectionsCommand(nonce: nonce, message: message))
             ExtensionTrace.note("conns reply \(connectionsReply.name): \(ExtensionTrace.shape(connectionsReply.payload))")
             let connections = try NotificationWire.connections(connectionsReply)
@@ -52,18 +59,21 @@ actor NotificationEngine {
             let expected = connections.filter { $0.expected != nil }
             ExtensionTrace.note("connections: \(connections.count), expected: \(expected.count), contact: \(contactID != nil), room: \(room != nil)")
             var pending = Set(expected.compactMap(\.expected?.messageID))
+            var fetchFailed = false
             if let command = NotificationWire.fetchCommand(expected) {
                 let started = Date()
                 let fetchReply = try send(command)
                 ExtensionTrace.note("fetch reply after \(Int(Date().timeIntervalSince(started) * 1000)) ms, \(fetchReply.name): \(ExtensionTrace.shape(fetchReply.payload))")
                 let fetched = try NotificationWire.fetched(fetchReply)
-                for (connection, hasMessage) in zip(expected, fetched) where !hasMessage {
+                for (connection, result) in zip(expected, fetched) where result != .message {
                     if let id = connection.expected?.messageID { pending.remove(id) }
+                    if result == .failed { fetchFailed = true }
                 }
             }
             // The message's content arrives as events; the engine marks each message once it is done with it.
             var messages: [EngineMessage] = []
             while !pending.isEmpty, Date() < deadline {
+                try yieldIfAppIsBack()
                 guard let event = try poll() else { continue }
                 ExtensionTrace.note("event \(event.name)")
                 if let id = NotificationWire.processed(event) { pending.remove(id) }
@@ -75,18 +85,30 @@ actor NotificationEngine {
             logger.info("Push read: \(messages.count, privacy: .public) messages, \(pending.count, privacy: .public) still expected")
             ExtensionTrace.note("messages: \(messages.count), still expected: \(pending.count)")
             if !messages.isEmpty { return .messages(messages, room: room) }
-            guard pending.isEmpty, let contactID else { return .nothing(room: room) }
+            // A relay that failed still holds the message: the notification stays as a fallback.
+            guard pending.isEmpty, !fetchFailed, let contactID, Date() < deadline else { return .nothing(room: room) }
             // The relay had nothing: the app took the message before it suspended. Show it if it is
             // still unread and recent; otherwise it was seen.
             let history = try MessageWire.history(send(MessageWire.historyCommand(contactID: contactID, count: 20)))
             let unread = history.filter { !$0.isOutgoing && $0.isUnread && $0.date > Date().addingTimeInterval(-Self.recentUnread) }
             ExtensionTrace.note("already received; recent unread: \(unread.count)")
             return unread.isEmpty ? .alreadySeen(room: room) : .messages(unread, room: room, isNew: false)
+        } catch AppIsBack.back {
+            // The app has the message now; this notification goes once delivered.
+            ExtensionTrace.note("app came back")
+            return .alreadySeen(room: room)
         } catch {
             logger.error("Push could not be read: \(error.localizedDescription, privacy: .public)")
             ExtensionTrace.note("failed: \(error.localizedDescription)")
             return .nothing(room: room)
         }
+    }
+
+    private enum AppIsBack: Error { case back }
+
+    /// Stops reading once the app wants its engine back, so it never waits long for the database.
+    private func yieldIfAppIsBack() throws {
+        if EngineHandoff.appState == .active { throw AppIsBack.back }
     }
 
     /// Waits for the app's engine to be suspended. An app just leaving the screen or finishing a

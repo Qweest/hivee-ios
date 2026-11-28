@@ -52,6 +52,13 @@ final class AppNotifications {
         }
     }
 
+    /// Notifications showing messages that were deleted, so their text doesn't stay on screen.
+    func removeNotifications(forMessages itemIDs: Set<Int64>) {
+        Self.removeDelivered { content in
+            (content.userInfo[NotificationWire.itemIDsKey] as? [Int64])?.contains(where: itemIDs.contains) == true
+        }
+    }
+
     private static func removeNotifications(of room: UUID) {
         removeDelivered { $0.threadIdentifier == room.uuidString }
     }

@@ -13,6 +13,11 @@ final class ConversationService: ObservableObject {
     private var subscriptions = Set<AnyCancellable>()
     private var unreadRefresh: Task<Void, Never>?
     private var needsUnreadRefresh = false
+    /// Set on each return from the background, after the first read of the counts: the next read
+    /// moves rooms whose unread count went up next to Add, since the notification extension
+    /// received their messages and the app saw no live event for them.
+    private var movesRoomsWithNewMessages = false
+    private var hasReadUnread = false
     private var store: ChatRoomStore { rooms.chatRooms }
 
     /// How many of the latest messages a room shows.
@@ -32,6 +37,7 @@ final class ConversationService: ObservableObject {
                 // Readiness marks startup or a return to the foreground: catch up on rooms already
                 // opened, in case messages arrived while the app was suspended.
                 for id in self.store.conversations.keys { Task { await self.load(id) } }
+                if self.hasReadUnread { self.movesRoomsWithNewMessages = true }
                 self.refreshUnread()
             default: break
             }
@@ -67,7 +73,8 @@ final class ConversationService: ObservableObject {
               let history = try? MessageWire.history(reply) else { return }
         // Failing quietly keeps what the room already shows; the next opening tries again.
         noteTransfers(history)
-        store.updateConversation(id) { $0.load(history.map(Self.chatMessage)) }
+        let deleted = MessageWire.deletedItemIDs(inHistory: reply)
+        store.updateConversation(id) { $0.load(history.map(Self.chatMessage), deleted: deleted) }
         downloadSmallMedia(in: id)
         // Catches hidden items that arrived while nothing was listening, such as during startup.
         let hidden = MessageWire.hiddenUnread(inHistory: reply)
@@ -75,6 +82,10 @@ final class ConversationService: ObservableObject {
     }
 
     private func receive(_ event: EngineReply) {
+        if event.name == "chatItemsDeleted", case .running(let profile) = runtime.state {
+            receiveDeletions(MessageWire.deletions(in: event, userID: profile.userID), userID: profile.userID)
+            return
+        }
         guard MessageWire.messageEvents.contains(event.name), case .running(let profile) = runtime.state else { return }
         let messages = MessageWire.messages(in: event, userID: profile.userID)
         noteTransfers(messages)
@@ -101,6 +112,22 @@ final class ConversationService: ObservableObject {
             refreshUnread()
         }
     }
+
+    /// Messages deleted by the other person (or on another device) leave their room at once. The
+    /// engine keeps one still unread counted, so it is marked read, and its notification goes.
+    private func receiveDeletions(_ deletions: [EngineDeletion], userID: Int64) {
+        guard !deletions.isEmpty else { return }
+        for (contactID, deleted) in Dictionary(grouping: deletions, by: \.contactID) {
+            guard let id = rooms.room(forContact: contactID, userID: userID) else { continue }
+            store.updateConversation(id) { $0.removeDeleted(Set(deleted.map(\.itemID))) }
+        }
+        onMessagesDeleted(Set(deletions.map(\.itemID)))
+        let unread = Dictionary(grouping: deletions.filter(\.wasUnread), by: \.contactID).mapValues { $0.map(\.itemID) }
+        if unread.isEmpty { refreshUnread() } else { markHiddenRead(unread) }
+    }
+
+    /// Set by the app to remove notifications for messages deleted elsewhere.
+    var onMessagesDeleted: (Set<Int64>) -> Void = { _ in }
 
     // MARK: Transfers in progress
 
@@ -157,6 +184,11 @@ final class ConversationService: ObservableObject {
         for (contactID, count) in counts {
             if let id = rooms.room(forContact: contactID, userID: profile.userID) { byRoom[id, default: 0] += count }
         }
+        if movesRoomsWithNewMessages {
+            movesRoomsWithNewMessages = false
+            for (id, count) in byRoom where count > store.unreadCount(for: id) { rooms.rooms.bringToCenter(id) }
+        }
+        hasReadUnread = true
         store.setUnreadCounts(byRoom)
     }
 
@@ -201,6 +233,7 @@ final class ConversationService: ObservableObject {
                 let stored = try MessageWire.sent(try await runtime.command(
                     try MessageWire.sendCommand(contactID: contact.contactID, text: text)))
                 store.updateConversation(id) { $0.resolve(message.id, with: Self.chatMessage(stored)) }
+                deleteCancelledSends(in: id)
             } catch {
                 store.updateConversation(id) { $0.markFailed(message.id) }
             }
@@ -264,6 +297,7 @@ final class ConversationService: ObservableObject {
                     // Any the engine didn't store failed.
                     sent.dropFirst(stored.count).forEach { conversation.markFailed($0.0.id) }
                 }
+                deleteCancelledSends(in: id)
             } catch {
                 store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.0.id) } }
             }
@@ -341,6 +375,7 @@ final class ConversationService: ObservableObject {
                         }
                         sent.dropFirst(stored.count).forEach { conversation.markFailed($0.message.id) }
                     }
+                    deleteCancelledSends(in: id)
                 } catch {
                     store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.message.id) } }
                 }
@@ -408,6 +443,7 @@ final class ConversationService: ObservableObject {
                     }
                     sent.dropFirst(stored.count).forEach { conversation.markFailed($0.message.id) }
                 }
+                deleteCancelledSends(in: id)
             } catch {
                 store.updateConversation(id) { conversation in sent.forEach { conversation.markFailed($0.message.id) } }
             }
@@ -451,6 +487,7 @@ final class ConversationService: ObservableObject {
                     try MessageWire.sendVoiceCommand(contactID: contact.contactID, path: path, duration: voice.duration)))
                 noteTransfers([stored])
                 store.updateConversation(id) { $0.resolve(message.id, with: Self.chatMessage(stored)) }
+                deleteCancelledSends(in: id)
             } catch {
                 store.updateConversation(id) { $0.markFailed(message.id) }
             }
@@ -530,6 +567,20 @@ final class ConversationService: ObservableObject {
 
     /// Optimistic: the message goes at once and comes back if the engine refuses. A failed file
     /// the engine never stored has only this app's copy, which goes with it.
+    /// Messages deleted while they were still being sent are deleted in the engine once it has
+    /// stored them, so they never come back. On this device only, like any deletion here.
+    private func deleteCancelledSends(in id: UUID) {
+        var itemIDs: [Int64] = []
+        store.updateConversation(id) { itemIDs = $0.takeCancelledItemIDs() }
+        guard !itemIDs.isEmpty, let contact = rooms.contact(for: id) else { return }
+        Task {
+            try? MessageWire.validateDeletion(try await runtime.command(
+                MessageWire.deleteCommand(contactID: contact.contactID, itemIDs: itemIDs)))
+            store.updateConversation(id) { conversation in itemIDs.forEach { conversation.finishDeleting($0) } }
+            EngineStorage.removeEmptyFileFolders()
+        }
+    }
+
     private func delete(_ message: ChatMessage, in id: UUID) {
         var removed: (message: ChatMessage, index: Int)?
         store.updateConversation(id) { removed = $0.remove(message.id) }

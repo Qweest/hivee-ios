@@ -283,9 +283,9 @@ Notification token statuses are `NEW`, `REGISTERED` (sent, waiting for the code)
 
 The extension's notification: title `<emoji> <room name>` (or “Hivee”), body the previews of the newest 4 messages on separate lines (the text; otherwise “Voice message”, “Photo”, “Video” or the file name), `threadIdentifier` and `userInfo.roomID` the room's UUID, `badge` the shared total plus the messages shown, default sound, interruption level active. Fallback: “New message”, no sound, passive. A notification for something already seen also has `userInfo.seen` true and no badge, and is removed 0.5 s after delivery.
 
-Timings: 25 s to read a push; up to 16 s waiting for the app's engine to suspend (polled every 200 ms); the app rewrites `active` every 5 s and it counts as stale after 15 s, and marks itself suspended when it is terminated; the extension's busy mark is stale after 35 s and the app waits for it up to 3 s; suspending waits up to 2 s for `chatSuspended`; unread messages up to 2 minutes old count for a late push; a tapped room opens 50 ms after Home jumps to it.
+Timings: 25 s to read a push; up to 16 s waiting for the app's engine to suspend (polled every 200 ms); the app rewrites `active` every 5 s and it counts as stale after 15 s, and marks itself suspended when it is terminated; the extension's busy mark is stale after 35 s, and the app, having written `active` first, waits for it up to 10 s while the extension stops at its next check; suspending waits up to 2 s for `chatSuspended`; unread messages up to 2 minutes old count for a late push; a tapped room opens 50 ms after Home jumps to it.
 
-App Group shared defaults (`group.com.midnightcat.hivee`): `engine.app.state` and `engine.app.date`, `engine.extension.busySince`, `notifications.badge`. Darwin notification `com.midnightcat.hivee.extension-waiting`.
+Notification `userInfo` keys: `roomID` (the room's UUID), `seen` (remove when Hivee becomes active, or 0.5 s after delivery for a push about something already seen), `itemIDs` (the engine item ids shown). App Group shared defaults (`group.com.midnightcat.hivee`): `engine.app.state` and `engine.app.date`, `engine.extension.busySince`, `notifications.badge`. Darwin notification `com.midnightcat.hivee.extension-waiting`.
 
 Development tokens (`apns_dev`) come from simulators and from device builds whose provisioning profile has `aps-environment` `development`; everything else registers as `apns_prod`.
 
@@ -297,6 +297,7 @@ Development tokens (`apns_dev`) come from simulators and from device builds whos
 | `contactConnected` | room becomes ready (never undoes `left`), then catch up |
 | `contactDeletedByContact` | room becomes left |
 | `newChatItems`, `chatItemsStatusesUpdated`, `chatItemUpdated` | messages added or updated, matched by contact id and `user.userId` |
+| `chatItemsDeleted` | each `chatItemDeletions[].deletedChatItem` (`chatInfo.direct.contact.contactId`, `chatItem.meta.itemId`) leaves its room; unread ones (`itemStatus` `rcvNew`) are marked read; notifications listing them are removed |
 | `sndFileCompleteXFTP`, `sndFileError`, `sndFileWarning`, `sndFileRcvCancelled`, `rcvFileAccepted`, `rcvFileStart`, `rcvFileComplete`, `rcvFileError`, `rcvFileWarning`, `rcvFileSndCancelled` | the file's message updated, from `chatItem` or `chatItem_` |
 
 ### File statuses

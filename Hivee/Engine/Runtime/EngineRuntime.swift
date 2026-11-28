@@ -98,10 +98,12 @@ final class EngineRuntime: ObservableObject {
     /// Waits briefly for a notification extension still using the database, then marks the app's
     /// engine active and keeps that mark fresh while it runs.
     private func claimDatabase() async {
-        for _ in 0..<30 where EngineHandoff.extensionBusy {
+        // Claim first: an extension that starts after this backs off, and one already working stops
+        // at its next check and closes the database. Only one stuck in a long relay call keeps it.
+        EngineHandoff.setApp(.active)
+        for _ in 0..<100 where EngineHandoff.extensionBusy {
             try? await Task.sleep(for: .milliseconds(100))
         }
-        EngineHandoff.setApp(.active)
         handoffRefresh?.cancel()
         handoffRefresh = Task {
             while !Task.isCancelled {

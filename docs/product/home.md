@@ -85,7 +85,7 @@ While a room is open, these moves wait. Returning to Home zooms the room back in
 
 The app saves where rooms will be once their waiting moves have played, so if Hivee is closed while a room is open, the rooms with new messages are next to Add when it starts again.
 
-Rooms with messages that arrived while Hivee was closed move when the messaging engine delivers those messages after the next start. A message the other person edits, a delivery status changing or a download finishing does not move a room.
+Rooms with messages that arrived while Hivee was in the background, read by its notifications, move next to Add as Hivee comes back, once it has the new unread counts. Rooms with messages that arrived while Hivee was closed move when the messaging engine delivers those messages after the next start. A message the other person edits, a delivery status changing or a download finishing does not move a room.
 
 ## Rooms from invite links
 

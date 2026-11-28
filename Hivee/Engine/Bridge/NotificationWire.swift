@@ -59,6 +59,16 @@ nonisolated struct PushVerification: Equatable, Sendable {
     let code: String
 }
 
+/// What a relay answered for one connection's expected message.
+nonisolated enum FetchResult: Equatable, Sendable {
+    /// The message is coming, as events.
+    case message
+    /// The queue was empty: this device already received the message.
+    case empty
+    /// The relay or network failed; the message is still waiting there.
+    case failed
+}
+
 /// One connection a message push points at, as the engine decrypts it.
 nonisolated struct PushConnection: Equatable, Sendable {
     /// The contact behind the connection; nil for anything that isn't a one-to-one contact.
@@ -82,11 +92,13 @@ nonisolated struct NotificationRoom: Equatable, Sendable, Decodable {
     let name: String
     let emoji: String
     let contactID: Int64?
+    /// The pending connection the contact grew from, which keeps the same id.
+    var connectionID: Int64? = nil
 
-    private enum Keys: String, CodingKey { case room, connection, id, name, emoji, contactID }
+    private enum Keys: String, CodingKey { case room, connection, id, name, emoji, contactID, connectionID }
 
-    init(id: UUID, name: String, emoji: String, contactID: Int64?) {
-        self.id = id; self.name = name; self.emoji = emoji; self.contactID = contactID
+    init(id: UUID, name: String, emoji: String, contactID: Int64?, connectionID: Int64? = nil) {
+        self.id = id; self.name = name; self.emoji = emoji; self.contactID = contactID; self.connectionID = connectionID
     }
 
     init(from decoder: Decoder) throws {
@@ -95,7 +107,9 @@ nonisolated struct NotificationRoom: Equatable, Sendable, Decodable {
         id = try room.decode(UUID.self, forKey: .id)
         name = try room.decode(String.self, forKey: .name)
         emoji = try room.decode(String.self, forKey: .emoji)
-        contactID = try? record.nestedContainer(keyedBy: Keys.self, forKey: .connection).decodeIfPresent(Int64.self, forKey: .contactID)
+        let connection = try? record.nestedContainer(keyedBy: Keys.self, forKey: .connection)
+        contactID = try? connection?.decodeIfPresent(Int64.self, forKey: .contactID)
+        connectionID = try? connection?.decodeIfPresent(Int64.self, forKey: .connectionID)
     }
 }
 
@@ -120,6 +134,8 @@ nonisolated enum NotificationWire {
     /// room to open on a tap, and a mark on notifications delivered only to be removed again.
     static let roomIDKey = "roomID"
     static let seenKey = "seen"
+    /// The engine ids of the messages a notification shows, so it can go when they are deleted.
+    static let itemIDsKey = "itemIDs"
 
     /// Forgets the token here and on the notification server, which then stops pushing to this device.
     static func deleteCommand(_ token: PushToken) -> String {
@@ -212,13 +228,14 @@ nonisolated enum NotificationWire {
         return requests.isEmpty ? nil : "/_ntf conn messages " + requests.joined(separator: ",")
     }
 
-    /// For each requested connection in order, whether its relay had a message to deliver.
-    static func fetched(_ reply: EngineReply) throws -> [Bool] {
+    /// For each requested connection in order, what its relay answered: `info` with `ntfMsgInfo`
+    /// (a message is coming), `info` without it (the queue was empty), or `error` (it failed).
+    static func fetched(_ reply: EngineReply) throws -> [FetchResult] {
         guard reply.name == "connNtfMessages", let root = try EngineJSON.object(reply.payload),
               let list = root["receivedMsgs"] as? [Any] else { throw EngineFailure.unsupportedResponse }
         return list.map { entry in
-            guard let info = EngineJSON.tagged(entry), info.tag == "info" else { return false }
-            return info.body["ntfMsgInfo"] is Object
+            guard let info = EngineJSON.tagged(entry), info.tag == "info" else { return .failed }
+            return info.body["ntfMsgInfo"] is Object ? .message : .empty
         }
     }
 
@@ -232,7 +249,9 @@ nonisolated enum NotificationWire {
     /// The room a contact belongs to, from the saved rooms file. Broken records are skipped.
     static func room(contactID: Int64, in rooms: Data) -> NotificationRoom? {
         let records = (try? RoomArchiveDecoder.decode(NotificationRoom.self, from: rooms) { $0.id }) ?? []
-        return records.first { $0.contactID == contactID }
+        // The contact keeps its pending connection's id, so a room saved before the app saw the
+        // contact is found by its connection.
+        return records.first { $0.contactID == contactID } ?? records.first { $0.connectionID == contactID }
     }
 
     /// The text a notification shows for a message: its own text, or what kind of message it is.

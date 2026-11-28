@@ -16,11 +16,14 @@ struct HiveeApp: App {
         let rooms = RoomService(runtime: runtime)
         _engine = StateObject(wrappedValue: runtime)
         _rooms = StateObject(wrappedValue: rooms)
-        _conversations = StateObject(wrappedValue: ConversationService(runtime: runtime, rooms: rooms))
+        let conversations = ConversationService(runtime: runtime, rooms: rooms)
+        _conversations = StateObject(wrappedValue: conversations)
         pushRegistration = PushRegistration(runtime: runtime)
         AppDelegate.pushRegistration = pushRegistration
-        notifications = AppNotifications(store: rooms.chatRooms)
+        let notifications = AppNotifications(store: rooms.chatRooms)
+        self.notifications = notifications
         AppDelegate.notifications = notifications
+        conversations.onMessagesDeleted = { notifications.removeNotifications(forMessages: $0) }
     }
     @Environment(\.scenePhase) private var scenePhase
 #endif

@@ -273,4 +273,25 @@ final class MessageWireTests: XCTestCase {
         XCTAssertEqual(sent.file?.path, "F/voice_1.m4a")
         XCTAssertEqual(sent.file?.status, .uploading)
     }
+
+    func testDeletionsElsewhere() {
+        let event = EngineReply(name: "chatItemsDeleted", payload: Data(#"""
+        {"user":{"userId":1},"byUser":false,"timed":false,"chatItemDeletions":[
+          {"deletedChatItem":{"chatInfo":{"_owsf":true,"direct":{"contact":{"contactId":7}}},
+                              "chatItem":{"meta":{"itemId":42,"itemStatus":{"_owsf":true,"rcvNew":{}}}}},
+           "toChatItem":null},
+          {"deletedChatItem":{"chatInfo":{"direct":{"contact":{"contactId":7}}},
+                              "chatItem":{"meta":{"itemId":43,"itemStatus":{"rcvRead":{}}}}}}]}
+        """#.utf8))
+        XCTAssertEqual(MessageWire.deletions(in: event, userID: 1), [
+            EngineDeletion(contactID: 7, itemID: 42, wasUnread: true),
+            EngineDeletion(contactID: 7, itemID: 43, wasUnread: false),
+        ])
+        XCTAssertEqual(MessageWire.deletions(in: event, userID: 2), [])
+        let history = EngineReply(name: "apiChat", payload: Data(#"""
+        {"chat":{"chatItems":[{"meta":{"itemId":1,"itemDeleted":null}},
+                              {"meta":{"itemId":2,"itemDeleted":{"_owsf":true,"deleted":{}}}}]}}
+        """#.utf8))
+        XCTAssertEqual(MessageWire.deletedItemIDs(inHistory: history), [2])
+    }
 }

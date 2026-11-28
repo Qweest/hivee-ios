@@ -93,7 +93,7 @@ final class NotificationWireTests: XCTestCase {
         XCTAssertEqual(try NotificationWire.fetched(reply("connNtfMessages", #"""
         {"receivedMsgs":[{"_owsf":true,"info":{"ntfMsgInfo":{"msgId":"a","msgTs":"t"}}},{"_owsf":true,"info":{}},
                          {"_owsf":true,"error":{"ntfMsgError":{}}},{"info":{"ntfMsgInfo":{"msgId":"b","msgTs":"t"}}}]}
-        """#)), [true, false, false, true])
+        """#)), [.message, .empty, .failed, .message])
         let processed = NotificationWire.processed(reply("ntfMessage", #"""
         {"user":{"userId":1},"connEntity":{"_owsf":true,"rcvDirectMsgConnection":{"contact":{"contactId":7}}},
          "ntfMessage":{"msgId":"bXNn","msgTs_":"2026-11-28T10:00:00Z"}}
@@ -111,8 +111,11 @@ final class NotificationWireTests: XCTestCase {
         """#.utf8)
         XCTAssertEqual(NotificationWire.room(contactID: 7, in: rooms),
                        NotificationRoom(id: UUID(uuidString: "4264D997-1DA5-4053-973F-2889159EC9E3")!,
-                                        name: "Velvet Gateway", emoji: "🌼", contactID: 7))
+                                        name: "Velvet Gateway", emoji: "🌼", contactID: 7, connectionID: 3))
         XCTAssertNil(NotificationWire.room(contactID: 8, in: rooms))
+        // A room saved before the app saw its contact is found by the connection it grew from.
+        let unsaved = Data(#"[{"room":{"id":"4264D997-1DA5-4053-973F-2889159EC9E3","name":"New","emoji":"🐝"},"connection":{"userID":1,"connectionID":9,"stage":"connecting"}}]"#.utf8)
+        XCTAssertEqual(NotificationWire.room(contactID: 9, in: unsaved)?.name, "New")
         XCTAssertNil(NotificationWire.room(contactID: 7, in: Data("nonsense".utf8)))
     }
 

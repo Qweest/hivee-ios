@@ -164,6 +164,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         tap.cancelsTouchesInView = false
         collection.addGestureRecognizer(tap)
         view.addSubview(collection)
+        // Messages wait while Hivee is half-visible or in the background; back in front, the ones in
+        // view pop in and count as read.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.revealSeen() }
+        }
         // Past midnight "Today" becomes "Yesterday"; a new time zone can move messages to another day.
         for name in [Notification.Name.NSCalendarDayChanged, UIApplication.significantTimeChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -502,7 +507,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// behind the bar, so the pop-in shows through it as a hint that there is more below. Rows seen
     /// together pop in one after another, top to bottom.
     private func revealSeen() {
-        guard hasLanded, !waiting.isEmpty else { return }
+        // Nobody can see the room while Hivee is half-visible (app switcher, Control Center) or in
+        // the background finishing a transfer, so nothing pops in or counts as read until it is back.
+        guard hasLanded, !waiting.isEmpty, UIApplication.shared.applicationState == .active else { return }
         let line = collection.contentOffset.y + barHost.view.frame.maxY
         let now = CACurrentMediaTime()
         var seenNow: [ChatMessage] = []

@@ -29,7 +29,7 @@ A push arrives only for a new message: text, photo, video, file or voice message
 - **Sound** and lighting up the screen, as the system settings allow.
 - Notifications from the same room are grouped together.
 
-This usually takes about a second. If the message can't be read in time (no network, the relay not answering, or an error), the notification still arrives, quietly and without a sound: the room's name with “New message”, or “Hivee” with “New message” when even the room is unknown.
+This usually takes about a second. If the message can't be read in time (no network, the relay not answering, or an error), the notification still arrives, quietly and without a sound: the room's name with “New message”, or “Hivee” with “New message” when even the room is unknown. A notification without a room can't open one, and it goes when Hivee is next opened. A notification for a message the other person later deletes is removed, so the text doesn't stay on the lock screen.
 
 ### The app icon badge
 
@@ -47,7 +47,7 @@ A room opened as Hivee comes back from the background waits a moment for its lat
 
 ### Taking turns with the app
 
-The part that reads messages for notifications and Hivee itself never use the messaging engine at the same time. While Hivee is in the background only to finish sending or downloading a file, a push makes it stop at once so the notification can be read; the transfer continues the next time Hivee is opened. When Hivee is just leaving the screen, the notification waits a few seconds for it. When Hivee was closed from the app switcher moments after being opened, the notification can take up to about 15 seconds to arrive, until it is clear that Hivee isn't running. If Hivee is still half-visible after that (the app switcher, Control Center or Notification Center over it), the notification arrives quietly as “New message”, since Hivee has the message but it may not have been seen.
+The part that reads messages for notifications and Hivee itself never use the messaging engine at the same time. While Hivee is in the background only to finish sending or downloading a file, a push makes it stop at once so the notification can be read; the transfer continues the next time Hivee is opened. When Hivee comes back while a notification is being read, the notification stops and lets Hivee have the messages, so opening Hivee never waits long. When Hivee is just leaving the screen, the notification waits a few seconds for it. When Hivee was closed from the app switcher moments after being opened, the notification can take up to about 15 seconds to arrive, until it is clear that Hivee isn't running. If Hivee is still half-visible after that (the app switcher, Control Center or Notification Center over it), the notification arrives quietly as “New message”, since Hivee has the message but it may not have been seen.
 
 Sometimes Hivee itself received the message just before going to the background, and there is nothing new left on the relay. If that message is still unread and arrived in the last couple of minutes, the notification shows it as usual. If it was already seen, the system still requires something to be shown, so a quiet notification is delivered and removed again straight away; Hivee also removes any left over when it becomes active.
 

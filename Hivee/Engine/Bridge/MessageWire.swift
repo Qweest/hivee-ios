@@ -41,6 +41,14 @@ nonisolated struct EngineMedia: Equatable, Sendable {
 }
 
 /// A text, file or media message as far as rooms need it.
+/// A message deleted elsewhere: by the other person, or by this profile on another device.
+nonisolated struct EngineDeletion: Equatable, Sendable {
+    let contactID: Int64
+    let itemID: Int64
+    /// It was still unread here, so the engine keeps counting it until it is marked read.
+    let wasUnread: Bool
+}
+
 nonisolated struct EngineMessage: Equatable, Sendable {
     let itemID: Int64
     /// The contact the message belongs to; known for event items, nil in a conversation's history.
@@ -152,6 +160,33 @@ nonisolated enum MessageWire {
         guard reply.name == "apiChat", let chat = try EngineJSON.object(reply.payload)?["chat"] as? Object,
               let items = chat["chatItems"] as? [Object] else { throw EngineFailure.unsupportedResponse }
         return items.compactMap { message($0, contactID: nil) }
+    }
+
+    /// Items the history still lists although they were deleted: the engine marks a message the
+    /// other person deletes rather than removing it, and the rooms don't show it.
+    static func deletedItemIDs(inHistory reply: EngineReply) -> Set<Int64> {
+        guard reply.name == "apiChat", let chat = try? EngineJSON.object(reply.payload)?["chat"] as? Object,
+              let items = chat["chatItems"] as? [Object] else { return [] }
+        return Set(items.compactMap { item in
+            guard let meta = item["meta"] as? Object, let id = meta["itemId"] as? Int64,
+                  let deleted = meta["itemDeleted"], !(deleted is NSNull) else { return nil }
+            return id
+        })
+    }
+
+    /// Messages deleted elsewhere, from a `chatItemsDeleted` event for the given profile.
+    static func deletions(in event: EngineReply, userID: Int64) -> [EngineDeletion] {
+        guard event.name == "chatItemsDeleted", let root = try? EngineJSON.object(event.payload),
+              (root["user"] as? Object)?["userId"] as? Int64 == userID,
+              let list = root["chatItemDeletions"] as? [Object] else { return [] }
+        return list.compactMap { deletion in
+            guard let wrapper = deletion["deletedChatItem"] as? Object, let item = wrapper["chatItem"] as? Object,
+                  let meta = item["meta"] as? Object, let itemID = meta["itemId"] as? Int64,
+                  let contact = EngineJSON.tagged(wrapper["chatInfo"]).flatMap({ $0.tag == "direct" ? $0.body["contact"] as? Object : nil }),
+                  let contactID = contact["contactId"] as? Int64 else { return nil }
+            return EngineDeletion(contactID: contactID, itemID: itemID,
+                                  wasUnread: EngineJSON.tagged(meta["itemStatus"])?.tag == "rcvNew")
+        }
     }
 
     /// Received items the rooms do not show, still unread, in the conversation's history.

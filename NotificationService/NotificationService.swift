@@ -37,7 +37,8 @@ nonisolated final class NotificationService: UNNotificationServiceExtension, @un
             case .nothing(let room):
                 deliver(Self.content(original, room: room, lines: []))
             case .messages(let messages, let room, let isNew):
-                deliver(Self.content(original, room: room, lines: messages.map(NotificationWire.preview), countsOnBadge: isNew))
+                deliver(Self.content(original, room: room, lines: messages.map(NotificationWire.preview),
+                                     itemIDs: messages.map(\.itemID), countsOnBadge: isNew))
             }
         }
     }
@@ -80,14 +81,18 @@ nonisolated final class NotificationService: UNNotificationServiceExtension, @un
     /// The room's emoji and name as the title and the newest messages as lines. Without messages
     /// it reads “New message” and arrives quietly, without a sound or lighting the screen.
     private static func content(_ original: UNNotificationContent, room: NotificationRoom?,
-                                lines: [String], countsOnBadge: Bool = true) -> UNNotificationContent {
+                                lines: [String], itemIDs: [Int64] = [], countsOnBadge: Bool = true) -> UNNotificationContent {
         let content = (original.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
         content.title = room.map { "\($0.emoji) \($0.name)" } ?? "Hivee"
         content.subtitle = ""
         if let room {
             content.threadIdentifier = room.id.uuidString
             content.userInfo[NotificationWire.roomIDKey] = room.id.uuidString
+        } else {
+            // Nothing to open and no room to clear it with: Hivee removes it when it next becomes active.
+            content.userInfo[NotificationWire.seenKey] = true
         }
+        if !itemIDs.isEmpty { content.userInfo[NotificationWire.itemIDsKey] = itemIDs }
         if lines.isEmpty {
             content.body = String(localized: "New message")
             content.sound = nil

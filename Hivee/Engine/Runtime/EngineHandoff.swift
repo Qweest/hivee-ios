@@ -4,7 +4,8 @@ import Foundation
 /// How the app and its notification extension take turns with the engine's database: two engines
 /// working on it at once could both receive the same messages. Each side writes what it is doing to
 /// the App Group's shared defaults; the extension only opens the database while the app's engine is
-/// suspended, and the app waits for the extension to finish before activating its own.
+/// suspended and stops when the app marks itself active, and the app marks itself active first,
+/// then waits for the extension to let go (up to 10 s) before activating its own.
 nonisolated enum EngineHandoff {
     enum AppState: String { case active, suspending, suspended }
 
