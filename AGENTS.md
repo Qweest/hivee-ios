@@ -4,7 +4,6 @@ Hivee is a standalone iOS app (iOS 27+) on the SimpleX engine, unchanged except 
 
 ## Workflow
 
-- Commit directly on `main`, never on separate branches, and only when asked.
 - Run `swift test --scratch-path /tmp/hivee-ui-tests` and build Debug and Release for an ARM64 simulator (`ARCHS=arm64`).
 - Report what was checked on a device or simulator separately from tests and builds. Put that report (devices, what was seen or measured, what wasn't checked) in the commit message, not in the repo.
 - After finishing a feature or fix, leave the final build of the real app (not a temporary demo build) installed and running on the booted simulators, so it can be tried straight away.
