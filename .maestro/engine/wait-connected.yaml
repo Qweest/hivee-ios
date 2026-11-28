@@ -1,0 +1,9 @@
+# The room's creator sees the composer once the other side has joined.
+appId: com.midnightcat.hivee
+---
+- runFlow: dismiss-prompts.yaml
+- extendedWaitUntil:
+    visible:
+      id: composer-field
+    timeout: 120000
+- waitForAnimationToEnd

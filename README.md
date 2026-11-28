@@ -74,6 +74,21 @@ scripts/ui-tests.sh
 
 `SIMULATOR=<name or UDID>` picks another simulator, and a path runs one flow, for example `scripts/ui-tests.sh .maestro/chat.yaml`. A failing step leaves a screenshot and logs in `~/.maestro/tests`.
 
+### Engine test
+
+`scripts/engine-tests.sh` checks the real engine end to end on two simulators of its own, "Hivee Engine Test A" and "B", which it creates on first use. Each run reinstalls the app on both, so every run starts with new profiles and no other simulator's data is touched.
+
+1. A creates a room.
+2. The script reads the invite link from the QR code on A's screen.
+3. B opens the link and joins.
+4. A message goes from A to B, and a reply comes back.
+
+It needs the network, uses SimpleX's public servers and takes about four minutes. Test devices decline notification permission, so they never register with Hivee's notification server. `KEEP=1` leaves both simulators running afterwards.
+
+```bash
+scripts/engine-tests.sh
+```
+
 Tests and previews don't cover how the app looks and feels on real devices. UI changes are checked on simulators and devices of several sizes, and haptics only on a physical device.
 
 ## Project structure
@@ -87,8 +102,8 @@ Hivee/
 NotificationService/   notification extension, sharing engine code with the app
 Tests/                 Swift package tests (see Package.swift)
 Config/                Info.plists and entitlements
-.maestro/              UI test flows (Maestro)
-scripts/               engine setup, UI test runner, emoji catalog generator
+.maestro/              UI test flows (Maestro); engine/ holds the two-simulator test
+scripts/               engine setup, UI and engine test runners, emoji catalog generator
 ci_scripts/            Xcode Cloud setup for releases
 docs/                  product specs and reference values
 Libraries/             engine libraries installed by setup-engine.sh (not in git)

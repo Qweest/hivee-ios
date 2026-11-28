@@ -1,0 +1,11 @@
+# Sends ${MESSAGE} from the open room.
+appId: com.midnightcat.hivee
+---
+- runFlow: dismiss-prompts.yaml
+- tapOn:
+    id: composer-field
+- inputText: ${MESSAGE}
+- waitForAnimationToEnd
+- tapOn:
+    id: send-button
+- assertVisible: ${MESSAGE}

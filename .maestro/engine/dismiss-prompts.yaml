@@ -1,0 +1,9 @@
+# A fresh install asks for notification permission once the engine starts, whenever that is.
+# Test devices decline, so test runs never register with Hivee's notification server.
+appId: com.midnightcat.hivee
+---
+- runFlow:
+    when:
+      visible: "Don’t Allow"
+    commands:
+      - tapOn: "Don’t Allow"

@@ -1,0 +1,13 @@
+# Starts the real app on a freshly installed simulator and waits for the engine to be ready.
+appId: com.midnightcat.hivee
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: add-room
+    timeout: 120000
+- extendedWaitUntil:
+    visible: "Don’t Allow"
+    timeout: 60000
+    optional: true
+- runFlow: dismiss-prompts.yaml
