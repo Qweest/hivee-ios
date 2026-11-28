@@ -11,8 +11,8 @@ final class ProtectedArchive {
     private var canOverwrite = true
     private let writes = DispatchQueue(label: "Hivee.ProtectedArchive", qos: .utility)
 
-    init(name: String) {
-        url = SharedContainer.rooms.appending(path: "\(name).json")
+    init(url: URL) {
+        self.url = url
         // Existing installs: exclude the folder now, even if nothing is saved this launch.
         let folder = url.deletingLastPathComponent()
         writes.async { Self.excludeFromBackup(folder) }

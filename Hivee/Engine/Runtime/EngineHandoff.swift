@@ -9,13 +9,14 @@ nonisolated enum EngineHandoff {
     enum AppState: String { case active, suspending, suspended }
 
     /// The app rewrites `active` this often while its engine runs, so a state left behind by an app
-    /// that was killed while active goes stale instead of locking the extension out for good.
-    static let appRefresh: Duration = .seconds(20)
-    private static let appStaleAfter: TimeInterval = 60
+    /// that was killed while active (swiped away right after opening) goes stale within seconds
+    /// instead of locking the extension out.
+    static let appRefresh: Duration = .seconds(5)
+    static let appStaleAfter: TimeInterval = 15
     /// The extension has about 30 seconds per push; a busy mark older than that was left by one that died.
     private static let extensionStaleAfter: TimeInterval = 35
 
-    private static let defaults = UserDefaults(suiteName: SharedContainer.groupIdentifier)
+    private static var defaults: UserDefaults? { SharedContainer.defaults }
     private static let appStateKey = "engine.app.state"
     private static let appDateKey = "engine.app.date"
     private static let extensionDateKey = "engine.extension.busySince"

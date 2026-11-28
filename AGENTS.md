@@ -51,8 +51,8 @@ Writing a spec in `docs/product`:
 
 ## Engine
 
-- EngineRuntime owns the lifecycle and the one engine receiver; services subscribe to its events. Never start a second controller in the app. The notification extension runs its own only while the app's engine is suspended, through EngineHandoff, and never creates a database key or profile.
-- All blocking engine calls run on EngineWorker.
+- EngineRuntime owns the lifecycle and the one engine receiver; services subscribe to its events. Never start a second controller in the app. The notification extension runs its own only while the app's engine is suspended, through EngineHandoff, with its blocking engine calls on its own NotificationEngine actor, and never creates a database key or profile.
+- All blocking engine calls in the app run on EngineWorker.
 - Keep the pinned library checksums: the downloaded archive's and the patched libraries'. Change the prebuilt libraries only through `scripts/setup-prebuilt-libraries.py`. Never log payloads or keys.
 - A random nickname is created only when no saved profile exists.
 - Never register the SimpleX URL scheme or claim its universal-link domains.

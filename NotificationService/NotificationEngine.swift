@@ -9,14 +9,14 @@ actor NotificationEngine {
     static let shared = NotificationEngine()
 
     enum Outcome {
-        /// The app's engine is running and already has the message.
-        case appActive
-        /// Messages that arrived, with their room when it is known.
-        case messages([EngineMessage], room: NotificationRoom?)
-        /// The relay had nothing new: the app received the message before it suspended, and
-        /// nothing from the last couple of minutes is still unread.
+        /// Messages that arrived, with their room when it is known. `isNew` is false for unread
+        /// messages the app received before it suspended, which its badge count already includes.
+        case messages([EngineMessage], room: NotificationRoom?, isNew: Bool = true)
+        /// The app received the message before it suspended, and nothing from the last couple of
+        /// minutes is still unread.
         case alreadySeen(room: NotificationRoom?)
-        /// Nothing could be read (an error or out of time); the room, if the push named one.
+        /// Nothing could be read (an error, out of time, or the app's engine still running, which
+        /// it does while Hivee is half-visible); the room, if the push named one.
         case nothing(room: NotificationRoom?)
     }
 
@@ -25,29 +25,32 @@ actor NotificationEngine {
 
     private var controller: hivee_chat_ctrl?
     private var storeOpen = false
+    /// Set once `/_start` has succeeded; until then every push retries the whole start.
+    private var started = false
     private var userID: Int64?
     private let logger = Logger(subsystem: "Hivee", category: "NotificationExtension")
 
     func receive(nonce: String, message: String, until deadline: Date) async -> Outcome {
         guard await appIsSuspended(until: deadline) else {
+            // Hidden by the app if it is on screen; kept if it is only half-visible.
             ExtensionTrace.note("app active")
-            return .appActive
+            return .nothing(room: nil)
         }
         EngineHandoff.setExtensionBusy(true)
         defer { EngineHandoff.setExtensionBusy(false) }
         var room: NotificationRoom?
+        // Registered first, so a start that fails after opening the store still closes it.
+        defer { close() }
         do {
             try open()
             ExtensionTrace.note("engine open")
-            defer { close() }
             let connectionsReply = try send(NotificationWire.connectionsCommand(nonce: nonce, message: message))
             ExtensionTrace.note("conns reply \(connectionsReply.name): \(ExtensionTrace.shape(connectionsReply.payload))")
             let connections = try NotificationWire.connections(connectionsReply)
             let contactID = connections.lazy.compactMap(\.contactID).first
             room = contactID.flatMap(Self.room)
-            ExtensionTrace.note("contact found: \(contactID != nil), rooms file readable: \((try? Data(contentsOf: SharedContainer.rooms.appending(path: "rooms.json"))) != nil)")
-            ExtensionTrace.note("connections: \(connections.count), expected: \(connections.filter { $0.expected != nil }.count), room: \(room != nil)")
             let expected = connections.filter { $0.expected != nil }
+            ExtensionTrace.note("connections: \(connections.count), expected: \(expected.count), contact: \(contactID != nil), room: \(room != nil)")
             var pending = Set(expected.compactMap(\.expected?.messageID))
             if let command = NotificationWire.fetchCommand(expected) {
                 let started = Date()
@@ -63,7 +66,7 @@ actor NotificationEngine {
             while !pending.isEmpty, Date() < deadline {
                 guard let event = try poll() else { continue }
                 ExtensionTrace.note("event \(event.name)")
-                if let processed = NotificationWire.processed(event) { pending.remove(processed.messageID) }
+                if let id = NotificationWire.processed(event) { pending.remove(id) }
                 if let userID {
                     messages += MessageWire.messages(in: event, userID: userID)
                         .filter { !$0.isOutgoing && (contactID == nil || $0.contactID == contactID) }
@@ -78,7 +81,7 @@ actor NotificationEngine {
             let history = try MessageWire.history(send(MessageWire.historyCommand(contactID: contactID, count: 20)))
             let unread = history.filter { !$0.isOutgoing && $0.isUnread && $0.date > Date().addingTimeInterval(-Self.recentUnread) }
             ExtensionTrace.note("already received; recent unread: \(unread.count)")
-            return unread.isEmpty ? .alreadySeen(room: room) : .messages(unread, room: room)
+            return unread.isEmpty ? .alreadySeen(room: room) : .messages(unread, room: room, isNew: false)
         } catch {
             logger.error("Push could not be read: \(error.localizedDescription, privacy: .public)")
             ExtensionTrace.note("failed: \(error.localizedDescription)")
@@ -86,11 +89,12 @@ actor NotificationEngine {
         }
     }
 
-    /// Waits for the app's engine to be suspended. An app just leaving the screen, half-visible in
-    /// the app switcher or Control Center, or finishing a transfer, suspends within seconds; one
-    /// still active after that is on screen and shows the message itself.
+    /// Waits for the app's engine to be suspended. An app just leaving the screen or finishing a
+    /// transfer suspends within seconds, and the `active` of one killed meanwhile goes stale; one
+    /// still active after that is on screen or half-visible.
     private func appIsSuspended(until deadline: Date) async -> Bool {
-        let limit = min(deadline, Date().addingTimeInterval(8))
+        // Long enough for an `active` left by a killed app to go stale.
+        let limit = min(deadline, Date().addingTimeInterval(EngineHandoff.appStaleAfter + 1))
         var asked = false
         while true {
             switch EngineHandoff.appState {
@@ -108,9 +112,9 @@ actor NotificationEngine {
     }
 
     private func open() throws {
-        if controller == nil {
+        let storage = controller == nil || !started ? try EngineStorage() : nil
+        if controller == nil, let storage {
             hivee_haskell_init_extension()
-            let storage = try EngineStorage()
             var path = Array(storage.prefix.path.utf8CString)
             var key = Array(try storage.databaseKey(create: false).utf8CString)
             var confirmation = Array("yesUp".utf8CString)
@@ -118,27 +122,31 @@ actor NotificationEngine {
             try EngineWire.validateMigration(consume(result))
             guard controller != nil else { throw EngineFailure.initialization }
             storeOpen = true
-            _ = try send(EngineWire.filePathsCommand(files: storage.files.path, temporary: storage.temporary.path, assets: storage.assets.path))
-            // Only the app creates a profile.
-            guard let profile = try send("/u").activeProfile() else { throw EngineFailure.unavailable }
-            userID = profile.userID
-            let reply = try send(NotificationWire.extensionStartCommand)
-            guard ["chatStarted", "chatRunning"].contains(reply.name) else { throw EngineFailure.unsupportedResponse }
         } else if !storeOpen {
             try checkStoreResult(chat_reopen_store(controller))
             storeOpen = true
-            _ = try send(NotificationWire.extensionActivateCommand)
+            if started { _ = try send(NotificationWire.extensionActivateCommand) }
         }
+        guard !started, let storage else { return }
+        _ = try send(EngineWire.filePathsCommand(files: storage.files.path, temporary: storage.temporary.path, assets: storage.assets.path))
+        // Only the app creates a profile.
+        guard let profile = try send("/u").activeProfile() else { throw EngineFailure.unavailable }
+        userID = profile.userID
+        let reply = try send(NotificationWire.extensionStartCommand)
+        guard ["chatStarted", "chatRunning"].contains(reply.name) else { throw EngineFailure.unsupportedResponse }
+        started = true
     }
 
     /// Suspends the engine, giving it a second to acknowledge what it received, then closes the store
     /// so the app can open it.
     private func close() {
         guard let controller, storeOpen else { return }
-        _ = try? send("/_app suspend 1")
-        let limit = Date().addingTimeInterval(2)
-        while Date() < limit {
-            if let event = try? poll(), event.name == "chatSuspended" { break }
+        if started {
+            _ = try? send("/_app suspend 1")
+            let limit = Date().addingTimeInterval(2)
+            while Date() < limit {
+                if let event = try? poll(), event.name == "chatSuspended" { break }
+            }
         }
         _ = try? checkStoreResult(chat_close_store(controller))
         storeOpen = false
@@ -168,7 +176,7 @@ actor NotificationEngine {
     }
 
     private static func room(contactID: Int64) -> NotificationRoom? {
-        guard let data = try? Data(contentsOf: SharedContainer.rooms.appending(path: "rooms.json")) else { return nil }
+        guard let data = try? Data(contentsOf: SharedContainer.savedRooms) else { return nil }
         return NotificationWire.room(contactID: contactID, in: data)
     }
 }

@@ -28,9 +28,6 @@ final class NotificationWireTests: XCTestCase {
         XCTAssertEqual(try NotificationWire.status(reply("ntfTokenStatus", #"{"status":"INVALID,TOPIC"}"#)), .invalid(reason: "TOPIC"))
         XCTAssertThrowsError(try NotificationWire.status(reply("ntfTokenStatus", #"{"status":"SOMETHING"}"#)))
         XCTAssertThrowsError(try NotificationWire.status(reply("cmdOk", "{}")))
-        XCTAssertTrue(NotificationTokenStatus.confirmed.isWorking)
-        XCTAssertFalse(NotificationTokenStatus.expired.isWorking)
-        XCTAssertFalse(NotificationTokenStatus.invalid(reason: "BAD").isWorking)
     }
 
     func testSavedToken() throws {
@@ -39,6 +36,10 @@ final class NotificationWireTests: XCTestCase {
          "ntfServer":"ntf://abc=@smp.example.space:5225"}
         """#))
         XCTAssertEqual(saved.status, .active)
+        XCTAssertEqual(saved.token, PushToken(environment: .development, hex: "abcd"))
+        XCTAssertEqual(NotificationWire.deleteCommand(saved.token!), "/_ntf delete apns_dev abcd")
+        XCTAssertNoThrow(try NotificationWire.validateOK(reply("cmdOk", "{}")))
+        XCTAssertNil(try NotificationWire.token(reply("ntfToken", #"{"token":{"pushProvider":"apns_null","token":"test"},"status":"NEW","ntfServer":"s"}"#)).token)
         XCTAssertEqual(NotificationWire.host(saved.server), "smp.example.space:5225")
         XCTAssertEqual(NotificationWire.host("ntf://k=@ntf3.simplex.im,abc.onion"), "ntf3.simplex.im")
         XCTAssertThrowsError(try NotificationWire.token(reply("ntfToken", #"{"status":"ACTIVE"}"#)))
@@ -51,8 +52,8 @@ final class NotificationWireTests: XCTestCase {
         XCTAssertNil(NotificationWire.verification(["notificationData": ["checkMessages": true]]))
         XCTAssertNil(NotificationWire.verification(["notificationData": ["nonce": "a b", "verification": "c"]]))
         XCTAssertNil(NotificationWire.verification(["aps": ["alert": "hi"]]))
-        XCTAssertNoThrow(try NotificationWire.validateVerification(reply("cmdOk", "{}")))
-        XCTAssertThrowsError(try NotificationWire.validateVerification(reply("chatCmdError", "{}")))
+        XCTAssertNoThrow(try NotificationWire.validateOK(reply("cmdOk", "{}")))
+        XCTAssertThrowsError(try NotificationWire.validateOK(reply("chatCmdError", "{}")))
     }
 
     // MARK: Message pushes
@@ -97,7 +98,7 @@ final class NotificationWireTests: XCTestCase {
         {"user":{"userId":1},"connEntity":{"_owsf":true,"rcvDirectMsgConnection":{"contact":{"contactId":7}}},
          "ntfMessage":{"msgId":"bXNn","msgTs_":"2026-11-28T10:00:00Z"}}
         """#))
-        XCTAssertEqual(processed, ProcessedMessage(contactID: 7, messageID: "bXNn"))
+        XCTAssertEqual(processed, "bXNn")
         XCTAssertNil(NotificationWire.processed(reply("newChatItems", "{}")))
     }
 

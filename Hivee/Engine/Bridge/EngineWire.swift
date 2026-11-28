@@ -37,6 +37,24 @@ nonisolated enum EngineFailure: Error, LocalizedError, Equatable {
     }
 }
 
+/// How the engine writes JSON, shared by the wires.
+nonisolated enum EngineJSON {
+    typealias Object = [String: Any]
+
+    static func object(_ data: Data) throws -> Object? {
+        try JSONSerialization.jsonObject(with: data) as? Object
+    }
+
+    /// A sum type as the engine writes it: a key naming the case next to the engine's `_owsf`
+    /// marker, or a `type` field.
+    static func tagged(_ value: Any?) -> (tag: String, body: Object)? {
+        guard let object = value as? Object else { return nil }
+        if let type = object["type"] as? String { return (type, object) }
+        guard let tag = object.keys.first(where: { $0 != "_owsf" }) else { return nil }
+        return (tag, object[tag] as? Object ?? [:])
+    }
+}
+
 nonisolated enum EngineWire {
     static func decode(_ data: Data) throws -> EngineReply {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {

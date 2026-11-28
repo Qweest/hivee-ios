@@ -17,6 +17,11 @@ nonisolated struct PushToken: Equatable, Sendable {
         hex = deviceToken.map { String(format: "%02x", $0) }.joined()
     }
 
+    init(environment: PushEnvironment, hex: String) {
+        self.environment = environment
+        self.hex = hex
+    }
+
     var wire: String { "\(environment.rawValue) \(hex)" }
 }
 
@@ -46,13 +51,6 @@ nonisolated enum NotificationTokenStatus: Equatable, Sendable {
         }
     }
 
-    /// A token the server may still push to.
-    var isWorking: Bool {
-        switch self {
-        case .new, .registered, .confirmed, .active: true
-        case .expired, .invalid: false
-        }
-    }
 }
 
 /// The code the notification server pushes once to prove this device receives its pushes.
@@ -76,12 +74,6 @@ nonisolated struct PushConnection: Equatable, Sendable {
         let messageID: String
         let timestamp: String
     }
-}
-
-/// The engine's signal that it finished processing one message of a connection.
-nonisolated struct ProcessedMessage: Equatable, Sendable {
-    let contactID: Int64?
-    let messageID: String
 }
 
 /// A saved room as far as a notification needs it.
@@ -110,7 +102,7 @@ nonisolated struct NotificationRoom: Equatable, Sendable, Decodable {
 /// Commands and replies for registering this device with the notification server, and for the
 /// notification extension reading the message a push points at.
 nonisolated enum NotificationWire {
-    private typealias Object = [String: Any]
+    private typealias Object = EngineJSON.Object
 
     /// Registers (or re-registers) the token for instant notifications. The engine keeps the
     /// token and its status, and repeats only what the server still needs.
@@ -124,26 +116,45 @@ nonisolated enum NotificationWire {
 
     static let tokenCommand = "/_ntf get"
 
+    /// Keys the notification extension writes into a notification's `userInfo` for the app: the
+    /// room to open on a tap, and a mark on notifications delivered only to be removed again.
+    static let roomIDKey = "roomID"
+    static let seenKey = "seen"
+
+    /// Forgets the token here and on the notification server, which then stops pushing to this device.
+    static func deleteCommand(_ token: PushToken) -> String {
+        "/_ntf delete \(token.wire)"
+    }
+
+
     /// The status returned by registering.
     static func status(_ reply: EngineReply) throws -> NotificationTokenStatus {
-        guard reply.name == "ntfTokenStatus", let root = try object(reply.payload),
+        guard reply.name == "ntfTokenStatus", let root = try EngineJSON.object(reply.payload),
               let wire = root["status"] as? String, let status = NotificationTokenStatus(wire: wire) else {
             throw EngineFailure.unsupportedResponse
         }
         return status
     }
 
-    /// The saved token's status and the notification server it is registered with.
-    static func token(_ reply: EngineReply) throws -> (status: NotificationTokenStatus, server: String) {
-        guard reply.name == "ntfToken", let root = try object(reply.payload),
+    /// The saved token, its status and the notification server it is registered with. The token
+    /// is written as `{"pushProvider":"apns_dev","token":"<hex>"}`.
+    static func token(_ reply: EngineReply) throws -> (token: PushToken?, status: NotificationTokenStatus, server: String) {
+        guard reply.name == "ntfToken", let root = try EngineJSON.object(reply.payload),
               let wire = root["status"] as? String, let status = NotificationTokenStatus(wire: wire),
               let server = root["ntfServer"] as? String else {
             throw EngineFailure.unsupportedResponse
         }
-        return (status, server)
+        var token: PushToken?
+        if let saved = root["token"] as? Object, let provider = saved["pushProvider"] as? String,
+           let environment = PushEnvironment(rawValue: provider), let hex = saved["token"] as? String,
+           !hex.isEmpty, hex.allSatisfy(\.isHexDigit) {
+            token = PushToken(environment: environment, hex: hex.lowercased())
+        }
+        return (token, status, server)
     }
 
-    static func validateVerification(_ reply: EngineReply) throws {
+    /// The plain acknowledgement of verifying or deleting a token.
+    static func validateOK(_ reply: EngineReply) throws {
         guard reply.name == "cmdOk" else { throw EngineFailure.unsupportedResponse }
     }
 
@@ -178,7 +189,7 @@ nonisolated enum NotificationWire {
 
     /// The connections the push points at.
     static func connections(_ reply: EngineReply) throws -> [PushConnection] {
-        guard reply.name == "ntfConns", let root = try object(reply.payload),
+        guard reply.name == "ntfConns", let root = try EngineJSON.object(reply.payload),
               let list = root["ntfConns"] as? [Object] else { throw EngineFailure.unsupportedResponse }
         return list.compactMap { entry in
             guard let connection = entry["agentConnId"] as? String, isWord(connection),
@@ -203,19 +214,19 @@ nonisolated enum NotificationWire {
 
     /// For each requested connection in order, whether its relay had a message to deliver.
     static func fetched(_ reply: EngineReply) throws -> [Bool] {
-        guard reply.name == "connNtfMessages", let root = try object(reply.payload),
+        guard reply.name == "connNtfMessages", let root = try EngineJSON.object(reply.payload),
               let list = root["receivedMsgs"] as? [Any] else { throw EngineFailure.unsupportedResponse }
         return list.map { entry in
-            guard let info = tagged(entry), info.tag == "info" else { return false }
+            guard let info = EngineJSON.tagged(entry), info.tag == "info" else { return false }
             return info.body["ntfMsgInfo"] is Object
         }
     }
 
-    /// The engine finished a connection's message, from its `ntfMessage` event.
-    static func processed(_ event: EngineReply) -> ProcessedMessage? {
-        guard event.name == "ntfMessage", let root = try? object(event.payload),
-              let message = root["ntfMessage"] as? Object, let id = message["msgId"] as? String else { return nil }
-        return ProcessedMessage(contactID: contactID(root["connEntity"]), messageID: id)
+    /// The id of the message the engine finished, from its `ntfMessage` event.
+    static func processed(_ event: EngineReply) -> String? {
+        guard event.name == "ntfMessage", let root = try? EngineJSON.object(event.payload),
+              let message = root["ntfMessage"] as? Object else { return nil }
+        return message["msgId"] as? String
     }
 
     /// The room a contact belongs to, from the saved rooms file. Broken records are skipped.
@@ -238,18 +249,10 @@ nonisolated enum NotificationWire {
 
     /// The contact of a connection entity, written as `{"rcvDirectMsgConnection":{"contact":{…}}}`.
     private static func contactID(_ entity: Any?) -> Int64? {
-        guard let entity = tagged(entity), entity.tag == "rcvDirectMsgConnection" else { return nil }
+        guard let entity = EngineJSON.tagged(entity), entity.tag == "rcvDirectMsgConnection" else { return nil }
         return (entity.body["contact"] as? Object)?["contactId"] as? Int64
     }
 
-    /// A sum type as the engine writes it: a key naming the case next to the engine's `_owsf`
-    /// marker, or a `type` field.
-    private static func tagged(_ value: Any?) -> (tag: String, body: Object)? {
-        guard let object = value as? Object else { return nil }
-        if let type = object["type"] as? String { return (type, object) }
-        guard let tag = object.keys.first(where: { $0 != "_owsf" }) else { return nil }
-        return (tag, object[tag] as? Object ?? [:])
-    }
 
     /// The host part of a server address, the only part worth showing or logging.
     static func host(_ server: String) -> String {
@@ -262,7 +265,4 @@ nonisolated enum NotificationWire {
         !text.isEmpty && !text.contains(where: \.isWhitespace)
     }
 
-    private static func object(_ data: Data) throws -> Object? {
-        try JSONSerialization.jsonObject(with: data) as? Object
-    }
 }

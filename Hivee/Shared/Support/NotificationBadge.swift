@@ -5,7 +5,7 @@ import Foundation
 /// extension can count up from it while the app is suspended. The app sets it from the engine's
 /// counts whenever they change, which corrects anything counted twice or read elsewhere.
 nonisolated enum NotificationBadge {
-    private static let defaults = UserDefaults(suiteName: SharedContainer.groupIdentifier)
+    private static var defaults: UserDefaults? { SharedContainer.defaults }
     private static let key = "notifications.badge"
 
     static var count: Int { defaults?.integer(forKey: key) ?? 0 }

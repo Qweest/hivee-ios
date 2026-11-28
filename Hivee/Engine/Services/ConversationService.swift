@@ -27,7 +27,7 @@ final class ConversationService: ObservableObject {
             switch state {
             case .suspending, .suspended:
                 // Messages may arrive while suspended; the notification extension stores them.
-                for id in self.store.conversations.keys { self.store.setOutdated(true, for: id) }
+                self.store.markOutdated(self.store.conversations.keys)
             case .running:
                 // Readiness marks startup or a return to the foreground: catch up on rooms already
                 // opened, in case messages arrived while the app was suspended.
@@ -55,11 +55,11 @@ final class ConversationService: ObservableObject {
     // MARK: Loading and following
 
     func load(_ id: UUID) async {
+        // Whether or not it succeeds, the room then shows what it has.
+        defer { store.markCurrent(id) }
         guard let contact = rooms.contact(for: id) else { return }
         // An entry from now on lets new messages merge in while the history loads.
         store.updateConversation(id) { _ in }
-        // Whether or not it succeeds, the room then shows what it has.
-        defer { store.setOutdated(false, for: id) }
         // A room opened as the app comes back waits for the engine instead of failing at once.
         guard (try? await rooms.readyProfile()) != nil,
               let reply = try? await runtime.command(MessageWire.historyCommand(contactID: contact.contactID,

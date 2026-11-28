@@ -83,20 +83,24 @@ struct RoomNavigation: View {
         .onChange(of: chatRooms.roomToShow, initial: true) { _, id in
             guard let id else { return }
             chatRooms.roomToShow = nil
-            pendingOpenID = nil
+            if pendingOpenID == id { pendingOpenID = nil }
             guard path.last?.id != id else { return }
             showingID = id
         }
         .task(id: OpenRequest(roomID: showingID, isHomeRevealed: isHomeRevealed)) {
             guard isHomeRevealed, let id = showingID else { return }
-            showingID = nil
-            guard let room = rooms.rooms.first(where: { $0.id == id }) else { return }
+            guard let room = rooms.rooms.first(where: { $0.id == id }) else {
+                showingID = nil
+                return
+            }
             focusJumps = true
             focusRoomID = id
-            // One layout pass puts the bubble in place, so the zoom starts from where it is.
+            // One layout pass puts the bubble in place, so the zoom starts from where it is. The
+            // request is cleared only afterwards: clearing it changes this task's id and cancels it.
             try? await Task.sleep(for: Self.jumpSettle)
             focusRoomID = nil
             focusJumps = false
+            showingID = nil
             guard path.last?.id != id else { return }
             push(room)
         }

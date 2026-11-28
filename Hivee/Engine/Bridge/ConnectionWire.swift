@@ -21,7 +21,7 @@ nonisolated enum JoinPlan: Equatable, Sendable {
 
 /// Commands, replies and events for joining invitations and following connections.
 nonisolated enum ConnectionWire {
-    private typealias Object = [String: Any]
+    private typealias Object = EngineJSON.Object
 
     /// Short links must be resolved before joining; full invitation links can be joined directly.
     static func needsPlan(_ link: String) -> Bool { !link.hasPrefix("simplex:/invitation#") }
@@ -31,7 +31,7 @@ nonisolated enum ConnectionWire {
     }
 
     static func plan(_ reply: EngineReply) throws -> JoinPlan {
-        guard reply.name == "connectionPlan", let root = try object(reply.payload),
+        guard reply.name == "connectionPlan", let root = try EngineJSON.object(reply.payload),
               let links = root["connLink"] as? Object, let full = links["connFullLink"] as? String,
               let plan = ((root["connectionPlan"] as? Object)?["invitationLink"] as? Object)?["invitationLinkPlan"] as? Object,
               !needsPlan(full) else {
@@ -53,7 +53,7 @@ nonisolated enum ConnectionWire {
 
     /// The pending connection created by joining.
     static func joinedConnectionID(_ reply: EngineReply) throws -> Int64 {
-        guard ["sentConfirmation", "sentInvitation"].contains(reply.name), let root = try object(reply.payload),
+        guard ["sentConfirmation", "sentInvitation"].contains(reply.name), let root = try EngineJSON.object(reply.payload),
               let id = (root["connection"] as? Object)?["pccConnId"] as? Int64 else {
             throw EngineFailure.unsupportedResponse
         }
@@ -75,7 +75,7 @@ nonisolated enum ConnectionWire {
 
     /// The contact an event is about, for the given profile, if any.
     static func contact(in event: EngineReply, userID: Int64) -> EngineContact? {
-        guard let root = try? object(event.payload),
+        guard let root = try? EngineJSON.object(event.payload),
               (root["user"] as? Object)?["userId"] as? Int64 == userID,
               let object = root["contact"] as? Object, let contact = contact(object) else { return nil }
         var result = contact
@@ -95,7 +95,7 @@ nonisolated enum ConnectionWire {
     }
 
     static func contacts(inChats reply: EngineReply) throws -> [EngineContact] {
-        guard reply.name == "apiChats", let chats = try object(reply.payload)?["chats"] as? [Object] else {
+        guard reply.name == "apiChats", let chats = try EngineJSON.object(reply.payload)?["chats"] as? [Object] else {
             throw EngineFailure.unsupportedResponse
         }
         return chats.compactMap { chat in
@@ -113,7 +113,4 @@ nonisolated enum ConnectionWire {
         guard reply.name == "contactDeleted" else { throw EngineFailure.unsupportedResponse }
     }
 
-    private static func object(_ data: Data) throws -> Object? {
-        try JSONSerialization.jsonObject(with: data) as? Object
-    }
 }

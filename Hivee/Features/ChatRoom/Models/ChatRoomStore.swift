@@ -115,8 +115,13 @@ final class ChatRoomStore: ObservableObject {
     /// a first opening, so what arrived meanwhile is there to be marked “New”.
     @Published private(set) var outdatedRooms: Set<UUID> = []
 
-    func setOutdated(_ outdated: Bool, for id: UUID) {
-        if outdated { outdatedRooms.insert(id) } else { outdatedRooms.remove(id) }
+    func markOutdated(_ ids: some Sequence<UUID>) {
+        let marked = outdatedRooms.union(ids)
+        if marked != outdatedRooms { outdatedRooms = marked }
+    }
+
+    func markCurrent(_ id: UUID) {
+        if outdatedRooms.contains(id) { outdatedRooms.remove(id) }
     }
 
     func isOutdated(_ id: UUID) -> Bool { outdatedRooms.contains(id) }
@@ -146,9 +151,14 @@ final class ChatRoomStore: ObservableObject {
     }
 
     /// Replaces every room's count, as when re-reading them all from the engine.
+    /// Sends after every complete read of the engine's counts, changed or not, so the app icon's
+    /// badge is corrected even when the rooms' counts stay the same.
+    let unreadCountsRead = PassthroughSubject<Void, Never>()
+
     func setUnreadCounts(_ counts: [UUID: Int]) {
         let counts = counts.filter { $0.value > 0 }
         if unreadCounts != counts { unreadCounts = counts }
+        unreadCountsRead.send()
     }
 
     func messages(for id: UUID) -> [ChatMessage] {

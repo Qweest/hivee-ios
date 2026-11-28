@@ -4,6 +4,18 @@ import Foundation
 /// container, because an extension's own log is hard to read on a device. Steps and counts only,
 /// never message content, keys or tokens.
 nonisolated enum ExtensionTrace {
+    /// The process's memory footprint now and at its peak, in MB, as iOS counts it against the
+    /// extension's limit.
+    static var memory: String {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        guard result == KERN_SUCCESS else { return "?" }
+        return "\(info.phys_footprint / 1_048_576) MB, peak \(info.ledger_phys_footprint_peak / 1_048_576) MB"
+    }
+
     /// A JSON value's structure for the trace: object keys and array lengths, with every value
     /// replaced by its kind, so no content or identifier is ever written.
     static func shape(_ data: Data, depth: Int = 5) -> String {
@@ -25,11 +37,11 @@ nonisolated enum ExtensionTrace {
         }
     }
 
-    static func note(_ step: String) {
+    static func note(_ step: @autoclosure () -> String) {
 #if DEBUG
         // Library/Caches is the part of the shared container a Mac can copy files from.
         let url = SharedContainer.rooms.deletingLastPathComponent().appending(path: "Library/Caches/extension-trace.log")
-        let line = Data("\(Date().formatted(.iso8601)) \(step)\n".utf8)
+        let line = Data("\(Date().formatted(.iso8601)) \(step())\n".utf8)
         if let handle = try? FileHandle(forWritingTo: url) {
             _ = try? handle.seekToEnd()
             try? handle.write(contentsOf: line)

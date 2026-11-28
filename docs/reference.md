@@ -270,7 +270,8 @@ The engine link is UTF-8 bytes in URL-safe base64 (`-` and `_`), with the `=` pa
 | Delete room | `/_delete @<contactId> full notify=on` (ready) or `notify=off` (otherwise) | `contactDeleted` |
 | Register for notifications | `/_ntf register <apns_dev\|apns_prod> <token hex, lowercase> INSTANT` | `ntfTokenStatus`: `status` |
 | Confirm the server's code | `/_ntf verify <apns_dev\|apns_prod> <token hex> <nonce> <verification>` | `cmdOk` |
-| Saved notification token | `/_ntf get` | `ntfToken`: `status`, `ntfServer` (and `token`, `ntfMode`) |
+| Saved notification token | `/_ntf get` | `ntfToken`: `status`, `ntfServer`, `token` (`{"pushProvider":"apns_dev","token":"<hex>"}`), `ntfMode` |
+| Notifications turned off | `/_ntf delete <apns_dev\|apns_prod> <token hex>`, the token read back from `/_ntf get` | `cmdOk` |
 | Extension start | `/_start main=off snd_files=off`, later `/_app activate restore=off` | `chatStarted` or `chatRunning`; `cmdOk` |
 | Push connections | `/_ntf conns <nonce> <message>` from the push's `notificationData` | `ntfConns`: per entry `agentConnId`, `agentDbQueueId`, `connEntity` (`rcvDirectMsgConnection.contact.contactId`), `expectedMsg_` (`msgId`, `msgTs`) |
 | Fetch pushed messages | `/_ntf conn messages <agentConnId>:<agentDbQueueId>:<msgTs>,…` with `msgTs` exactly as received | `connNtfMessages`: `receivedMsgs`, each `info` with `ntfMsgInfo` (a message is coming) or empty, or `error`; the content arrives as `newChatItems`, then `ntfMessage` with `ntfMessage.msgId` |
@@ -282,7 +283,7 @@ Notification token statuses are `NEW`, `REGISTERED` (sent, waiting for the code)
 
 The extension's notification: title `<emoji> <room name>` (or “Hivee”), body the previews of the newest 4 messages on separate lines (the text; otherwise “Voice message”, “Photo”, “Video” or the file name), `threadIdentifier` and `userInfo.roomID` the room's UUID, `badge` the shared total plus the messages shown, default sound, interruption level active. Fallback: “New message”, no sound, passive. A notification for something already seen also has `userInfo.seen` true and no badge, and is removed 0.5 s after delivery.
 
-Timings: 20 s to read a push; up to 8 s waiting for the app's engine to suspend (polled every 200 ms); the app rewrites `active` every 20 s and it counts as stale after 60 s; the extension's busy mark is stale after 35 s and the app waits for it up to 3 s; suspending waits up to 2 s for `chatSuspended`; unread messages up to 2 minutes old count for a late push; a tapped room opens 50 ms after Home jumps to it.
+Timings: 25 s to read a push; up to 16 s waiting for the app's engine to suspend (polled every 200 ms); the app rewrites `active` every 5 s and it counts as stale after 15 s, and marks itself suspended when it is terminated; the extension's busy mark is stale after 35 s and the app waits for it up to 3 s; suspending waits up to 2 s for `chatSuspended`; unread messages up to 2 minutes old count for a late push; a tapped room opens 50 ms after Home jumps to it.
 
 App Group shared defaults (`group.com.midnightcat.hivee`): `engine.app.state` and `engine.app.date`, `engine.extension.busySince`, `notifications.badge`. Darwin notification `com.midnightcat.hivee.extension-waiting`.
 

@@ -11,6 +11,10 @@ nonisolated enum SharedContainer {
     static let engine = folder("MessagingEngine")
     /// The saved rooms.
     static let rooms = folder("Hivee")
+    /// The saved rooms file, which the notification extension reads for room names and emojis.
+    static let savedRooms = rooms.appending(path: "rooms.json")
+    /// Defaults shared with the notification extension.
+    static let defaults = UserDefaults(suiteName: groupIdentifier)
 
     /// A folder in the shared container. A folder of the same name that an earlier build left in
     /// the app's own Application Support is moved in first. If the shared container is missing

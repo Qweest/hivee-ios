@@ -9,8 +9,9 @@ nonisolated final class NotificationService: UNNotificationServiceExtension, @un
     private let lock = NSLock()
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var fallback: UNNotificationContent?
-    /// iOS allows about 30 seconds; the rest is left for suspending the engine and handing over.
-    private static let budget: TimeInterval = 20
+    /// iOS allows about 30 seconds; the rest is left for suspending the engine and handing over. Up
+    /// to 16 of these can go to waiting for the app's engine.
+    private static let budget: TimeInterval = 25
 
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
@@ -30,15 +31,13 @@ nonisolated final class NotificationService: UNNotificationServiceExtension, @un
         Task {
             let outcome = await NotificationEngine.shared.receive(nonce: pointer.nonce, message: pointer.message, until: deadline)
             switch outcome {
-            case .appActive:
-                // Hivee is running and shows the message itself, so this one goes again at once.
-                deliver(Self.seen(fallback), removingAfterwards: request.identifier)
             case .alreadySeen(let room):
+                // Hivee received the message and it was seen, so this one goes again at once.
                 deliver(Self.seen(Self.content(original, room: room, lines: [])), removingAfterwards: request.identifier)
             case .nothing(let room):
                 deliver(Self.content(original, room: room, lines: []))
-            case .messages(let messages, let room):
-                deliver(Self.content(original, room: room, lines: messages.map(NotificationWire.preview)))
+            case .messages(let messages, let room, let isNew):
+                deliver(Self.content(original, room: room, lines: messages.map(NotificationWire.preview), countsOnBadge: isNew))
             }
         }
     }
@@ -58,7 +57,7 @@ nonisolated final class NotificationService: UNNotificationServiceExtension, @un
             return handler
         }
         guard let handler else { return }
-        ExtensionTrace.note("delivered: \(identifier != nil ? "seen, removing" : content.interruptionLevel == .passive ? "fallback" : "message")")
+        ExtensionTrace.note("delivered: \(identifier != nil ? "seen, removing" : content.interruptionLevel == .passive ? "fallback" : "message"); memory \(ExtensionTrace.memory)")
         handler(content)
         if let identifier {
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
@@ -70,25 +69,24 @@ nonisolated final class NotificationService: UNNotificationServiceExtension, @un
     /// A notification for something already seen: quiet, without a badge, marked for removal.
     private static func seen(_ content: UNNotificationContent) -> UNNotificationContent {
         let seen = (content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
-        seen.userInfo[seenKey] = true
+        seen.userInfo[NotificationWire.seenKey] = true
         seen.badge = nil
         seen.sound = nil
         seen.interruptionLevel = .passive
         return seen
     }
 
-    static let seenKey = "seen"
 
     /// The room's emoji and name as the title and the newest messages as lines. Without messages
     /// it reads “New message” and arrives quietly, without a sound or lighting the screen.
     private static func content(_ original: UNNotificationContent, room: NotificationRoom?,
-                                lines: [String]) -> UNNotificationContent {
+                                lines: [String], countsOnBadge: Bool = true) -> UNNotificationContent {
         let content = (original.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
         content.title = room.map { "\($0.emoji) \($0.name)" } ?? "Hivee"
         content.subtitle = ""
         if let room {
             content.threadIdentifier = room.id.uuidString
-            content.userInfo["roomID"] = room.id.uuidString
+            content.userInfo[NotificationWire.roomIDKey] = room.id.uuidString
         }
         if lines.isEmpty {
             content.body = String(localized: "New message")
@@ -96,7 +94,7 @@ nonisolated final class NotificationService: UNNotificationServiceExtension, @un
             content.interruptionLevel = .passive
         } else {
             content.body = lines.suffix(4).joined(separator: "\n")
-            content.badge = NSNumber(value: NotificationBadge.add(lines.count))
+            content.badge = NSNumber(value: countsOnBadge ? NotificationBadge.add(lines.count) : NotificationBadge.count)
             content.sound = .default
             content.interruptionLevel = .active
         }

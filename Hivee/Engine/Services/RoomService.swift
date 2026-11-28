@@ -43,7 +43,7 @@ final class RoomService: ObservableObject {
     /// True after the engine first becomes ready; rooms themselves never wait for the engine.
     @Published private(set) var hasStarted = false
     private let runtime: EngineRuntime
-    private let archive = ProtectedArchive(name: "rooms")
+    private let archive = ProtectedArchive(url: SharedContainer.savedRooms)
     private var records: [SavedRoom]
     private var needsSave = false
     /// A save waiting for edits to pause, so typing a name does not write every room per letter.

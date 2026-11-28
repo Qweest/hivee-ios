@@ -9,11 +9,16 @@ import UserNotifications
 /// back to the engine, which makes the token active. The engine keeps the token and its status in
 /// its own database and turns notifications on for every room once the token is active.
 ///
-/// Only Debug builds ask for it for now: until the notification extension exists, every message
-/// push shows the server's placeholder text instead of the message.
+/// Registration follows the system setting. Permission is asked for once, when a room first
+/// connects, since that is when a notification starts to mean something. While notifications are
+/// allowed the device stays registered; once they are turned off in Settings, the token is deleted
+/// here and on the server, so the server stops learning when messages arrive.
 @MainActor
 final class PushRegistration {
     private let runtime: EngineRuntime
+    private let rooms: ChatRoomStore
+    private var isAsking = false
+    private var roomChanges: AnyCancellable?
     private let logger = Logger(subsystem: "Hivee", category: "Notifications")
     private var token: PushToken?
     /// The token the engine last accepted in this run; registering again on each activation isn't needed.
@@ -23,26 +28,60 @@ final class PushRegistration {
     private var working = false
     private var stateChanges: AnyCancellable?
 
-    init(runtime: EngineRuntime) {
+    init(runtime: EngineRuntime, rooms: ChatRoomStore) {
         self.runtime = runtime
+        self.rooms = rooms
         stateChanges = runtime.$state.sink { [weak self] state in
             guard let self else { return }
             if case .running = state { engineRunning = true } else { engineRunning = false }
-            // A token or code that arrived while the engine was suspended goes through now.
-            if engineRunning { Task { self.flush() } }
+            // Each start or return to the foreground checks the setting, which may have changed in
+            // Settings meanwhile; a token or code that arrived while suspended goes through too.
+            if engineRunning { Task { await self.followSetting(); self.flush() } }
+        }
+        roomChanges = rooms.$states
+            .map { $0.values.contains(.ready) }
+            .removeDuplicates()
+            .filter { $0 }
+            .sink { [weak self] _ in Task { await self?.followSetting() } }
+    }
+
+    /// Registers, asks or unregisters to match the system's notification setting.
+    private func followSetting() async {
+        guard engineRunning else { return }
+        let center = UNUserNotificationCenter.current()
+        switch await center.notificationSettings().authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            UIApplication.shared.registerForRemoteNotifications()
+        case .denied:
+            await unregister()
+        case .notDetermined:
+            // Asked once, the first time a room has someone in it.
+            guard rooms.states.values.contains(.ready), !isAsking else { return }
+            isAsking = true
+            let granted = (try? await center.requestAuthorization(options: [.alert, .badge, .sound])) ?? false
+            isAsking = false
+            logger.info("Notification permission granted: \(granted, privacy: .public)")
+            if granted { UIApplication.shared.registerForRemoteNotifications() } else { await unregister() }
+        @unknown default:
+            break
         }
     }
 
-    /// Asks for permission to show notifications and for an Apple push token.
-    func start() {
-#if DEBUG
-        Task {
-            let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])) ?? false
-            logger.info("Notification permission granted: \(granted, privacy: .public)")
-            // The token and the silent verification push work without permission; alerts don't.
-            UIApplication.shared.registerForRemoteNotifications()
+    /// Deletes the saved token, if any, here and on the notification server.
+    private func unregister() async {
+        token = nil
+        pendingVerification = nil
+        // A registration already sent finishes first, so the deletion comes after it.
+        while working { try? await Task.sleep(for: .milliseconds(50)) }
+        registeredToken = nil
+        guard let saved = try? NotificationWire.token(await runtime.command(NotificationWire.tokenCommand)),
+              let token = saved.token else { return }
+        do {
+            try NotificationWire.validateOK(await runtime.command(NotificationWire.deleteCommand(token)))
+            logger.info("Notifications are off; token deleted")
+        } catch {
+            logger.error("Deleting the notification token failed: \(error.localizedDescription, privacy: .public)")
         }
-#endif
     }
 
     func didReceive(deviceToken: Data) {
@@ -73,6 +112,8 @@ final class PushRegistration {
     private func sync(_ token: PushToken) async {
         do {
             if registeredToken != token {
+                // Notifications were turned off since this registration was queued.
+                guard self.token == token else { return }
                 let status = try NotificationWire.status(await runtime.command(NotificationWire.registerCommand(token)))
                 registeredToken = token
                 logger.info("Notification token registered: \(String(describing: status), privacy: .public)")
@@ -80,7 +121,7 @@ final class PushRegistration {
             if let verification = pendingVerification {
                 pendingVerification = nil
                 do {
-                    try NotificationWire.validateVerification(await runtime.command(NotificationWire.verifyCommand(token, verification)))
+                    try NotificationWire.validateOK(await runtime.command(NotificationWire.verifyCommand(token, verification)))
                 } catch {
                     // Kept for the next activation if the engine was suspended under it.
                     if case EngineFailure.unavailable = error { pendingVerification = verification }

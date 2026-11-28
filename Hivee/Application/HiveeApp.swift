@@ -17,7 +17,7 @@ struct HiveeApp: App {
         _engine = StateObject(wrappedValue: runtime)
         _rooms = StateObject(wrappedValue: rooms)
         _conversations = StateObject(wrappedValue: ConversationService(runtime: runtime, rooms: rooms))
-        pushRegistration = PushRegistration(runtime: runtime)
+        pushRegistration = PushRegistration(runtime: runtime, rooms: rooms.chatRooms)
         AppDelegate.pushRegistration = pushRegistration
         notifications = AppNotifications(store: rooms.chatRooms)
         AppDelegate.notifications = notifications
@@ -31,7 +31,6 @@ struct HiveeApp: App {
                 .task {
                     guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
                     engine.setActive(true)
-                    pushRegistration.start()
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {

@@ -30,8 +30,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// A tapped notification opens its room, including when the tap launched the app.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        Self.notifications?.open(roomID: response.notification.request.content.userInfo["roomID"] as? String)
+        Self.notifications?.open(roomID: response.notification.request.content.userInfo[NotificationWire.roomIDKey] as? String)
         completionHandler()
+    }
+
+    /// A process ending holds no database; without this, an app closed while its engine ran would
+    /// keep the extension waiting until its `active` mark goes stale.
+    func applicationWillTerminate(_ application: UIApplication) {
+        EngineHandoff.setApp(.suspended)
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

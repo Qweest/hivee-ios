@@ -29,6 +29,11 @@ final class BackgroundTransfers {
         }, EngineHandoff.extensionWaitingName, nil, .deliverImmediately)
     }
 
+    deinit {
+        CFNotificationCenterRemoveObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(),
+                                           CFNotificationName(EngineHandoff.extensionWaitingName), nil)
+    }
+
     /// The notification extension wants the database: stop waiting for transfers, if waiting.
     private func extensionIsWaiting() {
         guard backgroundTask != .invalid, let runtime else { return }

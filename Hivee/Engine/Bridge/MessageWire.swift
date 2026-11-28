@@ -62,7 +62,7 @@ nonisolated struct EngineMessage: Equatable, Sendable {
 
 /// Commands, replies and events for sending, reading and deleting text messages.
 nonisolated enum MessageWire {
-    private typealias Object = [String: Any]
+    private typealias Object = EngineJSON.Object
 
     static func sendCommand(contactID: Int64, text: String) throws -> String {
         let message: [Object] = [["msgContent": ["type": "text", "text": text], "mentions": [String: Int64]()]]
@@ -149,14 +149,14 @@ nonisolated enum MessageWire {
 
     /// The conversation's latest text messages, oldest first.
     static func history(_ reply: EngineReply) throws -> [EngineMessage] {
-        guard reply.name == "apiChat", let chat = try object(reply.payload)?["chat"] as? Object,
+        guard reply.name == "apiChat", let chat = try EngineJSON.object(reply.payload)?["chat"] as? Object,
               let items = chat["chatItems"] as? [Object] else { throw EngineFailure.unsupportedResponse }
         return items.compactMap { message($0, contactID: nil) }
     }
 
     /// Received items the rooms do not show, still unread, in the conversation's history.
     static func hiddenUnread(inHistory reply: EngineReply) -> [Int64] {
-        guard reply.name == "apiChat", let chat = try? object(reply.payload)?["chat"] as? Object,
+        guard reply.name == "apiChat", let chat = try? EngineJSON.object(reply.payload)?["chat"] as? Object,
               let items = chat["chatItems"] as? [Object] else { return [] }
         return items.compactMap(hiddenUnreadID)
     }
@@ -164,7 +164,7 @@ nonisolated enum MessageWire {
     /// Received items the rooms do not show, still unread, that an event carries for the given
     /// profile, per contact.
     static func hiddenUnread(in event: EngineReply, userID: Int64) -> [Int64: [Int64]] {
-        guard messageEvents.contains(event.name), let root = try? object(event.payload),
+        guard messageEvents.contains(event.name), let root = try? EngineJSON.object(event.payload),
               (root["user"] as? Object)?["userId"] as? Int64 == userID,
               let wrapped = try? wrappers(in: event) else { return [:] }
         var byContact: [Int64: [Int64]] = [:]
@@ -180,7 +180,7 @@ nonisolated enum MessageWire {
     /// other kind. The engine counts it as unread, but nobody can see it to read it.
     private static func hiddenUnreadID(_ item: Object) -> Int64? {
         guard let meta = item["meta"] as? Object, let id = meta["itemId"] as? Int64,
-              tagged(meta["itemStatus"])?.tag == "rcvNew", message(item, contactID: nil) == nil else { return nil }
+              EngineJSON.tagged(meta["itemStatus"])?.tag == "rcvNew", message(item, contactID: nil) == nil else { return nil }
         return id
     }
 
@@ -194,7 +194,7 @@ nonisolated enum MessageWire {
 
     /// The text messages an event carries for the given profile.
     static func messages(in event: EngineReply, userID: Int64) -> [EngineMessage] {
-        guard messageEvents.contains(event.name), let root = try? object(event.payload),
+        guard messageEvents.contains(event.name), let root = try? EngineJSON.object(event.payload),
               (root["user"] as? Object)?["userId"] as? Int64 == userID else { return [] }
         return (try? items(in: event)) ?? []
     }
@@ -223,12 +223,12 @@ nonisolated enum MessageWire {
     /// Unread messages per contact, from the reply to `ConnectionWire.chatsCommand`. Contacts
     /// without unread messages are left out.
     static func unreadCounts(inChats reply: EngineReply) throws -> [Int64: Int] {
-        guard reply.name == "apiChats", let chats = try object(reply.payload)?["chats"] as? [Object] else {
+        guard reply.name == "apiChats", let chats = try EngineJSON.object(reply.payload)?["chats"] as? [Object] else {
             throw EngineFailure.unsupportedResponse
         }
         var counts: [Int64: Int] = [:]
         for chat in chats {
-            guard let contact = tagged(chat["chatInfo"]).flatMap({ $0.tag == "direct" ? $0.body["contact"] as? Object : nil }),
+            guard let contact = EngineJSON.tagged(chat["chatInfo"]).flatMap({ $0.tag == "direct" ? $0.body["contact"] as? Object : nil }),
                   let contactID = contact["contactId"] as? Int64,
                   let count = (chat["chatStats"] as? Object)?["unreadCount"] as? Int, count > 0 else { continue }
             counts[contactID] = count
@@ -254,12 +254,12 @@ nonisolated enum MessageWire {
 
     /// The items a reply or event carries, each with its contact when it is a direct chat.
     private static func wrappers(in reply: EngineReply) throws -> [(item: Object, contactID: Int64?)] {
-        guard let root = try object(reply.payload) else { throw EngineFailure.unsupportedResponse }
+        guard let root = try EngineJSON.object(reply.payload) else { throw EngineFailure.unsupportedResponse }
         let wrapped = root["chatItems"] as? [Object]
             ?? ((root["chatItem"] ?? root["chatItem_"]) as? Object).map { [$0] } ?? []
         return wrapped.compactMap { wrapper in
             guard let item = wrapper["chatItem"] as? Object else { return nil }
-            let contact = tagged(wrapper["chatInfo"]).flatMap { $0.tag == "direct" ? $0.body["contact"] as? Object : nil }
+            let contact = EngineJSON.tagged(wrapper["chatInfo"]).flatMap { $0.tag == "direct" ? $0.body["contact"] as? Object : nil }
             return (item, contact?["contactId"] as? Int64)
         }
     }
@@ -267,7 +267,7 @@ nonisolated enum MessageWire {
     private static func message(_ item: Object, contactID: Int64?) -> EngineMessage? {
         guard let meta = item["meta"] as? Object, let id = meta["itemId"] as? Int64,
               meta["itemDeleted"] == nil || meta["itemDeleted"] is NSNull,
-              let content = tagged(item["content"]),
+              let content = EngineJSON.tagged(item["content"]),
               ["sndMsgContent", "rcvMsgContent"].contains(content.tag),
               let body = content.body["msgContent"] as? Object, let type = body["type"] as? String,
               let text = body["text"] as? String, let date = date(meta["itemTs"]) else { return nil }
@@ -294,7 +294,7 @@ nonisolated enum MessageWire {
             voiceDuration = duration
         default: return nil
         }
-        let status = tagged(meta["itemStatus"])?.tag
+        let status = EngineJSON.tagged(meta["itemStatus"])?.tag
         return EngineMessage(itemID: id, contactID: contactID, isOutgoing: content.tag == "sndMsgContent",
                              text: text, date: date,
                              isFailed: ["sndError", "sndErrorAuth"].contains(status ?? "") || file?.status == .uploadFailed,
@@ -310,7 +310,7 @@ nonisolated enum MessageWire {
 
     private static func file(_ value: Any?) -> EngineFile? {
         guard let file = value as? Object, let id = file["fileId"] as? Int64, let name = file["fileName"] as? String,
-              let size = file["fileSize"] as? Int64, let status = tagged(file["fileStatus"])?.tag else { return nil }
+              let size = file["fileSize"] as? Int64, let status = EngineJSON.tagged(file["fileStatus"])?.tag else { return nil }
         let mapped: EngineFile.Status = switch status {
         case "sndStored", "sndTransfer", "sndWarning": .uploading
         case "sndComplete": .uploaded
@@ -324,13 +324,6 @@ nonisolated enum MessageWire {
         return EngineFile(fileID: id, name: name, size: size, path: path, status: mapped)
     }
 
-    /// A tagged value, encoded either as a single-key object or with a "type" field.
-    private static func tagged(_ value: Any?) -> (tag: String, body: Object)? {
-        guard let object = value as? Object else { return nil }
-        if let type = object["type"] as? String { return (type, object) }
-        guard let tag = object.keys.first(where: { $0 != "_owsf" }) else { return nil }
-        return (tag, object[tag] as? Object ?? [:])
-    }
 
     private static func date(_ value: Any?) -> Date? {
         guard let string = value as? String else { return nil }
@@ -339,7 +332,4 @@ nonisolated enum MessageWire {
         return precise.date(from: string) ?? ISO8601DateFormatter().date(from: string)
     }
 
-    private static func object(_ data: Data) throws -> Object? {
-        try JSONSerialization.jsonObject(with: data) as? Object
-    }
 }
