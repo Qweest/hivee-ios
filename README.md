@@ -58,6 +58,22 @@ swift test --scratch-path /tmp/hivee-ui-tests
 
 Every screen and component has Debug-only SwiftUI previews for its states, in dark mode and at large text sizes, using demo data instead of the engine. The demo data lives in `Hivee/Application/DemoHomePreview.swift`. Home's previews use the real navigation with a pretend partner who joins a few seconds after an invite appears, so the whole flow can be tried in the canvas.
 
+### UI tests
+
+[Maestro](https://maestro.dev) flows in `.maestro/` drive the app on a simulator the way a person would: creating a room, chatting, a failed send, renaming and deleting a room. They launch a Debug build with `-demo YES`, which runs the real screens on the same demo data and pretend partner as the previews, without the engine, so each run behaves the same and saves nothing. A flow stops at once if it finds saved rooms on Home, which would mean the real app had launched.
+
+Install Maestro, boot an iPhone simulator, then build, install and run every flow:
+
+```bash
+curl -Ls "https://get.maestro.mobile.dev" | bash
+```
+
+```bash
+scripts/ui-tests.sh
+```
+
+`SIMULATOR=<name or UDID>` picks another simulator, and a path runs one flow, for example `scripts/ui-tests.sh .maestro/chat.yaml`. A failing step leaves a screenshot and logs in `~/.maestro/tests`.
+
 Tests and previews don't cover how the app looks and feels on real devices. UI changes are checked on simulators and devices of several sizes, and haptics only on a physical device.
 
 ## Project structure
@@ -71,7 +87,8 @@ Hivee/
 NotificationService/   notification extension, sharing engine code with the app
 Tests/                 Swift package tests (see Package.swift)
 Config/                Info.plists and entitlements
-scripts/               engine setup and emoji catalog generator
+.maestro/              UI test flows (Maestro)
+scripts/               engine setup, UI test runner, emoji catalog generator
 ci_scripts/            Xcode Cloud setup for releases
 docs/                  product specs and reference values
 Libraries/             engine libraries installed by setup-engine.sh (not in git)

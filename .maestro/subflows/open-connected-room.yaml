@@ -1,0 +1,18 @@
+# Adds a room on Home, opens it, and waits until its invite shows and the made-up partner joins,
+# which brings up the composer. Expects an empty demo Home, so the new bubble is the only room.
+appId: com.midnightcat.hivee
+---
+- tapOn:
+    id: add-room
+- tapOn:
+    id: "room-.*"
+- extendedWaitUntil:
+    visible:
+      id: invite-qr
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: composer-field
+    timeout: 15000
+# The composer rises into place once the partner joins; taps during that animation miss it.
+- waitForAnimationToEnd

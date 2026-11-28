@@ -1,0 +1,24 @@
+# Renaming a room in its edit sheet changes the title and the bubble on Home.
+appId: com.midnightcat.hivee
+name: Rename a room
+---
+- runFlow: subflows/launch-demo.yaml
+- runFlow: subflows/open-connected-room.yaml
+- tapOn:
+    id: chat-room-name
+- tapOn:
+    id: room-name-field
+- eraseText
+- inputText: Maestro Room
+# Return confirms the name and puts the keyboard away; the sheet closes with its Close button.
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: Close
+- waitForAnimationToEnd
+- assertVisible:
+    id: chat-room-name
+    text: Maestro Room
+- tapOn: Back
+- extendedWaitUntil:
+    visible: "Maestro Room.*"
+    timeout: 5000

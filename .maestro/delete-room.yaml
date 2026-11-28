@@ -1,0 +1,18 @@
+# Deleting a connected room from its menu asks first, then returns to an empty Home.
+appId: com.midnightcat.hivee
+name: Delete a room
+---
+- runFlow: subflows/launch-demo.yaml
+- runFlow: subflows/open-connected-room.yaml
+- tapOn:
+    id: chat-room-options
+- tapOn: Delete Room
+- tapOn: Delete
+- extendedWaitUntil:
+    visible:
+      id: add-room
+    timeout: 5000
+- extendedWaitUntil:
+    notVisible:
+      id: "room-.*"
+    timeout: 5000

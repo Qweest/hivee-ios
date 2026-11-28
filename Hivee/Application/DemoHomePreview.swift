@@ -1,7 +1,8 @@
 #if os(iOS) && DEBUG
 import SwiftUI
 
-/// Session-only rooms for previews, with the real Home and room navigation. No engine or
+/// Session-only rooms for previews and for Debug builds launched with `-demo YES` (the Maestro UI
+/// tests), with the real Home and room navigation. No engine or
 /// persistence: invite links are made up after a short delay (or fail when asked to), a made-up
 /// partner joins a few seconds after a link appears and replies to each message, and a message
 /// containing "fail" fails to send. Picked files upload after a moment (a name containing "fail"

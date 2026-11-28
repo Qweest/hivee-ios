@@ -410,6 +410,7 @@ private extension ConnectionPanel {
         }
         .shareButtonStyle()
         .controlSize(.large)
+        .accessibilityIdentifier("invite-share")
     }
 }
 
