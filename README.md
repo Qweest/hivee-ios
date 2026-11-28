@@ -1,90 +1,108 @@
-# Hivee iOS
+# Hivee
 
-Hivee is a small iPhone and iPad app for private one-to-one rooms. Each room is a colorful bubble on Home. A new room shows a one-time invite link as a QR code. Whoever opens the link joins the room, and then the two people can exchange text messages. Messaging runs on the unchanged [SimpleX](https://simplex.chat) engine, so there are no accounts or phone numbers.
+A private messenger for iPhone and iPad, without accounts or phone numbers.
 
-## Documentation
+Hivee is a native iOS app on the [SimpleX](https://simplex.chat) messaging engine. People connect by sharing a one-time invite link, and each conversation is a separate one-to-one room. The engine is used unchanged except for the notification server it points at.
 
-| Where | What it covers | Who it's for |
-| --- | --- | --- |
-| [docs/product](docs/product/index.md) | What every screen looks like and how it behaves, in plain language | Anyone: product, design, QA, engineers |
-| [docs/reference.md](docs/reference.md) | Exact values: colors, name and emoji lists, layout math, timings, the engine contract, saved format | Anyone matching the app exactly, such as a port to another platform |
-| [docs/architecture.md](docs/architecture.md) | How the code is organized and why it's built the way it is | Engineers |
-| [AGENTS.md](AGENTS.md) | Working rules for contributors and AI agents | Anyone changing the code |
+Hivee is in pre-release testing on TestFlight.
+
+## Features
+
+- One-to-one rooms, joined through a one-time invite link or QR code
+- Text, photos, videos, files and voice messages
+- Push notifications that show the room and the message
+- Room names, emojis and colors kept only on the device
+- Native iOS 27 design, with support for Dynamic Type, dark mode, Reduce Motion and VoiceOver
+
+The [product specs](docs/product/index.md) describe every screen in detail, including current limits.
+
+## Privacy
+
+- Messages are end-to-end encrypted by SimpleX, which has no user identifiers, so the relay servers that carry messages can't tell who is talking to whom.
+- Hivee has no servers or accounts of its own, apart from a notification server that wakes the app for new messages.
+- Room names, emojis and colors stay on the device. Joining a room shares only a random nickname with the other person.
+
+[Saved data and privacy](docs/product/saved-data-and-privacy.md) covers what is stored where, and what happens when saving fails.
 
 ## Requirements
 
-- An Apple Silicon Mac with the latest Xcode and an iOS 27 SDK
-- iOS 27 or later (iPhone and iPad). Builds for other platforms show only a placeholder.
+- An Apple Silicon Mac. The engine libraries have no Intel simulator slice.
+- Xcode 27 with the iOS 27 SDK.
+- An iPhone or iPad on iOS 27 or later, or a simulator.
 
 ## Getting started
 
-1. Install the messaging engine libraries. They're checksum-pinned, pointed at Hivee's notification server, and land in the git-ignored `Libraries/` folder:
+1. Install the engine libraries:
 
    ```bash
    ./scripts/setup-engine.sh
    ```
 
-   `--archive <zip>` installs from a verified offline archive. Libraries it replaces are backed up.
+   The script downloads the pinned SimpleX engine (about 70 MB), checks its checksum, points it at Hivee's notification server and installs it in the ignored `Libraries/` folder. Libraries it replaces are backed up first. To install from a copy you already have, pass `--archive <zip>`.
 
-2. Open `Hivee.xcodeproj`, choose the **Hivee** scheme and an iOS simulator, and run.
+2. Open `Hivee.xcodeproj`, choose the **Hivee** scheme and a simulator or device, and run.
 
-The engine has no Intel slice, so command-line simulator builds must name a simulator or pass `ARCHS=arm64`:
+Command-line builds for the simulator must target ARM64:
 
 ```bash
 xcodebuild -project Hivee.xcodeproj -scheme Hivee -configuration Debug -destination 'generic/platform=iOS Simulator' ARCHS=arm64 build
 ```
 
-## Tests
+## Testing
 
-The pure logic (Home's layout, emoji catalog, conversation model, engine message formats) is tested with Swift Package Manager, without the app or the engine:
+Logic that doesn't need the app or the engine is tested with Swift Package Manager: Home's honeycomb layout, the emoji catalog, the conversation model, and the engine's message formats.
 
 ```bash
 swift test --scratch-path /tmp/hivee-ui-tests
 ```
 
-Tests and builds don't prove the UI looks right. Check visual changes on a simulator or device as described in [AGENTS.md](AGENTS.md). Haptics need a physical device.
+Every screen and component has Debug-only SwiftUI previews for its states, in dark mode and at large text sizes, using demo data instead of the engine. The demo data lives in `Hivee/Application/DemoHomePreview.swift`. Home's previews use the real navigation with a pretend partner who joins a few seconds after an invite appears, so the whole flow can be tried in the canvas.
 
-## Previews
+Tests and previews don't cover how the app looks and feels on real devices. UI changes are checked on simulators and devices of several sizes, and haptics only on a physical device.
 
-Every screen and component has Debug-only SwiftUI previews that use demo data, never the engine. Demo rooms and conversations live in `Hivee/Application/DemoHomePreview.swift`. The Home previews use the real navigation with a fake partner who joins a few seconds after an invite appears, so the whole flow can be tried in the canvas.
-
-## Repository layout
+## Project structure
 
 ```
 Hivee/
-  Application/   app entry, startup cover, navigation, demo data for previews
-  Features/      Home and ChatRoom, each with its own Models, Layout, Components, Support
-  Shared/        components and motion used by more than one feature
-  Engine/        everything that talks to the SimpleX engine (Bridge, Runtime, Services)
-NotificationService/  notification extension (target HiveeNotifications); shares engine files from Hivee/
-Tests/           Swift package tests (see Package.swift)
-Config/          Info.plists and entitlements for the app and the extension
-scripts/         engine setup, emoji catalog generator
-ci_scripts/      Xcode Cloud setup after cloning
-docs/            product specs and architecture notes
-Libraries/       generated by setup-engine.sh; never edit by hand
+  Application/         app entry, startup cover, navigation, preview demo data
+  Features/            Home and ChatRoom, each with Models, Layout, Components and Support
+  Shared/              components and motion used by more than one feature
+  Engine/              everything that talks to SimpleX: Bridge, Runtime, Services
+NotificationService/   notification extension, sharing engine code with the app
+Tests/                 Swift package tests (see Package.swift)
+Config/                Info.plists and entitlements
+scripts/               engine setup and emoji catalog generator
+ci_scripts/            Xcode Cloud setup for releases
+docs/                  product specs, architecture and reference
+Libraries/             engine libraries installed by setup-engine.sh (not in git)
 ```
 
-## Releasing to TestFlight
+## Documentation
 
-Tag the commit on `main` with the version and push the tag:
+| Document | What it covers |
+| --- | --- |
+| [Product specs](docs/product/index.md) | How every screen looks and behaves, in plain language |
+| [Architecture](docs/architecture.md) | How the code is organized, how it talks to the engine, and why |
+| [Reference](docs/reference.md) | Exact values: colors, lists, layout math, timings, the engine contract and the saved format |
+| [AGENTS.md](AGENTS.md) | Working rules for contributors, human or AI |
+
+## Releasing
+
+Releases are built by Xcode Cloud and uploaded to TestFlight. To release, tag a commit on `main` with the version and push the tag:
 
 ```bash
-git tag v0.2
-git push origin v0.2
+git tag v0.5
 ```
 
-Xcode Cloud builds the tag, archives the Release build and uploads it to TestFlight. Pushes without a tag don't start a build.
+```bash
+git push origin v0.5
+```
 
-- The tag sets the version: `v0.2` becomes 0.2. Any other tag, a patch number included, fails the build before anything is uploaded. Xcode Cloud sets the build number.
-- `ci_scripts/ci_post_clone.sh` installs the engine libraries with `setup-engine.sh` and applies the version. It runs on Xcode Cloud after each clone.
-- The workflow lives in App Store Connect, not in the repository. It builds the shared `Hivee` scheme on tag changes matching `v*`, archives for iOS, and sends the build to TestFlight internal testing.
-- Xcode Cloud signs the build with the team's cloud-managed certificate; no keys are kept in the repository.
-
-### Encryption declaration
-
-The target sets `ITSAppUsesNonExemptEncryption = NO` (via `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption`, not in `Config/Info.plist`), so App Store Connect doesn't ask about export compliance for each build. This means Hivee is exempt from uploading documentation, not that it has no encryption. That holds for standard encryption with France excluded from distribution. Apple's [documentation table](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption) requires a French declaration in that case. Reassess before enabling France or changing the engine's cryptography. This setting doesn't configure country availability or establish an export classification.
+- The tag sets the version: `v0.5` becomes 0.5. A tag in any other form, including a patch number, fails the build before anything is uploaded.
+- Xcode Cloud sets the build number.
+- Pushes without a tag don't start a build.
+- `ci_scripts/ci_post_clone.sh` installs the engine libraries and applies the version after Xcode Cloud clones the repository.
 
 ## License
 
-Source provenance and the retained license are in [NOTICE.md](NOTICE.md) and [LICENSE](LICENSE).
+Hivee is licensed under the [GNU Affero General Public License v3](LICENSE). Parts of it are adapted from SimpleX Chat, which uses the same license. [NOTICE.md](NOTICE.md) records where that code came from.
