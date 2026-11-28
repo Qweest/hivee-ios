@@ -73,17 +73,18 @@ Tests/                 Swift package tests (see Package.swift)
 Config/                Info.plists and entitlements
 scripts/               engine setup and emoji catalog generator
 ci_scripts/            Xcode Cloud setup for releases
-docs/                  product specs, architecture and reference
+docs/                  product specs and reference values
 Libraries/             engine libraries installed by setup-engine.sh (not in git)
 ```
 
 ## Documentation
 
+The documentation describes the app rather than the code, in enough detail to rebuild Hivee on another platform.
+
 | Document | What it covers |
 | --- | --- |
 | [Product specs](docs/product/index.md) | How every screen looks and behaves, in plain language |
-| [Architecture](docs/architecture.md) | How the code is organized, how it talks to the engine, and why |
-| [Reference](docs/reference.md) | Exact values: colors, lists, layout math, timings, the engine contract and the saved format |
+| [Reference](docs/reference.md) | Exact values: colors, lists, layout math, timings, the engine contract and its behavior, the saved format, and iOS features with their equivalents elsewhere |
 | [AGENTS.md](AGENTS.md) | Working rules for contributors, human or AI |
 
 ## Releasing

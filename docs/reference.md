@@ -314,6 +314,63 @@ Development tokens (`apns_dev`) come from simulators and from device builds whos
 
 Files are copied into the engine's files folder (`MessagingEngine/Files` in the shared App Group container) each in a folder of its own named with a random UUID, keeping the picked name (`<UUID>/<name>`, which is the `filePath` sent). Empty folders there are removed after a message or room deletion and at launch, except ones made in the last 60 seconds. A pick sends at most 5 files; files over 1 GB (1024³ bytes, the engine's limit without a badge) are dropped with one alert. Files stay on the file servers about 48 hours.
 
+### How the engine behaves
+
+What the engine does that the commands above don't show, and how Hivee works with it. Any build on this engine version meets the same behavior.
+
+**Notification server**
+- The engine has its notification servers compiled in and no command to change them, and SimpleX's servers push with SimpleX's own push credentials, which can't be used for another app.
+- Hivee's setup overwrites both server addresses in the two `libHSsimplex-chat` libraries with Hivee's server. Each address is a zero-terminated string, so the shorter one is padded with zero bytes and no sizes or offsets change.
+- Both slots get the same address, because an empty one fails to parse. A new address has to fit in the shorter slot's 129 bytes.
+
+**Starting and suspending**
+- A new profile is created only when none exists.
+- Engine work waits up to 10 s for the engine to be running before it fails.
+- Suspending (`/_app suspend 0`) stops uploads and downloads mid-file, and `/_app activate` resumes them. A suspend with a grace period only lets the chunk in flight finish.
+- So when the user leaves the app, the engine keeps running while any transfer is pending: files still being copied or waiting for the engine, files uploading, and downloads accepted or in progress. It suspends once none are left, or when the system ends the background time. A download accepted before the sender's upload finished also counts as pending.
+
+**Two engines, one database**
+- Two engines open on the same database would both receive messages. So the app's engine and the notification process's take turns, using the shared state and timings under the commands above:
+  - The app writes `active` before it opens the database, then waits for a busy notification process.
+  - The notification process marks itself busy first, then checks for `active`. Whichever writes first, one of them always sees the other.
+- The notification process's engine starts with `main=off`, so it subscribes to nothing. It never creates a database key or a profile.
+- For each push it runs `/_ntf conns`, then `/_ntf conn messages`, and reads events until `ntfMessage` marks the expected message processed. Then it suspends with `/_app suspend 1`, waiting for `chatSuspended` so the acknowledgements go out.
+- The fetch has three outcomes per connection: a message is coming, the queue is empty, or `error`.
+  - An error keeps the quiet fallback notification, because the message may still be on the relay.
+  - An empty queue means the app already took the message.
+
+**Push registration**
+- The push token and the server's verification code are sent once the engine is running. The engine stores the token and its status itself, and registering again on later launches is harmless.
+- Registration follows the system permission, checked on every engine start: allowed registers, not yet asked asks once, and denied deletes the token, read back from `/_ntf get`, so the server forgets the device.
+
+**Connections**
+- Joining only progresses while the creator's app is in the foreground.
+- The deletion message is sent only for a ready, active contact. The receiving engine keeps the contact, marks it deleted and emits `contactDeletedByContact`.
+- The catch-up also runs while any room is ready, so a deletion missed while offline still gets marked.
+
+**Messages and unread counts**
+- Only `sndError` (and the deprecated `sndErrorAuth`) mean a send failed. The engine retries `sndWarning` itself.
+- The unread count includes every received item still `rcvNew`, not only the messages a room shows: decryption errors, deleted and unsupported items too. Each such hidden item is marked read when an event or a history load brings it, or its room's badge would stay at 1 for good.
+- The engine marks a deleted item rather than removing it, and keeps counting it as unread. A deletion therefore marks the item read, and history loads drop items the engine still lists as deleted.
+- The engine never makes a read item unread again, so a message read on either side stays read, even if a history fetched before the read still lists it `rcvNew`.
+- A message deleted while it is still sending has no item id yet. Once the engine stores it, it is deleted on this device.
+- Overlapping history requests for one room can return out of order. Each room has at most one load running, and a request made meanwhile runs once more after it.
+- Clearing is one `/_clear chat` call. A message that arrives during the call may be deleted by the engine while still on screen, so the history and the unread counts are read again afterwards.
+
+**Files**
+- The engine names a sent file after the last part of its path, which is why each file gets its own folder.
+- It deletes a file but not its folder.
+- Deleting a message deletes its file, so retrying a failed file first copies it to a new name.
+- A failed message the engine never stored has its copy removed by Hivee, since the engine never knew about it.
+- A download can be requested before the sender's upload has finished; the engine starts it when the file's description arrives. `approved_relays=on` is needed because the sender picks the file servers.
+- Files are stored unencrypted (`encrypt=off`) so the system can open them.
+- A refused download puts the file back to offered, so each file is requested at most once per run.
+- If a received file's copy goes missing from the files folder, the engine doesn't notice: the item stays `rcvComplete`, and `/freceive` only accepts files never asked for. Such a file shows as unavailable and can't be downloaded again.
+- The engine reuses a deleted received file's name, so anything cached for a file is keyed by its file id as well as its path.
+- The pinned library doesn't export the engine's own image-resizing functions, so Hivee compresses photos itself. A received photo's size is read from its preview, so the bubble has its final size before the photo downloads.
+- Videos can't stream: the file is encrypted as one stream with a single authentication tag at its end, which is checked before anything is decrypted.
+- Voice messages are ordinary files. The waveform isn't part of the protocol, so each side draws it from the audio, and the recording format matches SimpleX's apps so voice plays both ways.
+
 ## Saved rooms
 
 `rooms.json` is a JSON array of records. Records are decoded one at a time, and invalid ones or repeated ids are skipped:
