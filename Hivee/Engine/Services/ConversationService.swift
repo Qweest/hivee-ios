@@ -60,7 +60,31 @@ final class ConversationService: ObservableObject {
 
     // MARK: Loading and following
 
+    /// Loads still running, one per room. Opening a room and returning from the background both
+    /// ask for one at the same moment (a notification tap does both), and overlapping requests
+    /// could land out of order. A call while one runs leads to one more load after it, so loads
+    /// never overlap and the last call still gets history from after it was made (a clear's
+    /// reload must not take a history fetched before the clear).
+    private var loads: [UUID: Task<Void, Never>] = [:]
+    private var needsReload: Set<UUID> = []
+
     func load(_ id: UUID) async {
+        if let running = loads[id] {
+            needsReload.insert(id)
+            return await running.value
+        }
+        let task = Task {
+            repeat {
+                needsReload.remove(id)
+                await fetchHistory(id)
+            } while needsReload.contains(id)
+            loads[id] = nil
+        }
+        loads[id] = task
+        await task.value
+    }
+
+    private func fetchHistory(_ id: UUID) async {
         // Whether or not it succeeds, the room then shows what it has.
         defer { store.markCurrent(id) }
         guard let contact = rooms.contact(for: id) else { return }

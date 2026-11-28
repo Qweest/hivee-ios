@@ -162,6 +162,10 @@ final class ConversationTests: XCTestCase {
         conversation.load([.stored(itemID: 1, isOutgoing: false, text: "Older", date: .now),
                            .stored(itemID: 2, isOutgoing: false, text: "Newer", date: .now, isUnread: true)])
         XCTAssertEqual(conversation.messages.map(\.isUnread), [false, true])
+        // A history asked for before the read reached the engine still lists it unread; it stays read.
+        conversation.load([.stored(itemID: 1, isOutgoing: false, text: "Older", date: .now, isUnread: true),
+                           .stored(itemID: 2, isOutgoing: false, text: "Newer", date: .now, isUnread: true)])
+        XCTAssertEqual(conversation.messages.map(\.isUnread), [false, true])
     }
 
     func testDeletingAMessageWhileItSendsDeletesItOnceStored() {

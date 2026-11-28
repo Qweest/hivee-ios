@@ -155,6 +155,9 @@ struct Conversation: Equatable, Sendable {
             if let known = message.itemID.flatMap({ existing[$0] }) {
                 var reloaded = message.withID(known.id)
                 reloaded.arrivedLive = known.arrivedLive
+                // Seen here stays read: a history asked for before the read reached the engine
+                // would otherwise make it unread again, with the "New" pill on the next visit.
+                if !known.isUnread { reloaded.isUnread = false }
                 return reloaded
             }
             guard catchesUp, !message.isOutgoing, message.isUnread, message.date > shownNewest else { return message }
