@@ -6,7 +6,7 @@ When a message arrives while Hivee is in the background or closed, the phone sho
 
 ### Turning on
 
-Hivee asks for permission to show notifications once, with the system prompt, the moment a room first has someone in it: when the other person joins a room you created, or when a room you joined connects. That is when a notification starts to mean something; before it, Hivee never asks. Someone who already has a connected room is asked the next time Hivee starts. There is no screen of Hivee's own before the prompt.
+Hivee asks for permission to show notifications once, with the system prompt, on its first launch, as soon as the messaging engine is ready. There is no screen of Hivee's own before the prompt.
 
 Once notifications are allowed, Hivee registers the device with its notification server in the background:
 

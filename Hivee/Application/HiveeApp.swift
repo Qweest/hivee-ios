@@ -17,7 +17,7 @@ struct HiveeApp: App {
         _engine = StateObject(wrappedValue: runtime)
         _rooms = StateObject(wrappedValue: rooms)
         _conversations = StateObject(wrappedValue: ConversationService(runtime: runtime, rooms: rooms))
-        pushRegistration = PushRegistration(runtime: runtime, rooms: rooms.chatRooms)
+        pushRegistration = PushRegistration(runtime: runtime)
         AppDelegate.pushRegistration = pushRegistration
         notifications = AppNotifications(store: rooms.chatRooms)
         AppDelegate.notifications = notifications

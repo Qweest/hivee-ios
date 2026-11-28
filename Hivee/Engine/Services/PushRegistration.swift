@@ -9,16 +9,13 @@ import UserNotifications
 /// back to the engine, which makes the token active. The engine keeps the token and its status in
 /// its own database and turns notifications on for every room once the token is active.
 ///
-/// Registration follows the system setting. Permission is asked for once, when a room first
-/// connects, since that is when a notification starts to mean something. While notifications are
-/// allowed the device stays registered; once they are turned off in Settings, the token is deleted
+/// Registration follows the system setting. Permission is asked for once, the first time the
+/// engine is ready after launch. While notifications are allowed the device stays registered; once they are turned off in Settings, the token is deleted
 /// here and on the server, so the server stops learning when messages arrive.
 @MainActor
 final class PushRegistration {
     private let runtime: EngineRuntime
-    private let rooms: ChatRoomStore
     private var isAsking = false
-    private var roomChanges: AnyCancellable?
     private let logger = Logger(subsystem: "Hivee", category: "Notifications")
     private var token: PushToken?
     /// The token the engine last accepted in this run; registering again on each activation isn't needed.
@@ -28,9 +25,8 @@ final class PushRegistration {
     private var working = false
     private var stateChanges: AnyCancellable?
 
-    init(runtime: EngineRuntime, rooms: ChatRoomStore) {
+    init(runtime: EngineRuntime) {
         self.runtime = runtime
-        self.rooms = rooms
         stateChanges = runtime.$state.sink { [weak self] state in
             guard let self else { return }
             if case .running = state { engineRunning = true } else { engineRunning = false }
@@ -38,11 +34,6 @@ final class PushRegistration {
             // Settings meanwhile; a token or code that arrived while suspended goes through too.
             if engineRunning { Task { await self.followSetting(); self.flush() } }
         }
-        roomChanges = rooms.$states
-            .map { $0.values.contains(.ready) }
-            .removeDuplicates()
-            .filter { $0 }
-            .sink { [weak self] _ in Task { await self?.followSetting() } }
     }
 
     /// Registers, asks or unregisters to match the system's notification setting.
@@ -55,8 +46,8 @@ final class PushRegistration {
         case .denied:
             await unregister()
         case .notDetermined:
-            // Asked once, the first time a room has someone in it.
-            guard rooms.states.values.contains(.ready), !isAsking else { return }
+            // Asked once; the system shows the prompt only the first time.
+            guard !isAsking else { return }
             isAsking = true
             let granted = (try? await center.requestAuthorization(options: [.alert, .badge, .sound])) ?? false
             isAsking = false
