@@ -16,7 +16,7 @@ Hivee is a private messenger for iPhone and iPad (iOS 27+) built on the SimpleX 
    - The prebuilt libraries change only through `scripts/setup-prebuilt-libraries.py`, keeping their pinned checksums.
    - Never log message payloads or keys. Never register the SimpleX URL scheme or claim its link domains.
 7. **Saved data.** Room records decode one by one, dropping invalid or duplicate ones. An unreadable file is backed up, never overwritten.
-8. **Checks.** For code changes, run `swift test --scratch-path /tmp/hivee-ui-tests` and build Debug and Release for an ARM64 simulator (`ARCHS=arm64`). Say in the commit message what was checked on a simulator or device and what wasn't.
+8. **Checks.** For code changes, run `swift test --scratch-path /tmp/hivee-tests` and build Debug and Release for an ARM64 simulator (`ARCHS=arm64`). Say in the commit message what was checked on a simulator or device and what wasn't.
 
 ## Documentation
 

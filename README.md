@@ -53,7 +53,7 @@ xcodebuild -project Hivee.xcodeproj -scheme Hivee -configuration Debug -destinat
 Logic that doesn't need the app or the engine is tested with Swift Package Manager: Home's honeycomb layout, the emoji catalog, the conversation model, and the engine's message formats.
 
 ```bash
-swift test --scratch-path /tmp/hivee-ui-tests
+swift test --scratch-path /tmp/hivee-tests
 ```
 
 Every screen and component has Debug-only SwiftUI previews for its states, in dark mode and at large text sizes, using demo data instead of the engine. The demo data lives in `Hivee/Application/DemoHomePreview.swift`. Home's previews use the real navigation with a pretend partner who joins a few seconds after an invite appears, so the whole flow can be tried in the canvas.
