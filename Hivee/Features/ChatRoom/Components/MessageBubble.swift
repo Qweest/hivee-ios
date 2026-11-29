@@ -542,33 +542,39 @@ private struct WidthLimit: Layout {
 #if DEBUG
 private let previewDate = Date(timeIntervalSince1970: 1_794_564_000)
 
-/// Text and file messages, with runs, a failed message and each download state.
+/// Text and file messages, with runs, emoji-only messages, a failed message and each download state.
 struct MessageBubbleGallery: View {
     var body: some View {
-        // A quick run of the user's own ends in one tail; the others each end their own run.
-        VStack(spacing: 8) {
-            MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "Hey! Are we still on for tonight?", date: previewDate))
-            MessageBubble(message: .stored(itemID: 2, isOutgoing: true, text: "Yes 🙌", date: previewDate), hasTail: false)
-            MessageBubble(message: .stored(itemID: 11, isOutgoing: true, text: "🎉", date: previewDate), hasTail: false)
-            MessageBubble(message: .stored(itemID: 12, isOutgoing: false, text: "😂😂", date: previewDate))
-            MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
-            MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true),
-                          band: .failed)
-            MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate,
-                                           file: FileAttachment(fileID: 1, name: "Trip plan.pdf", size: 2_400_000, state: .ready)), hasTail: false)
-            MessageBubble(message: .stored(itemID: 6, isOutgoing: true, text: "", date: previewDate,
-                                           file: FileAttachment(fileID: 2, name: "Budget 2026.numbers", size: 184_000, state: .ready)))
-            MessageBubble(message: .stored(itemID: 7, isOutgoing: false, text: "", date: previewDate,
-                                           file: FileAttachment(fileID: 3, name: "Photos from the weekend with a long name.zip", size: 640_000_000, state: .offered)), hasTail: false)
-            MessageBubble(message: .stored(itemID: 8, isOutgoing: false, text: "", date: previewDate,
-                                           file: FileAttachment(fileID: 4, name: "notes.txt", size: 1_200, state: .downloading)), hasTail: false)
-            MessageBubble(message: .stored(itemID: 9, isOutgoing: false, text: "", date: previewDate,
-                                           file: FileAttachment(fileID: 5, name: "Old invoice.pdf", size: 96_000, state: .unavailable)), band: .unavailable)
-            MessageBubble(message: .stored(itemID: 10, isOutgoing: true, text: "", date: previewDate, isFailed: true,
-                                           file: FileAttachment(fileID: 6, name: "Slides.key", size: 18_500_000, state: .ready)), band: .failed)
+        // Quick runs end in one tail; the others each end their own run.
+        ScrollView {
+            VStack(spacing: 8) {
+                MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "Hey! Are we still on for tonight?", date: previewDate))
+                MessageBubble(message: .stored(itemID: 2, isOutgoing: true, text: "Yes 🙌", date: previewDate), hasTail: false)
+                // Emoji-only: one to three show big, one made of several parts counts as one, and a
+                // fourth turns them back into ordinary text.
+                MessageBubble(message: .stored(itemID: 11, isOutgoing: true, text: "🎉", date: previewDate), hasTail: false)
+                MessageBubble(message: .stored(itemID: 13, isOutgoing: true, text: "👍👍👍", date: previewDate))
+                MessageBubble(message: .stored(itemID: 12, isOutgoing: false, text: "😂😂", date: previewDate), hasTail: false)
+                MessageBubble(message: .stored(itemID: 14, isOutgoing: false, text: "👨‍👩‍👧", date: previewDate), hasTail: false)
+                MessageBubble(message: .stored(itemID: 15, isOutgoing: false, text: "🍋🌿🪐🦊", date: previewDate))
+                MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
+                MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true),
+                              band: .failed)
+                MessageBubble(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 1, name: "Trip plan.pdf", size: 2_400_000, state: .ready)), hasTail: false)
+                MessageBubble(message: .stored(itemID: 6, isOutgoing: true, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 2, name: "Budget 2026.numbers", size: 184_000, state: .ready)))
+                MessageBubble(message: .stored(itemID: 7, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 3, name: "Photos from the weekend with a long name.zip", size: 640_000_000, state: .offered)), hasTail: false)
+                MessageBubble(message: .stored(itemID: 8, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 4, name: "notes.txt", size: 1_200, state: .downloading)), hasTail: false)
+                MessageBubble(message: .stored(itemID: 9, isOutgoing: false, text: "", date: previewDate,
+                                               file: FileAttachment(fileID: 5, name: "Old invoice.pdf", size: 96_000, state: .unavailable)), band: .unavailable)
+                MessageBubble(message: .stored(itemID: 10, isOutgoing: true, text: "", date: previewDate, isFailed: true,
+                                               file: FileAttachment(fileID: 6, name: "Slides.key", size: 18_500_000, state: .ready)), band: .failed)
+            }
+            .padding(12)
         }
-        .padding(12)
-        .frame(maxHeight: .infinity)
         .background(PreviewRoomColor())
     }
 }
