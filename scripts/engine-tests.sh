@@ -1,10 +1,15 @@
 #!/bin/bash
 # The daily story against the real engine and SimpleX's public servers, on two simulators of its
 # own ("Hivee Engine Test A" and "B", created on first use, so no other simulator is touched).
-# It starts from fresh installs and builds up state the way real use does: two rooms connected
-# in each direction, messages both ways, catching up after a cold start and from the background
-# with unread badges and "New", deleting a room ("Left the room" on the other side), and a
-# restart that must bring everything back. It stops at the first failing step.
+# Both are erased first, so each run starts as two new users, and builds up state the way real
+# use does: two rooms connected in each direction, messages both ways, catching up after a cold
+# start and from the background with unread badges and "New", opening a room from a notification
+# with the app in the background and closed, deleting a room ("Left the room" on the other side),
+# and a restart that must bring everything back. It stops at the first failing step.
+#
+# A allows notifications and B declines. Simulators get no push token from Apple, so nothing
+# registers with Hivee's notification server; the notifications A opens are pushed by this script
+# with `simctl push`, shaped like the ones the notification extension shows.
 #
 # Each run's results go to .build/test-runs/<date-time>/: a log, summary.txt (PASSED or the
 # failing step), and per step Maestro's output and, on failure, a screenshot of each simulator.
@@ -83,11 +88,31 @@ connect() {
   step "$joiner" "names it $name" rename NAME="$name"
 }
 
+# notify <name> <message>: pushes A a notification for room <name>, as the extension would show
+# it. The room's id comes from A's saved rooms.
+notify() {
+  local name="$1" message="$2" container id
+  current="pushing A a notification for $name"
+  container="$(xcrun simctl get_app_container "$a" "$bundle" group.com.midnightcat.hivee)"
+  id="$(python3 -c 'import json,sys
+rooms = json.load(open(sys.argv[1]))
+print(next(r["room"]["id"] for r in rooms if r["room"]["name"] == sys.argv[2]))' "$container/Hivee/rooms.json" "$name")"
+  python3 -c 'import json,sys
+print(json.dumps({"aps": {"alert": {"title": sys.argv[1], "body": sys.argv[2]}, "sound": "default",
+  "thread-id": sys.argv[3]}, "roomID": sys.argv[3]}))' "$name" "$message" "$id" > "$run_dir/push.json"
+  xcrun simctl push "$a" "$bundle" "$run_dir/push.json" >/dev/null
+}
+
 a="$(simulator A)"
 b="$(simulator B)"
 echo "==> Simulators: A $a, B $b"
+# Erasing resets what a reinstall keeps, such as the answer to the notification prompt and
+# whether iOS asks before opening an invite link in Hivee.
+current="erasing the simulators"
 for id in "$a" "$b"; do
-  xcrun simctl boot "$id" 2>/dev/null || true
+  xcrun simctl shutdown "$id" 2>/dev/null || true
+  xcrun simctl erase "$id"
+  xcrun simctl boot "$id"
   xcrun simctl bootstatus "$id" -b >/dev/null
 done
 
@@ -97,18 +122,15 @@ derived_data=.build/ui-tests
 xcodebuild -project Hivee.xcodeproj -scheme Hivee -configuration Debug -destination "platform=iOS Simulator,id=$a" \
   -derivedDataPath "$derived_data" ARCHS=arm64 -quiet build
 
-# Uninstalling removes the app's data and its App Group container; the database key lives in the
-# Keychain, which survives that, so it is reset too. Each run then starts with new profiles.
-current="installing fresh copies"
+current="installing the app"
 for id in "$a" "$b"; do
-  xcrun simctl uninstall "$id" "$bundle" 2>/dev/null || true
-  xcrun simctl keychain "$id" reset
   xcrun simctl install "$id" "$derived_data/Build/Products/Debug-iphonesimulator/Hivee.app"
 done
 
 tag="$(date +%H%M%S)"
-step A "first launch" launch
-step B "first launch" launch
+step A "first launch, allowing notifications" launch PERMISSION=allow
+step B "first launch, declining notifications" launch PERMISSION=deny
+step A "makes Hivee's banners stay until tapped" persistent-banners
 
 # Two rooms, one made on each side, with a message each way.
 connect A B "Room 1"
@@ -152,6 +174,25 @@ step A "comes back" foreground
 step A "shows 2 unread in Room 2" expect-unread NAME="Room 2" COUNT=2
 step A "opens Room 2" open-room NAME="Room 2"
 step A "sees the message" expect MESSAGE="Warm 2 $tag"
+step A "goes Home" go-home
+
+# Notification opens: tapping a notification opens its room, from the background and from closed.
+step A "goes to the background" background
+step B "opens Room 2" open-room NAME="Room 2"
+step B "writes while A is away" send MESSAGE="Push 2 $tag"
+step B "goes Home" go-home
+notify "Room 2" "Push 2 $tag"
+step A "opens Room 2 from its notification" tap-notification NAME="Room 2"
+step A "sees the message" expect MESSAGE="Push 2 $tag"
+step A "goes Home" go-home
+current="stopping A"
+xcrun simctl terminate "$a" "$bundle" 2>/dev/null || true
+step B "opens Room 1" open-room NAME="Room 1"
+step B "writes while A is closed" send MESSAGE="Push 1 $tag"
+step B "goes Home" go-home
+notify "Room 1" "Push 1 $tag"
+step A "starts in Room 1 from its notification" tap-notification NAME="Room 1"
+step A "sees the message" expect MESSAGE="Push 1 $tag"
 step A "goes Home" go-home
 
 # A deletes Room 1; B sees the other person leave and deletes its side too.

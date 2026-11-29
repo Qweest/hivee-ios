@@ -1,0 +1,13 @@
+# Taps the banner the script just pushed and expects Hivee to open on room ${NAME}. The banner
+# belongs to the system, which Maestro can't query, so it is tapped where banners appear.
+appId: com.midnightcat.hivee
+---
+- tapOn:
+    point: "50%,10%"
+- extendedWaitUntil:
+    visible:
+      id: chat-room
+    timeout: 120000
+- assertVisible:
+    id: chat-room-name
+    text: ${NAME}

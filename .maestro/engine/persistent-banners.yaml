@@ -1,0 +1,31 @@
+# Sets Hivee's banners to Persistent in Settings, so a pushed banner waits for the test to tap it,
+# then brings Hivee back to the front. Rows are centered before tapping, since Settings' floating
+# search field covers the bottom of the list.
+appId: com.apple.Preferences
+---
+- launchApp:
+    stopApp: true
+- scrollUntilVisible:
+    element: "Apps"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Apps"
+- scrollUntilVisible:
+    element: "Hivee"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Hivee"
+- tapOn: "Notifications"
+- tapOn: "Banner Style"
+- tapOn: "Persistent"
+- waitForAnimationToEnd
+- assertVisible: "Persistent"
+- stopApp
+- launchApp:
+    appId: com.midnightcat.hivee
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: add-room
+    timeout: 30000
+- waitForAnimationToEnd

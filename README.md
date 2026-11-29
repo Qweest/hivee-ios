@@ -76,17 +76,18 @@ scripts/ui-tests.sh
 
 ### Engine test
 
-`scripts/engine-tests.sh` is the daily end-to-end story against the real engine and SimpleX's public servers. It runs on two simulators of its own, "Hivee Engine Test A" and "B", which it creates on first use, so no other simulator's data is touched. Each run starts from fresh installs and builds up state the way real use does:
+`scripts/engine-tests.sh` is the daily end-to-end story against the real engine and SimpleX's public servers. It runs on two simulators of its own, "Hivee Engine Test A" and "B", which it creates on first use, so no other simulator's data is touched. Each run erases both, so it starts as two new users, and builds up state the way real use does:
 
-1. Both apps start with new profiles.
+1. Both apps start with new profiles. A allows notifications, with Hivee's banners set in Settings to stay until tapped, and B declines.
 2. A creates Room 1. The script reads the invite link from the QR code on A's screen, B opens it and joins, both name it "Room 1", and a message goes each way.
 3. B creates Room 2 the same way, and A joins.
 4. A is closed while B writes in both rooms. A starts again and shows one unread on each bubble, and opening Room 1 shows the message with "New" above it and clears its badge.
 5. A goes to the background while B writes in Room 2. A comes back and shows two unread there.
-6. A deletes Room 1, B sees "Left the room", and B deletes its side.
-7. Both apps restart and must show Room 2 with its history, and no Room 1.
+6. B writes again, once while A is in the background and once while it is closed. Each time a notification for the room is pushed to A, and tapping it must open that room with the message.
+7. A deletes Room 1, B sees "Left the room", and B deletes its side.
+8. Both apps restart and must show Room 2 with its history, and no Room 1.
 
-It stops at the first failing step and takes about 20 minutes. Each run's results go to `.build/test-runs/<date-time>/`: the log, `summary.txt` (PASSED, or the step that failed), and each step's Maestro output, with screenshots of both simulators when a step fails. Test devices decline notification permission, so they never register with Hivee's notification server. `KEEP=1` leaves both simulators running afterwards.
+Simulators get no push token from Apple, so nothing registers with Hivee's notification server, and the notification extension never runs. The notifications in step 6 are pushed by the script with `xcrun simctl push`, shaped like the ones the extension shows, so they test opening a room from a notification, not delivery. It stops at the first failing step and takes about 25 minutes. Each run's results go to `.build/test-runs/<date-time>/`: the log, `summary.txt` (PASSED, or the step that failed), and each step's Maestro output, with screenshots of both simulators when a step fails. `KEEP=1` leaves both simulators running afterwards.
 
 ```bash
 scripts/engine-tests.sh

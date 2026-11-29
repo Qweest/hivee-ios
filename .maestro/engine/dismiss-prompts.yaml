@@ -1,9 +1,16 @@
-# A fresh install asks for notification permission once the engine starts, whenever that is.
-# Test devices decline, so test runs never register with Hivee's notification server.
+# Declines a notification prompt if one shows. Setting the permission to deny at launch doesn't
+# always stop iOS asking. The tap closes the prompt, but Maestro can report it as failed while
+# looking again, so it is optional and the prompt's absence is checked instead.
 appId: com.midnightcat.hivee
 ---
 - runFlow:
     when:
       visible: "Don’t Allow"
     commands:
-      - tapOn: "Don’t Allow"
+      - tapOn:
+          text: "Don’t Allow"
+          retryTapIfNoChange: false
+          optional: true
+      - extendedWaitUntil:
+          notVisible: "Don’t Allow"
+          timeout: 10000
