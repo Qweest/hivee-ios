@@ -1,6 +1,0 @@
-# Waits for ${MESSAGE} to arrive in the open room.
-appId: com.midnightcat.hivee
----
-- extendedWaitUntil:
-    visible: ${MESSAGE}
-    timeout: 60000

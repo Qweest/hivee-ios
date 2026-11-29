@@ -20,7 +20,6 @@ struct ComposerTextView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> FieldTextView {
         let view = FieldTextView()
-        view.accessibilityIdentifier = "composer-field"
         view.delegate = context.coordinator
         view.font = .preferredFont(forTextStyle: .body)
         view.adjustsFontForContentSizeCategory = true

@@ -40,7 +40,6 @@ struct InviteQRCode: View {
         .accessibilityElement()
         .accessibilityLabel("Invite QR code")
         .accessibilityAddTraits(.isImage)
-        .accessibilityIdentifier("invite-qr")
         .task(id: url) { image = QRCodeImage.make(for: url.absoluteString) }
     }
 }

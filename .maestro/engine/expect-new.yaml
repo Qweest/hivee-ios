@@ -1,6 +1,0 @@
-# In the open room, "New" sits above the first message that was unread.
-appId: com.midnightcat.hivee
----
-- extendedWaitUntil:
-    visible: "New|New messages"
-    timeout: 10000

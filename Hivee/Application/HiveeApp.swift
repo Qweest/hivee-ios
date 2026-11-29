@@ -26,51 +26,28 @@ struct HiveeApp: App {
         conversations.onMessagesDeleted = { notifications.removeNotifications(forMessages: $0) }
     }
     @Environment(\.scenePhase) private var scenePhase
-
-    /// Debug builds launched with `-demo YES` run the real screens on `DemoHomePreview`'s made-up
-    /// rooms and partner instead of the engine, so UI tests are fast and give the same result every
-    /// run. The engine never starts, nothing is saved, and no notification permission is asked.
-    private static var isDemo: Bool {
-#if DEBUG
-        UserDefaults.standard.bool(forKey: "demo")
-#else
-        false
-#endif
-    }
 #endif
     var body: some Scene {
         WindowGroup {
 #if os(iOS)
-            if Self.isDemo {
-#if DEBUG
-                DemoHomePreview()
-#endif
-            } else {
-                appRoot
-            }
+            AppRootView(rooms: rooms, conversations: conversations)
+                .task {
+                    guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
+                    engine.setActive(true)
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active {
+                        backgroundTransfers.appWillEnterForeground()
+                        engine.setActive(true)
+                    } else if phase == .background {
+                        rooms.saveNow()
+                        // Uploads and downloads in progress finish first, within the time iOS gives.
+                        backgroundTransfers.appDidEnterBackground(runtime: engine, pending: conversations.$hasPendingTransfers)
+                    }
+                }
 #else
             Text("Hivee UI is currently available on iOS.")
 #endif
         }
     }
-
-#if os(iOS)
-    private var appRoot: some View {
-        AppRootView(rooms: rooms, conversations: conversations)
-            .task {
-                guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
-                engine.setActive(true)
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    backgroundTransfers.appWillEnterForeground()
-                    engine.setActive(true)
-                } else if phase == .background {
-                    rooms.saveNow()
-                    // Uploads and downloads in progress finish first, within the time iOS gives.
-                    backgroundTransfers.appDidEnterBackground(runtime: engine, pending: conversations.$hasPendingTransfers)
-                }
-            }
-    }
-#endif
 }

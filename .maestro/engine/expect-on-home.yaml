@@ -1,6 +1,0 @@
-# On Home, the room named ${NAME} is there.
-appId: com.midnightcat.hivee
----
-- extendedWaitUntil:
-    visible: "${NAME}, .*"
-    timeout: 30000

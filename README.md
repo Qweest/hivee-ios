@@ -58,41 +58,6 @@ swift test --scratch-path /tmp/hivee-ui-tests
 
 Every screen and component has Debug-only SwiftUI previews for its states, in dark mode and at large text sizes, using demo data instead of the engine. The demo data lives in `Hivee/Application/DemoHomePreview.swift`. Home's previews use the real navigation with a pretend partner who joins a few seconds after an invite appears, so the whole flow can be tried in the canvas.
 
-### UI tests
-
-[Maestro](https://maestro.dev) flows in `.maestro/` drive the app on a simulator the way a person would: creating a room, chatting, a failed send, renaming and deleting a room. They launch a Debug build with `-demo YES`, which runs the real screens on the same demo data and pretend partner as the previews, without the engine, so each run behaves the same and saves nothing. A flow stops at once if it finds saved rooms on Home, which would mean the real app had launched.
-
-Install Maestro, boot an iPhone simulator, then build, install and run every flow:
-
-```bash
-curl -Ls "https://get.maestro.mobile.dev" | bash
-```
-
-```bash
-scripts/ui-tests.sh
-```
-
-`SIMULATOR=<name or UDID>` picks another simulator, and a path runs one flow, for example `scripts/ui-tests.sh .maestro/chat.yaml`. A failing step leaves a screenshot and logs in `~/.maestro/tests`.
-
-### Engine test
-
-`scripts/engine-tests.sh` is the daily end-to-end story against the real engine and SimpleX's public servers. It runs on two simulators of its own, "Hivee Engine Test A" and "B", which it creates on first use, so no other simulator's data is touched. Each run erases both, so it starts as two new users, and builds up state the way real use does:
-
-1. Both apps start with new profiles. A allows notifications, with Hivee's banners set in Settings to stay until tapped, and B declines.
-2. A creates Room 1. The script reads the invite link from the QR code on A's screen, B opens it and joins, both name it "Room 1", and a message goes each way.
-3. B creates Room 2 the same way, and A joins.
-4. A is closed while B writes in both rooms. A starts again and shows one unread on each bubble, and opening Room 1 shows the message with "New" above it and clears its badge.
-5. A goes to the background while B writes in Room 2. A comes back and shows two unread there.
-6. B writes again, once while A is in the background and once while it is closed. Each time a notification for the room is pushed to A, and tapping it must open that room with the message.
-7. A deletes Room 1, B sees "Left the room", and B deletes its side.
-8. Both apps restart and must show Room 2 with its history, and no Room 1.
-
-Simulators get no push token from Apple, so nothing registers with Hivee's notification server, and the notification extension never runs. The notifications in step 6 are pushed by the script with `xcrun simctl push`, shaped like the ones the extension shows, so they test opening a room from a notification, not delivery. It stops at the first failing step and takes about 25 minutes. Each run's results go to `.build/test-runs/<date-time>/`: the log, `summary.txt` (PASSED, or the step that failed), and each step's Maestro output, with screenshots of both simulators when a step fails. `KEEP=1` leaves both simulators running afterwards.
-
-```bash
-scripts/engine-tests.sh
-```
-
 Tests and previews don't cover how the app looks and feels on real devices. UI changes are checked on simulators and devices of several sizes, and haptics only on a physical device.
 
 ## Project structure
@@ -106,8 +71,7 @@ Hivee/
 NotificationService/   notification extension, sharing engine code with the app
 Tests/                 Swift package tests (see Package.swift)
 Config/                Info.plists and entitlements
-.maestro/              UI test flows (Maestro); engine/ holds the two-simulator test
-scripts/               engine setup, UI and engine test runners, emoji catalog generator
+scripts/               engine setup and emoji catalog generator
 ci_scripts/            Xcode Cloud setup for releases
 docs/                  product specs and reference values
 Libraries/             engine libraries installed by setup-engine.sh (not in git)

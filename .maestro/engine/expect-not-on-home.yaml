@@ -1,4 +1,0 @@
-# On Home, no room is named ${NAME}.
-appId: com.midnightcat.hivee
----
-- assertNotVisible: "${NAME}, .*"

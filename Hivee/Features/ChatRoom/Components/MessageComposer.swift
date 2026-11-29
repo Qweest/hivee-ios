@@ -97,7 +97,6 @@ struct MessageComposer: View {
         .buttonStyle(.plain)
         .glassShape(id: "send", in: glass, tint: .accentColor, radius: Metrics.minHeight / 2, circular: true)
         .accessibilityLabel("Send")
-        .accessibilityIdentifier("send-button")
     }
 }
 
