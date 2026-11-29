@@ -6,7 +6,7 @@ import SwiftUI
 /// The bubble is wider for a longer message; at the largest text sizes the waveform gets narrower so
 /// the bubble still fits. Tapping the bubble plays it, or pauses it while it plays; one message
 /// plays at a time. The played part of the waveform is solid and the rest faint, and the length
-/// counts down while it plays; tapping the waveform plays from that point. Before the recording is
+/// counts down while it plays; once started, tapping the waveform plays from that point. Before the recording is
 /// on this device, the button is a download arrow (or a spinner while it comes) and the waveform
 /// rests as a row of short bars; its real shape fades in once the recording is here.
 struct VoiceContent: View {
@@ -92,14 +92,19 @@ struct VoiceContent: View {
         .frame(minWidth: Metrics.narrowestWave, idealWidth: waveWidth, maxWidth: waveWidth)
         .frame(height: waveHeight)
         .overlay {
-            // Tapping it plays from there. Until the recording is here the tap goes to the bubble,
-            // which downloads it.
+            // Once it is playing or paused part way, tapping it plays from there; before that the
+            // waveform is most of the bubble, so a tap plays from the start as the bubble's would.
+            // Until the recording is here the tap goes to the bubble, which downloads it.
             GeometryReader { geometry in
                 Color.clear
                     .contentShape(.rect)
                     .onTapGesture { point in
                         guard let url, geometry.size.width > 0 else { return }
-                        player.seek(messageID, url: url, to: min(1, max(0, point.x / geometry.size.width)))
+                        if isCurrent {
+                            player.seek(messageID, url: url, to: min(1, max(0, point.x / geometry.size.width)))
+                        } else {
+                            player.toggle(messageID, url: url)
+                        }
                     }
             }
             .allowsHitTesting(url != nil)
@@ -139,12 +144,16 @@ struct VoiceBars: View {
     }
 
     /// The waveform's levels spread over the given number of bars, or resting bars while unknown.
+    /// Each bar covers an equal stretch of the levels and is as tall as the loudest in it, so a
+    /// narrow waveform keeps its peaks rather than skipping them; with more bars than levels,
+    /// neighbouring bars repeat a level.
     static func resample(_ levels: [Float]?, to count: Int) -> [Float] {
         guard count > 0 else { return [] }
         guard let levels, !levels.isEmpty else { return Array(repeating: Metrics.restingBar, count: count) }
         return (0..<count).map { index in
-            let position = Double(index) / Double(max(1, count - 1)) * Double(levels.count - 1)
-            return levels[Int(position.rounded())]
+            let start = index * levels.count / count
+            let end = max(start + 1, (index + 1) * levels.count / count)
+            return levels[start..<end].max() ?? 0
         }
     }
 }

@@ -481,6 +481,15 @@ final class VoicePlayer: NSObject, AVAudioPlayerDelegate {
                 guard context?.source == .system else { return }
                 MainActor.assumeIsolated { self?.pause() }
             },
+            // Headphones unplugged or disconnected: it pauses, as iOS apps do, rather than going
+            // on out loud from the speaker.
+            NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil,
+                                                   queue: .main) { [weak self] note in
+                let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
+                    .flatMap(AVAudioSession.RouteChangeReason.init(rawValue:))
+                guard reason == .oldDeviceUnavailable else { return }
+                MainActor.assumeIsolated { self?.pause() }
+            },
         ]
     }
 
