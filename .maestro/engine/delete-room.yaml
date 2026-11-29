@@ -1,0 +1,12 @@
+# Deletes the open room from its menu, confirming, and lands on Home.
+appId: com.midnightcat.hivee
+---
+- tapOn:
+    id: chat-room-options
+- tapOn: Delete Room
+- tapOn: Delete
+- extendedWaitUntil:
+    visible:
+      id: add-room
+    timeout: 10000
+- waitForAnimationToEnd

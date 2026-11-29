@@ -1,0 +1,6 @@
+# In the open room, the other person's deletion arrived: "Left the room" closes the conversation.
+appId: com.midnightcat.hivee
+---
+- extendedWaitUntil:
+    visible: "Left the room|The other person left the room"
+    timeout: 60000

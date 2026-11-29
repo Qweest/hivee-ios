@@ -1,0 +1,7 @@
+# On Home, the room named ${NAME} has no unread badge.
+appId: com.midnightcat.hivee
+---
+- extendedWaitUntil:
+    visible: "${NAME}, [^,]*"
+    timeout: 10000
+- assertNotVisible: "${NAME}, .*unread.*"

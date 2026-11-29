@@ -1,0 +1,6 @@
+# On Home, the room named ${NAME} shows ${COUNT} unread (its bubble's label ends with the count).
+appId: com.midnightcat.hivee
+---
+- extendedWaitUntil:
+    visible: "${NAME}, .*, ${COUNT} unread messages?"
+    timeout: 60000

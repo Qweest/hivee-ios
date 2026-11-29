@@ -1,0 +1,9 @@
+# Leaves the open room for Home.
+appId: com.midnightcat.hivee
+---
+- tapOn: Back
+- extendedWaitUntil:
+    visible:
+      id: add-room
+    timeout: 10000
+- waitForAnimationToEnd

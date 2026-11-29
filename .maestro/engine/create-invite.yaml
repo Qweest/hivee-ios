@@ -1,11 +1,14 @@
-# Adds a room and opens it; the engine makes its invite and the QR code appears.
+# Adds a room on Home and opens it; the engine makes its invite and the QR code appears. Rooms
+# the story already named "Room <n>" are skipped, so the new, randomly named bubble is the one opened.
 appId: com.midnightcat.hivee
 ---
 - runFlow: dismiss-prompts.yaml
 - tapOn:
     id: add-room
+- waitForAnimationToEnd
 - tapOn:
     id: "room-.*"
+    text: "^(?!Room [0-9]).*$"
 - extendedWaitUntil:
     visible:
       id: invite-qr

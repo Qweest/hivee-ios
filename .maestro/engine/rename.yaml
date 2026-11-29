@@ -1,0 +1,17 @@
+# Renames the open room to ${NAME} in its edit sheet, so later steps can find it on Home.
+appId: com.midnightcat.hivee
+---
+- runFlow: dismiss-prompts.yaml
+- tapOn:
+    id: chat-room-name
+- tapOn:
+    id: room-name-field
+- eraseText
+- inputText: ${NAME}
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: Close
+- waitForAnimationToEnd
+- assertVisible:
+    id: chat-room-name
+    text: ${NAME}

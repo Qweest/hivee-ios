@@ -1,0 +1,11 @@
+# Stops and starts the app again, as after a restart, and waits for Home.
+appId: com.midnightcat.hivee
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: add-room
+    timeout: 120000
+- runFlow: dismiss-prompts.yaml
+- waitForAnimationToEnd

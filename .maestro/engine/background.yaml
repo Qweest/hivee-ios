@@ -1,0 +1,5 @@
+# Leaves the app for the Home Screen, so its engine suspends.
+appId: com.midnightcat.hivee
+---
+- pressKey: Home
+- waitForAnimationToEnd
