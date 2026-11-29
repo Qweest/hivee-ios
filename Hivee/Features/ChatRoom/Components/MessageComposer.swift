@@ -112,21 +112,4 @@ private extension View {
     }
 }
 
-#if DEBUG
-struct MessageComposerGallery: View {
-    @State private var isFocused = false
-
-    var body: some View {
-        VStack {
-            Spacer()
-            MessageComposer(isFocused: $isFocused).padding(.horizontal, 12).padding(.bottom, 8)
-        }
-        .background(PreviewRoomColor())
-    }
-}
-
-#Preview("Composer") { MessageComposerGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { MessageComposerGallery() }
-#endif
-
 #endif

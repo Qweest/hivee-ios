@@ -26,20 +26,4 @@ struct RoomDeleteButton: View {
     }
 }
 
-#if DEBUG
-struct RoomDeleteButtonGallery: View {
-    var body: some View {
-        let room = Room.fixtures(count: 1)[0]
-        RoomBubble(room: room, unreadCount: 3) {}
-            .overlay {
-                RoomDeleteButton(roomName: room.name) {}
-                    .offset(BubbleMetrics.deleteOffset)
-            }
-            .padding(40)
-    }
-}
-
-#Preview("On a bubble") { RoomDeleteButtonGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { RoomDeleteButtonGallery() }
-#endif
 #endif

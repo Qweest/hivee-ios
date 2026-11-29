@@ -167,22 +167,4 @@ private final class PickAction {
     func update(_ pick: @escaping (String) -> Void) { self.pick = pick }
 }
 
-#if DEBUG
-struct EmojiPickerGallery: View {
-    @State private var selected = "🦊"
-
-    var body: some View {
-        Form {
-            Section {
-                EmojiPicker(selected: selected) { selected = $0 }
-                    .listRowInsets(EdgeInsets())
-            }
-        }
-    }
-}
-
-#Preview("Emoji picker") { EmojiPickerGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { EmojiPickerGallery() }
-#endif
-
 #endif

@@ -34,22 +34,4 @@ struct SystemPill: View {
     }
 }
 
-#if DEBUG
-struct SystemPillGallery: View {
-    var body: some View {
-        VStack(spacing: 16) {
-            SystemPill("New")
-            SystemPill("Left the room")
-            SystemPill("December 12, 2024")
-            SystemPill("New", fadesIn: true)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(PreviewRoomColor())
-    }
-}
-
-#Preview("Pills") { SystemPillGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { SystemPillGallery() }
-#endif
-
 #endif

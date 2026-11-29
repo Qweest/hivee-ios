@@ -83,17 +83,4 @@ struct AttachmentButtons: View {
     }
 }
 
-#if DEBUG
-struct AttachmentButtonsGallery: View {
-    var body: some View {
-        AttachmentButtons()
-            .padding()
-            .background(PreviewRoomColor())
-    }
-}
-
-#Preview("Attachment buttons") { AttachmentButtonsGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { AttachmentButtonsGallery() }
-#endif
-
 #endif

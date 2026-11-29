@@ -106,19 +106,8 @@ struct RoomBackgroundGallery: View {
     }
 }
 
-/// A phone on its side.
-struct RoomBackgroundLandscapeGallery: View {
-    var body: some View {
-        ScrollView(.horizontal) {
-            RoomBackground(room: Room.fixtures(count: 6)[5])
-                .frame(width: 874, height: 402)
-        }
-    }
-}
-
 #Preview("Waiting and connected") { RoomBackgroundGallery() }
 #Preview("Dark, large text", traits: .darkLargeText()) { RoomBackgroundGallery() }
-#Preview("Landscape") { RoomBackgroundLandscapeGallery() }
 #endif
 
 #endif

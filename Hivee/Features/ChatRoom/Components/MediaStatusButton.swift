@@ -63,27 +63,4 @@ struct MediaStatusButton: View {
     }
 }
 
-#if DEBUG
-/// A download button that turns into a spinner when tapped, and a video's play symbol.
-struct MediaStatusButtonGallery: View {
-    @State private var status = MediaStatusButton.Status.download(size: 2_400_000)
-
-    var body: some View {
-        VStack(spacing: 16) {
-            card(MediaStatusButton(status: status) { status = .loading })
-            card(MediaStatusButton(status: .play))
-        }
-    }
-
-    private func card(_ button: MediaStatusButton) -> some View {
-        button
-            .frame(width: 240, height: 180)
-            .background(LinearGradient(colors: [.orange, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .clipShape(.rect(cornerRadius: 18))
-    }
-}
-
-#Preview("Download and play") { MediaStatusButtonGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { MediaStatusButtonGallery() }
-#endif
 #endif

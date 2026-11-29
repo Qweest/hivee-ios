@@ -204,22 +204,4 @@ private struct PageDots: UIViewRepresentable {
     }
 }
 
-#if DEBUG
-struct FooterPagesGallery: View {
-    @State private var mode = FooterMode.text
-    @State private var isFocused = false
-
-    var body: some View {
-        VStack {
-            Spacer()
-            FooterPages(mode: $mode) { MessageComposer(isFocused: $isFocused) }
-        }
-        .background(PreviewRoomColor())
-    }
-}
-
-#Preview("Footer pages") { FooterPagesGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { FooterPagesGallery() }
-#endif
-
 #endif

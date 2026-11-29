@@ -39,29 +39,4 @@ struct FileStatusIcon: View {
     }
 }
 
-#if DEBUG
-struct FileStatusIconGallery: View {
-    var body: some View {
-        VStack(spacing: 16) {
-            ForEach([false, true], id: \.self) { outgoing in
-                HStack(spacing: 16) {
-                    FileStatusIcon(symbol: "document.circle.fill", isLoading: false, isOutgoing: outgoing)
-                    FileStatusIcon(symbol: "arrow.down.circle.fill", isLoading: false, isOutgoing: outgoing)
-                    FileStatusIcon(symbol: "play.circle.fill", isLoading: false, isOutgoing: outgoing)
-                    FileStatusIcon(symbol: "pause.circle.fill", isLoading: false, isOutgoing: outgoing)
-                    FileStatusIcon(symbol: "play.circle.fill", isLoading: true, isOutgoing: outgoing)
-                }
-                .padding(12)
-                .foregroundStyle(outgoing ? Color.white : Color.primary)
-                .background(outgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground), in: .capsule)
-            }
-        }
-        .padding()
-    }
-}
-
-#Preview("States") { FileStatusIconGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { FileStatusIconGallery() }
-#endif
-
 #endif

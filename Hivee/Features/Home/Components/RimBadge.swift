@@ -42,21 +42,4 @@ private enum RimBadgeMetrics {
     static let hiddenScale: CGFloat = 0.001
 }
 
-#if DEBUG
-struct RimBadgeGallery: View {
-    var body: some View {
-        HStack(spacing: 16) {
-            RimBadge(fill: Color(uiColor: .systemRed)) { Text("3") }
-            RimBadge(fill: Color(uiColor: .systemRed)) { Text("12") }
-            RimBadge(fill: Color(uiColor: .systemRed)) { Text("99+") }
-            RimBadge(fill: Color(uiColor: .systemGray)) { Image(systemName: "minus").fontWeight(.bold).imageScale(.small) }
-        }
-        .padding()
-        .background(Color.teal)
-    }
-}
-
-#Preview("Badges") { RimBadgeGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { RimBadgeGallery() }
-#endif
 #endif

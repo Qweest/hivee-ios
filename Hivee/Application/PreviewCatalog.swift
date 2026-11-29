@@ -83,9 +83,6 @@ struct PreviewCatalog: View {
     private static let galleries = [
         GallerySection(title: "Home Components", entries: [
             Entry("Room bubbles") { RoomBubbleGallery() },
-            Entry("Room avatars") { RoomAvatarGallery() },
-            Entry("Rim badges") { RimBadgeGallery() },
-            Entry("Delete button") { RoomDeleteButtonGallery() },
             Entry("Wobble") { BubbleWobbleGallery() },
         ]),
         GallerySection(title: "Room Components", entries: [
@@ -93,29 +90,16 @@ struct PreviewCatalog: View {
             Entry("Photo bubbles") { PhotoBubbleGallery() },
             Entry("Video bubbles") { VideoBubbleGallery() },
             Entry("Voice messages") { VoiceMessageGallery() },
-            Entry("Message list") { MessageCollectionGallery() },
-            Entry("Message list, empty") { MessageCollectionGallery(count: 0) },
             Entry("Message list, unread") { MessageCollectionGallery(unread: 6) },
             Entry("Message list, unread from a new day") { MessageCollectionGallery(unread: 3) },
             Entry("Message list, receiving") { ReceivingMessagesGallery() },
-            Entry("System pills") { SystemPillGallery() },
-            Entry("File status icons") { FileStatusIconGallery() },
-            Entry("Media status button") { MediaStatusButtonGallery() },
-            Entry("Composer") { MessageComposerGallery() },
-            Entry("Footer pages") { FooterPagesGallery() },
             Entry("Voice recorder") { VoicePageGallery() },
-            Entry("Attachment buttons") { AttachmentButtonsGallery() },
             Entry("Invite QR code") { InviteQRCodeGallery() },
             Entry("Background") { RoomBackgroundGallery() },
-            Entry("Background, landscape") { RoomBackgroundLandscapeGallery() },
             Entry("Edit sheet") { RoomEditSheetGallery() },
-            Entry("Name field") { RowFieldGallery() },
-            Entry("Emoji picker") { EmojiPickerGallery() },
         ]),
         GallerySection(title: "Shared", entries: [
             Entry("Room deletion") { RoomDeletionGallery() },
-            Entry("Activity indicator") { GlassActivityIndicatorGallery() },
-            Entry("Startup cover") { StartupCoverView() },
         ]),
     ]
 }

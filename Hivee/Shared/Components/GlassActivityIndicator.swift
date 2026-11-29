@@ -23,17 +23,4 @@ private extension View {
     }
 }
 
-#if DEBUG
-struct GlassActivityIndicatorGallery: View {
-    var body: some View {
-        GlassActivityIndicator(label: "Loading")
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(LinearGradient(colors: [.purple, .orange], startPoint: .top, endPoint: .bottom))
-    }
-}
-
-#Preview("Spinner") { GlassActivityIndicatorGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { GlassActivityIndicatorGallery() }
-#endif
-
 #endif

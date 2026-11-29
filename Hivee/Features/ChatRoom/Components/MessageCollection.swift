@@ -809,13 +809,13 @@ final class MessageCell: UICollectionViewCell {
 #endif
 
 #if DEBUG
-/// A conversation over several days, made up once. With `unread`, it opens at the first of that
-/// many unread messages from the other person; scrolling down pops in the rest.
+/// A conversation over several days, made up once, that opens at the first of `unread` unread
+/// messages from the other person; scrolling down pops in the rest.
 struct MessageCollectionGallery: View {
     private let messages: [ChatMessage]
 
-    init(count: Int = 40, unread: Int = 0) {
-        messages = DemoMessages.conversation(count: count, unread: unread)
+    init(unread: Int) {
+        messages = DemoMessages.conversation(count: 40, unread: unread)
     }
 
     var body: some View {
@@ -846,11 +846,9 @@ struct ReceivingMessagesGallery: View {
     }
 }
 
-#Preview("Conversation") { MessageCollectionGallery() }
-#Preview("Empty") { MessageCollectionGallery(count: 0) }
 #Preview("Unread") { MessageCollectionGallery(unread: 6) }
 /// The first unread message is also the first of its day: the date pill stands alone, without "New".
 #Preview("Unread from a new day") { MessageCollectionGallery(unread: 3) }
 #Preview("Receiving") { ReceivingMessagesGallery() }
-#Preview("Dark, large text", traits: .darkLargeText()) { MessageCollectionGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { MessageCollectionGallery(unread: 6) }
 #endif
