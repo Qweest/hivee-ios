@@ -61,8 +61,9 @@ nonisolated struct PushVerification: Equatable, Sendable {
 
 /// What a relay answered for one connection's expected message.
 nonisolated enum FetchResult: Equatable, Sendable {
-    /// The message is coming, as events.
-    case message
+    /// A message is coming, as events: the oldest one waiting, which may be older than the one
+    /// the push was for. Its id, if the relay gave one.
+    case message(id: String?)
     /// The queue was empty: this device already received the message.
     case empty
     /// The relay or network failed; the message is still waiting there.
@@ -235,7 +236,8 @@ nonisolated enum NotificationWire {
               let list = root["receivedMsgs"] as? [Any] else { throw EngineFailure.unsupportedResponse }
         return list.map { entry in
             guard let info = EngineJSON.tagged(entry), info.tag == "info" else { return .failed }
-            return info.body["ntfMsgInfo"] is Object ? .message : .empty
+            guard let message = info.body["ntfMsgInfo"] as? Object else { return .empty }
+            return .message(id: message["msgId"] as? String)
         }
     }
 

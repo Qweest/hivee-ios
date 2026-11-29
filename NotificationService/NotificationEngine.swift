@@ -22,6 +22,8 @@ actor NotificationEngine {
 
     /// How far back an unread message still counts as the one a late push was for.
     private static let recentUnread: TimeInterval = 120
+    /// How many older messages a push reads before the one it was for, before leaving it to the app.
+    private static let maxRefetches = 5
 
     private var controller: hivee_chat_ctrl?
     private var storeOpen = false
@@ -63,23 +65,50 @@ actor NotificationEngine {
             ExtensionTrace.note("connections: \(connections.count), expected: \(expected.count), contact: \(contactID != nil), room: \(room != nil)")
             var pending = Set(expected.compactMap(\.expected?.messageID))
             var fetchFailed = false
-            if let command = NotificationWire.fetchCommand(expected) {
+            // The relay hands out the oldest waiting message first. When that isn't the one the push
+            // was for, the connection is asked again once it is processed, by the older one's id.
+            var askAgainAfter: [String: PushConnection] = [:]
+            var refetches = 0
+            func fetch(_ requested: [PushConnection]) throws {
+                guard let command = NotificationWire.fetchCommand(requested) else { return }
                 let started = Date()
                 let fetchReply = try send(command)
                 ExtensionTrace.note("fetch reply after \(Int(Date().timeIntervalSince(started) * 1000)) ms, \(fetchReply.name): \(ExtensionTrace.shape(fetchReply.payload))")
-                let fetched = try NotificationWire.fetched(fetchReply)
-                for (connection, result) in zip(expected, fetched) where result != .message {
-                    if let id = connection.expected?.messageID { pending.remove(id) }
-                    if result == .failed { fetchFailed = true }
+                for (connection, result) in zip(requested, try NotificationWire.fetched(fetchReply)) {
+                    guard let expectedID = connection.expected?.messageID else { continue }
+                    switch result {
+                    case .message(let id):
+                        ExtensionTrace.note("fetched the expected message: \(id == expectedID)")
+                        if let id, id != expectedID { askAgainAfter[id] = connection }
+                    case .empty:
+                        pending.remove(expectedID)
+                    case .failed:
+                        pending.remove(expectedID)
+                        fetchFailed = true
+                    }
                 }
             }
+            try fetch(expected)
             // The message's content arrives as events; the engine marks each message once it is done with it.
             var messages: [EngineMessage] = []
             while !pending.isEmpty, Date() < deadline {
                 try yieldIfAppIsBack()
                 guard let event = try poll() else { continue }
                 ExtensionTrace.note("event \(event.name)")
-                if let id = NotificationWire.processed(event) { pending.remove(id) }
+                if let id = NotificationWire.processed(event) {
+                    pending.remove(id)
+                    if let connection = askAgainAfter.removeValue(forKey: id),
+                       let expectedID = connection.expected?.messageID, pending.contains(expectedID) {
+                        if refetches < Self.maxRefetches {
+                            refetches += 1
+                            try fetch([connection])
+                        } else {
+                            // Still behind older messages: it stays on the relay for the app.
+                            pending.remove(expectedID)
+                            fetchFailed = true
+                        }
+                    }
+                }
                 if let userID {
                     messages += MessageWire.messages(in: event, userID: userID)
                         .filter { !$0.isOutgoing && (contactID == nil || $0.contactID == contactID) }

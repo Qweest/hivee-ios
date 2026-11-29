@@ -93,7 +93,7 @@ final class NotificationWireTests: XCTestCase {
         XCTAssertEqual(try NotificationWire.fetched(reply("connNtfMessages", #"""
         {"receivedMsgs":[{"_owsf":true,"info":{"ntfMsgInfo":{"msgId":"a","msgTs":"t"}}},{"_owsf":true,"info":{}},
                          {"_owsf":true,"error":{"ntfMsgError":{}}},{"info":{"ntfMsgInfo":{"msgId":"b","msgTs":"t"}}}]}
-        """#)), [.message, .empty, .failed, .message])
+        """#)), [.message(id: "a"), .empty, .failed, .message(id: "b")])
         let processed = NotificationWire.processed(reply("ntfMessage", #"""
         {"user":{"userId":1},"connEntity":{"_owsf":true,"rcvDirectMsgConnection":{"contact":{"contactId":7}}},
          "ntfMessage":{"msgId":"bXNn","msgTs_":"2026-11-28T10:00:00Z"}}
