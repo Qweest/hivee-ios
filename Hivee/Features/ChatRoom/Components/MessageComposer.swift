@@ -113,7 +113,7 @@ private extension View {
 }
 
 #if DEBUG
-private struct ComposerPreview: View {
+struct MessageComposerGallery: View {
     @State private var isFocused = false
 
     var body: some View {
@@ -121,13 +121,12 @@ private struct ComposerPreview: View {
             Spacer()
             MessageComposer(isFocused: $isFocused).padding(.horizontal, 12).padding(.bottom, 8)
         }
-        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+        .background(PreviewRoomColor())
     }
 }
 
-#Preview("Composer") { ComposerPreview() }
-#Preview("Dark") { ComposerPreview().preferredColorScheme(.dark) }
-#Preview("Large text") { ComposerPreview().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Composer") { MessageComposerGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { MessageComposerGallery() }
 #endif
 
 #endif

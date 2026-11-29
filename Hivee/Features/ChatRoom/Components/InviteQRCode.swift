@@ -51,18 +51,22 @@ private extension View {
 }
 
 #if DEBUG
-#Preview("Short link") {
-    InviteQRCode(url: InviteLink.shareURL(for: "https://smp.example/i#short-link-token"))
-        .padding()
+/// A short link, then a long full one, which makes a denser code.
+struct InviteQRCodeGallery: View {
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                InviteQRCode(url: InviteLink.shareURL(for: "https://smp.example/i#short-link-token"))
+                InviteQRCode(url: InviteLink.shareURL(for: "simplex:/invitation#/?v=2-7&smp=" + String(repeating: "x", count: 400)))
+            }
+            .padding()
+        }
         .background(.teal)
+    }
 }
 
-#Preview("Full link") {
-    InviteQRCode(url: InviteLink.shareURL(for: "simplex:/invitation#/?v=2-7&smp=" + String(repeating: "x", count: 400)))
-        .padding()
-        .background(.teal)
-        .preferredColorScheme(.dark)
-}
+#Preview("Short and full link") { InviteQRCodeGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { InviteQRCodeGallery() }
 #endif
 
 #endif

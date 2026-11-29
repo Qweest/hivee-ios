@@ -96,24 +96,28 @@ private extension UITextField {
 }
 
 #if DEBUG
-private struct RowFieldPreview: View {
-    @State var text: String
+struct RowFieldGallery: View {
+    @State private var name = "Misty Speakeasy"
+    @State private var long = "Holographic White House on the Lake"
+    @State private var empty = ""
+
     var body: some View {
         Form {
-            Section("Name") {
-                RowField(text: $text, placeholder: "Misty Speakeasy", limit: 40)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .listRowInsets(EdgeInsets())
-            }
+            Section("Name") { field($name) }
+            Section("Long name") { field($long) }
+            Section("Empty") { field($empty) }
         }
+    }
+
+    private func field(_ text: Binding<String>) -> some View {
+        RowField(text: text, placeholder: "Misty Speakeasy", limit: 40)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .listRowInsets(EdgeInsets())
     }
 }
 
-#Preview("Name") { RowFieldPreview(text: "Misty Speakeasy") }
-#Preview("Empty, dark") { RowFieldPreview(text: "").preferredColorScheme(.dark) }
-#Preview("Large text") {
-    RowFieldPreview(text: "Holographic White House on the Lake").environment(\.dynamicTypeSize, .accessibility3)
-}
+#Preview("Names") { RowFieldGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { RowFieldGallery() }
 #endif
 
 #endif

@@ -22,21 +22,25 @@ struct RoomAvatar: View {
 }
 
 #if DEBUG
-#Preview("Sizes") {
-    let rooms = Room.fixtures(count: 3)
-    HStack {
-        RoomAvatar(room: rooms[0], diameter: 140)
-        RoomAvatar(room: rooms[1], diameter: 80)
-        RoomAvatar(room: rooms[2], diameter: 30)
+/// Sizes from Home's largest bubble down to a small badge.
+struct RoomAvatarGallery: View {
+    var body: some View {
+        let rooms = Room.fixtures(count: 4)
+        VStack(spacing: 24) {
+            HStack {
+                RoomAvatar(room: rooms[0], diameter: 140)
+                RoomAvatar(room: rooms[1], diameter: 80)
+                RoomAvatar(room: rooms[2], diameter: 30)
+            }
+            HStack {
+                ForEach(rooms) { RoomAvatar(room: $0, diameter: 60) }
+            }
+        }
     }
 }
 
-#Preview("Dark") {
-    HStack {
-        ForEach(Room.fixtures(count: 4)) { RoomAvatar(room: $0, diameter: 80) }
-    }
-    .preferredColorScheme(.dark)
-}
+#Preview("Sizes") { RoomAvatarGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { RoomAvatarGallery() }
 #endif
 
 #endif

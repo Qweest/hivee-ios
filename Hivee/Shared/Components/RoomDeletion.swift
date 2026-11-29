@@ -63,19 +63,23 @@ private struct RoomDeletionAlert: ViewModifier {
 }
 
 #if DEBUG
-#Preview("Asking") {
-    Color.clear.roomDeletionAlert(for: .constant(Room.fixtures(count: 1)[0])) { _ in }
+/// Asks as an alert on appearing; each button asks again, as an alert or as a dialog from it.
+struct RoomDeletionGallery: View {
+    private static let room = Room.fixtures(count: 1)[0]
+    @State private var alertRoom: Room? = room
+    @State private var dialogRoom: Room?
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Button("Ask with an Alert") { alertRoom = Self.room }
+                .roomDeletionAlert(for: $alertRoom) { _ in }
+            Button("Room Options", systemImage: "ellipsis") { dialogRoom = Self.room }
+                .roomDeletionAlert(for: $dialogRoom, style: .dialog) { _ in }
+        }
+    }
 }
 
-#Preview("Asking / dark / large type") {
-    Color.clear.roomDeletionAlert(for: .constant(Room.fixtures(count: 1)[0])) { _ in }
-        .preferredColorScheme(.dark)
-        .environment(\.dynamicTypeSize, .accessibility3)
-}
-
-#Preview("Asking from a button") {
-    Button("Room Options", systemImage: "ellipsis") {}
-        .roomDeletionAlert(for: .constant(Room.fixtures(count: 1)[0]), style: .dialog) { _ in }
-}
+#Preview("Asking") { RoomDeletionGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { RoomDeletionGallery() }
 #endif
 #endif

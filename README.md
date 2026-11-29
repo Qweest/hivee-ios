@@ -56,7 +56,7 @@ Logic that doesn't need the app or the engine is tested with Swift Package Manag
 swift test --scratch-path /tmp/hivee-tests
 ```
 
-Every screen and component has Debug-only SwiftUI previews for its states, in dark mode and at large text sizes, using demo data instead of the engine. The demo data lives in `Hivee/Application/DemoHomePreview.swift`. Home's previews use the real navigation with a pretend partner who joins a few seconds after an invite appears, so the whole flow can be tried in the canvas.
+Every screen and component has Debug-only SwiftUI previews, using demo data instead of the engine: one preview per screen state, one gallery per component, and a dark, large-text variant of each. `PreviewCatalog` (`Hivee/Application/PreviewCatalog.swift`) lists them all in one place; pin its preview in the canvas to browse everything without opening each file. It can switch the appearance and text size for all of them. The demo data lives in `Hivee/Application/DemoHomePreview.swift`. Home's previews use the real navigation with a pretend partner who joins a few seconds after an invite appears, so the whole flow can be tried in the canvas.
 
 Tests and previews don't cover how the app looks and feels on real devices. UI changes are checked on simulators and devices of several sizes, and haptics only on a physical device.
 

@@ -40,7 +40,7 @@ struct FileStatusIcon: View {
 }
 
 #if DEBUG
-private struct FileStatusIconPreview: View {
+struct FileStatusIconGallery: View {
     var body: some View {
         VStack(spacing: 16) {
             ForEach([false, true], id: \.self) { outgoing in
@@ -60,9 +60,8 @@ private struct FileStatusIconPreview: View {
     }
 }
 
-#Preview("States") { FileStatusIconPreview() }
-#Preview("Dark") { FileStatusIconPreview().preferredColorScheme(.dark) }
-#Preview("Large text") { FileStatusIconPreview().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("States") { FileStatusIconGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { FileStatusIconGallery() }
 #endif
 
 #endif

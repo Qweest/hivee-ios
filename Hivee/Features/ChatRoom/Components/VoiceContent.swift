@@ -159,7 +159,8 @@ struct VoiceBars: View {
 }
 
 #if DEBUG
-private struct VoiceContentPreview: View {
+/// Sent and ready, waiting to download, downloading, unavailable, then the bars played part way.
+struct VoiceMessageGallery: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 12) {
             MessageBubble(message: .stored(itemID: 1, isOutgoing: true, text: "", date: .now,
@@ -176,23 +177,20 @@ private struct VoiceContentPreview: View {
                                            file: FileAttachment(fileID: 4, name: "voice.m4a", size: 90_000, state: .unavailable,
                                                                 voice: .init(duration: 30))),
                           band: .unavailable)
+            VoiceBars(levels: (0..<48).map { Float(0.3 + 0.7 * abs(sin(Double($0) / 3))) }, progress: 0.4)
+                .frame(width: 196, height: 24)
+                .foregroundStyle(.white)
+                .padding()
+                .background(Color.accentColor, in: .capsule)
         }
         .padding(12)
         .frame(maxHeight: .infinity)
-        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+        .background(PreviewRoomColor())
     }
 }
 
-#Preview("Voice messages") { VoiceContentPreview() }
-#Preview("Dark") { VoiceContentPreview().preferredColorScheme(.dark) }
-#Preview("Large text") { VoiceContentPreview().environment(\.dynamicTypeSize, .accessibility5) }
-#Preview("Played part way") {
-    VoiceBars(levels: (0..<48).map { Float(0.3 + 0.7 * abs(sin(Double($0) / 3))) }, progress: 0.4)
-        .frame(width: 196, height: 24)
-        .foregroundStyle(.white)
-        .padding()
-        .background(Color.accentColor, in: .capsule)
-}
+#Preview("Voice messages") { VoiceMessageGallery() }
+#Preview("Dark, large text", traits: .darkLargeText(.accessibility5)) { VoiceMessageGallery() }
 #endif
 
 #endif

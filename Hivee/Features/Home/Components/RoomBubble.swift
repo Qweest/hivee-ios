@@ -171,7 +171,7 @@ private extension View {
 }
 
 #if DEBUG
-private struct RoomBubblePreviewGallery: View {
+struct RoomBubbleGallery: View {
     var body: some View {
         let rooms = Room.fixtures(count: 2)
         VStack(spacing: 24) {
@@ -206,16 +206,9 @@ private struct RoomBubblePreviewGallery: View {
     }
 }
 
-#Preview("Add and room bubbles") { RoomBubblePreviewGallery() }
-
-#Preview("Dark") {
-    RoomBubblePreviewGallery().preferredColorScheme(.dark)
-}
-
-#Preview("Large type") {
-    // Bubble artwork uses fixed sizes; check it stays intact at accessibility text sizes.
-    RoomBubblePreviewGallery().environment(\.dynamicTypeSize, .accessibility3)
-}
+#Preview("Add and room bubbles") { RoomBubbleGallery() }
+// Bubble artwork uses fixed sizes; this checks it stays intact at accessibility text sizes.
+#Preview("Dark, large text", traits: .darkLargeText()) { RoomBubbleGallery() }
 #endif
 
 #endif

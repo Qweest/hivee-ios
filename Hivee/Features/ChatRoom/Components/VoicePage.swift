@@ -252,27 +252,30 @@ struct VoiceWave: View, Animatable {
 }
 
 #if DEBUG
-private struct VoicePagePreview: View {
-    var level: Double = 0
-    var permission: VoiceListener.Permission = .granted
-
+/// The recorder at the bottom of a room: quiet, hearing sound, asking for the microphone, and
+/// with the microphone turned off.
+struct VoicePageGallery: View {
     var body: some View {
-        VStack {
-            Spacer()
-            VoiceControls(permission: permission, canSend: level > 0, isShowing: true, level: { level })
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
+        ScrollView {
+            VStack(spacing: 32) {
+                controls(level: 0)
+                controls(level: 0.7)
+                controls(permission: .undetermined)
+                controls(permission: .denied)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 24)
         }
-        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+        .background(PreviewRoomColor())
+    }
+
+    private func controls(level: Double = 0, permission: VoiceListener.Permission = .granted) -> some View {
+        VoiceControls(permission: permission, canSend: level > 0, isShowing: true, level: { level })
     }
 }
 
-#Preview("Quiet") { VoicePagePreview(level: 0) }
-#Preview("Sound") { VoicePagePreview(level: 0.7) }
-#Preview("Ask") { VoicePagePreview(permission: .undetermined) }
-#Preview("Turned off") { VoicePagePreview(permission: .denied) }
-#Preview("Dark") { VoicePagePreview(level: 0.5).preferredColorScheme(.dark) }
-#Preview("Large text") { VoicePagePreview(permission: .denied).environment(\.dynamicTypeSize, .accessibility5) }
+#Preview("States") { VoicePageGallery() }
+#Preview("Dark, large text", traits: .darkLargeText(.accessibility5)) { VoicePageGallery() }
 #endif
 
 #endif

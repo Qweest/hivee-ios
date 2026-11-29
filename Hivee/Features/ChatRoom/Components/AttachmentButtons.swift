@@ -84,25 +84,16 @@ struct AttachmentButtons: View {
 }
 
 #if DEBUG
-#Preview("Attachment buttons") {
-    AttachmentButtons()
-        .padding()
-        .background(BubbleAppearance.color(index: 4, dark: false))
+struct AttachmentButtonsGallery: View {
+    var body: some View {
+        AttachmentButtons()
+            .padding()
+            .background(PreviewRoomColor())
+    }
 }
 
-#Preview("Large text") {
-    AttachmentButtons()
-        .padding()
-        .background(BubbleAppearance.color(index: 4, dark: false))
-        .environment(\.dynamicTypeSize, .accessibility3)
-}
-
-#Preview("Dark") {
-    AttachmentButtons()
-        .padding()
-        .background(BubbleAppearance.color(index: 4, dark: true))
-        .preferredColorScheme(.dark)
-}
+#Preview("Attachment buttons") { AttachmentButtonsGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { AttachmentButtonsGallery() }
 #endif
 
 #endif

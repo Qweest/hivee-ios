@@ -519,52 +519,81 @@ private func previewRoom(_ index: Int = 0, name: String? = nil) -> Room {
 }
 
 private let previewMessages = DemoMessages.conversation()
+private let previewLongConversation = DemoMessages.conversation(count: 150)
 
-private func previewRoomScreen(_ state: RoomConnectionState, room: Room = previewRoom(),
-                               messages: [ChatMessage] = []) -> some View {
-    NavigationStack {
-        ChatRoomView(room: room, state: state, messages: messages, prepareInvite: {}, deleteRoom: {})
-    }
+/// The room screen's states with made-up rooms and messages, light ones first and the stress
+/// cases last. The preview catalog lists them all.
+enum RoomPreviewState: String, CaseIterable, Identifiable {
+    case creatingLink = "Creating link"
+    case invite = "Invite"
+    case connecting = "Connecting"
+    case readyEmpty = "Ready, empty"
+    case conversation = "Conversation"
+    case left = "Other person left"
+    /// Walks through the creator's states: creating the link, the link, someone joining, ready
+    /// with a conversation, and the other person deleting the room.
+    case cycling = "All states, cycling"
+    case longName = "Long name"
+    case longConversation = "Long conversation"
+
+    var id: Self { self }
 }
 
-/// Walks through the creator's states: creating the link, the link, someone joining, ready
-/// with a conversation, and the other person deleting the room.
-private struct ConnectionStatesPreview: View {
-    @State private var state = RoomConnectionState.creatingInvite
+/// One state of the room screen. Its own previews put it in a navigation stack, as Home does; the
+/// catalog pushes it onto the catalog's.
+struct RoomScreenPreview: View {
+    let state: RoomPreviewState
+    var room = previewRoom()
+    var inNavigationStack = true
+    @State private var cyclingState = RoomConnectionState.creatingInvite
 
     var body: some View {
-        previewRoomScreen(state, room: previewRoom(1), messages: previewMessages)
-            .task {
-                let steps: [RoomConnectionState] = [.invite(previewInvite), .connecting, .ready, .left, .creatingInvite]
-                while !Task.isCancelled {
-                    for step in steps {
-                        try? await Task.sleep(for: .seconds(2))
-                        state = step
+        if inNavigationStack {
+            NavigationStack { screen }
+        } else {
+            screen
+        }
+    }
+
+    @ViewBuilder private var screen: some View {
+        switch state {
+        case .creatingLink: roomScreen(.creatingInvite)
+        case .invite: roomScreen(.invite(previewInvite))
+        case .connecting: roomScreen(.connecting)
+        case .readyEmpty: roomScreen(.ready)
+        case .conversation: roomScreen(.ready, messages: previewMessages)
+        case .left: roomScreen(.left, messages: previewMessages)
+        case .cycling:
+            roomScreen(cyclingState, messages: previewMessages)
+                .task {
+                    let steps: [RoomConnectionState] = [.invite(previewInvite), .connecting, .ready, .left, .creatingInvite]
+                    while !Task.isCancelled {
+                        for step in steps {
+                            try? await Task.sleep(for: .seconds(2))
+                            cyclingState = step
+                        }
                     }
                 }
-            }
+        case .longName: roomScreen(.invite(previewInvite), room: previewRoom(name: "Holographic White House"))
+        case .longConversation: roomScreen(.ready, messages: previewLongConversation)
+        }
+    }
+
+    private func roomScreen(_ state: RoomConnectionState, room: Room? = nil, messages: [ChatMessage] = []) -> some View {
+        ChatRoomView(room: room ?? self.room, state: state, messages: messages, prepareInvite: {}, deleteRoom: {})
     }
 }
 
-#Preview("Creating link") { previewRoomScreen(.creatingInvite) }
-#Preview("Invite") { previewRoomScreen(.invite(previewInvite)) }
-#Preview("Connecting") { previewRoomScreen(.connecting) }
-#Preview("Ready, empty") { previewRoomScreen(.ready) }
-#Preview("Conversation") { previewRoomScreen(.ready, messages: previewMessages) }
-#Preview("Long conversation") { previewRoomScreen(.ready, messages: DemoMessages.conversation(count: 150)) }
-#Preview("Conversation, dark / large text") {
-    previewRoomScreen(.ready, room: previewRoom(2), messages: previewMessages)
-        .preferredColorScheme(.dark)
-        .environment(\.dynamicTypeSize, .accessibility3)
-}
-#Preview("Other person left") { previewRoomScreen(.left, messages: previewMessages) }
-#Preview("Other person left, dark") { previewRoomScreen(.left, room: previewRoom(2)).preferredColorScheme(.dark) }
-#Preview("All states, cycling") { ConnectionStatesPreview() }
-#Preview("Dark") { previewRoomScreen(.invite(previewInvite), room: previewRoom(2)).preferredColorScheme(.dark) }
-#Preview("Long name / large text") {
-    previewRoomScreen(.invite(previewInvite), room: previewRoom(name: "Holographic White House"))
-        .environment(\.dynamicTypeSize, .accessibility3)
-}
+#Preview("Creating link") { RoomScreenPreview(state: .creatingLink) }
+#Preview("Invite") { RoomScreenPreview(state: .invite) }
+#Preview("Connecting") { RoomScreenPreview(state: .connecting) }
+#Preview("Ready, empty") { RoomScreenPreview(state: .readyEmpty) }
+#Preview("Conversation") { RoomScreenPreview(state: .conversation) }
+#Preview("Other person left") { RoomScreenPreview(state: .left) }
+#Preview("All states, cycling") { RoomScreenPreview(state: .cycling, room: previewRoom(1)) }
+#Preview("Dark, large text", traits: .darkLargeText()) { RoomScreenPreview(state: .conversation, room: previewRoom(2)) }
+#Preview("Long name") { RoomScreenPreview(state: .longName) }
+#Preview("Long conversation") { RoomScreenPreview(state: .longConversation) }
 #endif
 
 #endif

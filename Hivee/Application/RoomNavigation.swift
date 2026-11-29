@@ -18,6 +18,8 @@ struct RoomNavigation: View {
     var isHomeRevealed = true
     /// Previews only: Home opens in editing.
     var startsEditing = false
+    /// Previews only: a Close button on Home, for the preview catalog's full-screen Home.
+    var previewClose: (() -> Void)? = nil
     /// The path holds copies of the open rooms, so a room screen keeps its content after the
     /// room's data is deleted, through the zoom back to Home.
     @State private var path: [Room] = []
@@ -63,6 +65,13 @@ struct RoomNavigation: View {
                      transitionRoomID: transitionRoomID, focusRoomID: focusRoomID, focusJumps: focusJumps, addRoom: addRoom, openRoom: open,
                      deleteRoom: deleteFromHome, isRevealed: isHomeRevealed, isEditing: startsEditing)
                 .equatable()
+                .toolbar {
+                    if let previewClose {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Close", systemImage: "xmark", action: previewClose)
+                        }
+                    }
+                }
                 .navigationDestination(for: Room.self) { room in
                     destination(for: room)
                 }

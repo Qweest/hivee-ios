@@ -64,25 +64,26 @@ struct MediaStatusButton: View {
 }
 
 #if DEBUG
-private struct MediaStatusButtonPreview: View {
+/// A download button that turns into a spinner when tapped, and a video's play symbol.
+struct MediaStatusButtonGallery: View {
     @State private var status = MediaStatusButton.Status.download(size: 2_400_000)
 
     var body: some View {
-        MediaStatusButton(status: status) { status = .loading }
+        VStack(spacing: 16) {
+            card(MediaStatusButton(status: status) { status = .loading })
+            card(MediaStatusButton(status: .play))
+        }
+    }
+
+    private func card(_ button: MediaStatusButton) -> some View {
+        button
             .frame(width: 240, height: 180)
             .background(LinearGradient(colors: [.orange, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
             .clipShape(.rect(cornerRadius: 18))
     }
 }
 
-#Preview("Media status") { MediaStatusButtonPreview() }
-#Preview("Play") {
-    MediaStatusButton(status: .play)
-        .frame(width: 240, height: 180)
-        .background(LinearGradient(colors: [.orange, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
-        .clipShape(.rect(cornerRadius: 18))
-}
-#Preview("Dark") { MediaStatusButtonPreview().preferredColorScheme(.dark) }
-#Preview("Large text") { MediaStatusButtonPreview().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Download and play") { MediaStatusButtonGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { MediaStatusButtonGallery() }
 #endif
 #endif

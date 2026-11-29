@@ -542,7 +542,8 @@ private struct WidthLimit: Layout {
 #if DEBUG
 private let previewDate = Date(timeIntervalSince1970: 1_794_564_000)
 
-private struct BubblesPreview: View {
+/// Text and file messages, with runs, a failed message and each download state.
+struct MessageBubbleGallery: View {
     var body: some View {
         // A quick run of the user's own ends in one tail; the others each end their own run.
         VStack(spacing: 8) {
@@ -568,11 +569,11 @@ private struct BubblesPreview: View {
         }
         .padding(12)
         .frame(maxHeight: .infinity)
-        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+        .background(PreviewRoomColor())
     }
 }
 
-private struct PhotoBubblesPreview: View {
+struct PhotoBubbleGallery: View {
     private let media = FileAttachment.Media(kind: .photo, preview: DemoMessages.photoPreview(), aspectRatio: 4.0 / 3)
     private let tall = FileAttachment.Media(kind: .photo, preview: DemoMessages.photoPreview(width: 90, height: 160), aspectRatio: 9.0 / 16)
 
@@ -600,11 +601,11 @@ private struct PhotoBubblesPreview: View {
             }
             .padding(12)
         }
-        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+        .background(PreviewRoomColor())
     }
 }
 
-private struct VideoBubblesPreview: View {
+struct VideoBubbleGallery: View {
     private let wide = FileAttachment.Media(kind: .video, preview: DemoMessages.photoPreview(width: 160, height: 90),
                                             aspectRatio: 16.0 / 9, duration: 42)
     private let tall = FileAttachment.Media(kind: .video, preview: DemoMessages.photoPreview(width: 90, height: 160),
@@ -634,19 +635,16 @@ private struct VideoBubblesPreview: View {
             }
             .padding(12)
         }
-        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+        .background(PreviewRoomColor())
     }
 }
 
-#Preview("Bubbles") { BubblesPreview() }
-#Preview("Photos") { PhotoBubblesPreview() }
-#Preview("Photos, dark") { PhotoBubblesPreview().preferredColorScheme(.dark) }
-#Preview("Photos, large text") { PhotoBubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
-#Preview("Videos") { VideoBubblesPreview() }
-#Preview("Videos, dark") { VideoBubblesPreview().preferredColorScheme(.dark) }
-#Preview("Videos, large text") { VideoBubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
-#Preview("Dark") { BubblesPreview().preferredColorScheme(.dark) }
-#Preview("Large text") { BubblesPreview().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Text and files") { MessageBubbleGallery() }
+#Preview("Photos") { PhotoBubbleGallery() }
+#Preview("Videos") { VideoBubbleGallery() }
+#Preview("Text and files, dark, large text", traits: .darkLargeText()) { MessageBubbleGallery() }
+#Preview("Photos, dark, large text", traits: .darkLargeText()) { PhotoBubbleGallery() }
+#Preview("Videos, dark, large text", traits: .darkLargeText()) { VideoBubbleGallery() }
 #endif
 
 /// A message from the other person, when first seen, slides in from the left, from one bubble-width

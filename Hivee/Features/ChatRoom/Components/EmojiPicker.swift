@@ -168,8 +168,9 @@ private final class PickAction {
 }
 
 #if DEBUG
-private struct EmojiPickerPreview: View {
-    @State var selected: String
+struct EmojiPickerGallery: View {
+    @State private var selected = "🦊"
+
     var body: some View {
         Form {
             Section {
@@ -180,11 +181,8 @@ private struct EmojiPickerPreview: View {
     }
 }
 
-#Preview("Emoji picker") { EmojiPickerPreview(selected: "🦊") }
-#Preview("Dark") { EmojiPickerPreview(selected: "😀").preferredColorScheme(.dark) }
-#Preview("Large text") {
-    EmojiPickerPreview(selected: "🚲").environment(\.dynamicTypeSize, .accessibility3)
-}
+#Preview("Emoji picker") { EmojiPickerGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { EmojiPickerGallery() }
 #endif
 
 #endif

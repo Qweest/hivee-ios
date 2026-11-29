@@ -78,40 +78,42 @@ enum HomeIntro: Equatable {
 }
 
 #if DEBUG
-#Preview("Empty") {
-    DemoHomePreview()
+/// Home's states, each with the real navigation and the demo's made-up partner, light ones first
+/// and the stress cases last. The preview catalog lists them all.
+enum HomePreviewState: String, CaseIterable, Identifiable {
+    case empty = "Empty"
+    case sevenRooms = "Seven rooms"
+    case unread = "Unread"
+    case editing = "Editing"
+    case invitesFail = "Invites fail"
+    case fortyRooms = "40 rooms"
+    case fiveHundredRooms = "500 rooms"
+
+    var id: Self { self }
+
+    /// With `close`, Home has a Close button, for the catalog's full-screen Home.
+    func demo(close: (() -> Void)? = nil) -> DemoHomePreview {
+        switch self {
+        case .empty: DemoHomePreview(close: close)
+        case .sevenRooms: DemoHomePreview(initialRooms: Room.fixtures(count: 7), close: close)
+        case .unread: DemoHomePreview(initialRooms: Room.fixtures(count: 7), unread: true, close: close)
+        case .editing: DemoHomePreview(initialRooms: Room.fixtures(count: 7), editing: true, close: close)
+        case .invitesFail: DemoHomePreview(initialRooms: Room.fixtures(count: 7), invitesFail: true, close: close)
+        case .fortyRooms: DemoHomePreview(initialRooms: Room.fixtures(count: 40), close: close)
+        case .fiveHundredRooms: DemoHomePreview(initialRooms: Room.fixtures(count: 500), close: close)
+        }
+    }
 }
 
-#Preview("Seven rooms") {
-    DemoHomePreview(initialRooms: Room.fixtures(count: 7))
-}
-
-#Preview("Dark / 40 rooms") {
-    DemoHomePreview(initialRooms: Room.fixtures(count: 40))
-        .preferredColorScheme(.dark)
-}
-
-#Preview("Seven rooms / editing") {
-    DemoHomePreview(initialRooms: Room.fixtures(count: 7), editing: true)
-}
-
-#Preview("Dark / editing / large type") {
+#Preview("Empty") { HomePreviewState.empty.demo() }
+#Preview("Seven rooms") { HomePreviewState.sevenRooms.demo() }
+#Preview("Unread") { HomePreviewState.unread.demo() }
+#Preview("Editing") { HomePreviewState.editing.demo() }
+#Preview("Invites fail") { HomePreviewState.invitesFail.demo() }
+#Preview("Dark, large text", traits: .darkLargeText()) {
     DemoHomePreview(initialRooms: Room.fixtures(count: 7), unread: true, editing: true)
-        .preferredColorScheme(.dark)
-        .environment(\.dynamicTypeSize, .accessibility3)
 }
-
-#Preview("Seven rooms / unread") {
-    DemoHomePreview(initialRooms: Room.fixtures(count: 7), unread: true)
-}
-
-#Preview("Seven rooms / invite fails") {
-    DemoHomePreview(initialRooms: Room.fixtures(count: 7), invitesFail: true)
-}
-
-#Preview("500 rooms / large type") {
-    DemoHomePreview(initialRooms: Room.fixtures(count: 500))
-        .environment(\.dynamicTypeSize, .accessibility3)
-}
+#Preview("40 rooms") { HomePreviewState.fortyRooms.demo() }
+#Preview("500 rooms") { HomePreviewState.fiveHundredRooms.demo() }
 #endif
 #endif

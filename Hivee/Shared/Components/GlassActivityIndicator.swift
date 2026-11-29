@@ -24,7 +24,7 @@ private extension View {
 }
 
 #if DEBUG
-private struct GlassActivityIndicatorPreview: View {
+struct GlassActivityIndicatorGallery: View {
     var body: some View {
         GlassActivityIndicator(label: "Loading")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -32,8 +32,8 @@ private struct GlassActivityIndicatorPreview: View {
     }
 }
 
-#Preview("Light") { GlassActivityIndicatorPreview() }
-#Preview("Dark") { GlassActivityIndicatorPreview().preferredColorScheme(.dark) }
+#Preview("Spinner") { GlassActivityIndicatorGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { GlassActivityIndicatorGallery() }
 #endif
 
 #endif

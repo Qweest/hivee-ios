@@ -43,7 +43,7 @@ private enum RimBadgeMetrics {
 }
 
 #if DEBUG
-private struct RimBadgeGallery: View {
+struct RimBadgeGallery: View {
     var body: some View {
         HStack(spacing: 16) {
             RimBadge(fill: Color(uiColor: .systemRed)) { Text("3") }
@@ -57,7 +57,6 @@ private struct RimBadgeGallery: View {
 }
 
 #Preview("Badges") { RimBadgeGallery() }
-#Preview("Dark") { RimBadgeGallery().preferredColorScheme(.dark) }
-#Preview("Large type") { RimBadgeGallery().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Dark, large text", traits: .darkLargeText()) { RimBadgeGallery() }
 #endif
 #endif

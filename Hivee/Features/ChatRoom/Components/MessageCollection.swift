@@ -809,30 +809,25 @@ final class MessageCell: UICollectionViewCell {
 #endif
 
 #if DEBUG
-private struct MessageCollectionPreview: View {
-    let count: Int
-    var unread = 0
+/// A conversation over several days, made up once. With `unread`, it opens at the first of that
+/// many unread messages from the other person; scrolling down pops in the rest.
+struct MessageCollectionGallery: View {
+    private let messages: [ChatMessage]
+
+    init(count: Int = 40, unread: Int = 0) {
+        messages = DemoMessages.conversation(count: count, unread: unread)
+    }
 
     var body: some View {
-        MessageCollection(messages: DemoMessages.conversation(count: count, unread: unread), newMessageCount: 0,
-                          bar: EmptyView())
+        MessageCollection(messages: messages, newMessageCount: 0, bar: EmptyView())
             .ignoresSafeArea()
-            .background(BubbleAppearance.color(index: 2, dark: false).ignoresSafeArea())
+            .background(PreviewRoomColor(index: 2))
     }
 }
 
-#Preview("Conversation") { MessageCollectionPreview(count: 40) }
-#Preview("Empty") { MessageCollectionPreview(count: 0) }
-/// Opens at the first of the last six messages from the other person; scrolling down pops in the rest.
-#Preview("Unread") { MessageCollectionPreview(count: 40, unread: 6) }
-/// The first unread message is also the first of its day: the date pill stands alone, without "New".
-#Preview("Unread from a new day") { MessageCollectionPreview(count: 40, unread: 3) }
-#Preview("Dark") { MessageCollectionPreview(count: 40).preferredColorScheme(.dark) }
-#Preview("Large text") { MessageCollectionPreview(count: 40).environment(\.dynamicTypeSize, .accessibility3) }
-
 /// A short conversation from yesterday that keeps receiving: five messages from the other person
 /// arrive one by one, each popping in, the way live messages do; "Today" fades in above the first.
-private struct ReceivingPreview: View {
+struct ReceivingMessagesGallery: View {
     @State private var conversation = Conversation(messages: Array(DemoMessages.conversation(count: 4, endingDaysAgo: 1).dropLast()))
     private static let incoming = ["Are you there?", "Just landed 🛬", "The queue at passport control is endless",
                                    "Grabbing a coffee first", "See you in 20!"]
@@ -841,7 +836,7 @@ private struct ReceivingPreview: View {
         MessageCollection(messages: conversation.messages, newMessageCount: conversation.newMessageCount,
                           bar: EmptyView())
             .ignoresSafeArea()
-            .background(BubbleAppearance.color(index: 2, dark: false).ignoresSafeArea())
+            .background(PreviewRoomColor(index: 2))
             .task {
                 for (index, text) in Self.incoming.enumerated() {
                     try? await Task.sleep(for: .seconds(1.2))
@@ -851,5 +846,11 @@ private struct ReceivingPreview: View {
     }
 }
 
-#Preview("Receiving") { ReceivingPreview() }
+#Preview("Conversation") { MessageCollectionGallery() }
+#Preview("Empty") { MessageCollectionGallery(count: 0) }
+#Preview("Unread") { MessageCollectionGallery(unread: 6) }
+/// The first unread message is also the first of its day: the date pill stands alone, without "New".
+#Preview("Unread from a new day") { MessageCollectionGallery(unread: 3) }
+#Preview("Receiving") { ReceivingMessagesGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { MessageCollectionGallery() }
 #endif

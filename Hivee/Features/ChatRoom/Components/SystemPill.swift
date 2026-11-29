@@ -35,7 +35,7 @@ struct SystemPill: View {
 }
 
 #if DEBUG
-private struct SystemPillPreview: View {
+struct SystemPillGallery: View {
     var body: some View {
         VStack(spacing: 16) {
             SystemPill("New")
@@ -44,13 +44,12 @@ private struct SystemPillPreview: View {
             SystemPill("New", fadesIn: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+        .background(PreviewRoomColor())
     }
 }
 
-#Preview("Pills") { SystemPillPreview() }
-#Preview("Dark") { SystemPillPreview().preferredColorScheme(.dark) }
-#Preview("Large text") { SystemPillPreview().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Pills") { SystemPillGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { SystemPillGallery() }
 #endif
 
 #endif

@@ -205,7 +205,7 @@ private struct PageDots: UIViewRepresentable {
 }
 
 #if DEBUG
-private struct FooterPagesPreview: View {
+struct FooterPagesGallery: View {
     @State private var mode = FooterMode.text
     @State private var isFocused = false
 
@@ -214,13 +214,12 @@ private struct FooterPagesPreview: View {
             Spacer()
             FooterPages(mode: $mode) { MessageComposer(isFocused: $isFocused) }
         }
-        .background(BubbleAppearance.color(index: 4, dark: false).ignoresSafeArea())
+        .background(PreviewRoomColor())
     }
 }
 
-#Preview("Footer pages") { FooterPagesPreview() }
-#Preview("Dark") { FooterPagesPreview().preferredColorScheme(.dark) }
-#Preview("Large text") { FooterPagesPreview().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Footer pages") { FooterPagesGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { FooterPagesGallery() }
 #endif
 
 #endif

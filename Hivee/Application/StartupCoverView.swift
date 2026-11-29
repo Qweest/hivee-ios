@@ -12,5 +12,6 @@ struct StartupCoverView: View {
 
 #if DEBUG
 #Preview("Startup cover") { StartupCoverView() }
+#Preview("Dark, large text", traits: .darkLargeText()) { StartupCoverView() }
 #endif
 #endif

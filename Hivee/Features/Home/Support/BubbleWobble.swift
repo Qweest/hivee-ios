@@ -96,36 +96,31 @@ extension View {
 }
 
 #if DEBUG
-#Preview("Wobbling") {
-    let rooms = Room.fixtures(count: 4)
-    VStack(spacing: BubbleMetrics.spacing) {
-        HStack(spacing: BubbleMetrics.spacing) {
-            ForEach(rooms.prefix(2)) { room in
-                RoomBubble(room: room, unreadCount: room == rooms[0] ? 3 : 0) {}
-                    .bubbleWobble(true, seed: room.id, reduceMotion: false)
+/// Four bubbles wobbling, then one with Reduce Motion, which stays still.
+struct BubbleWobbleGallery: View {
+    var body: some View {
+        let rooms = Room.fixtures(count: 5)
+        VStack(spacing: BubbleMetrics.spacing) {
+            HStack(spacing: BubbleMetrics.spacing) {
+                ForEach(rooms.prefix(2)) { room in
+                    RoomBubble(room: room, unreadCount: room == rooms[0] ? 3 : 0) {}
+                        .bubbleWobble(true, seed: room.id, reduceMotion: false)
+                }
             }
-        }
-        HStack(spacing: BubbleMetrics.spacing) {
-            ForEach(rooms.suffix(2)) { room in
-                RoomBubble(room: room) {}
-                    .bubbleWobble(true, seed: room.id, reduceMotion: false)
+            HStack(spacing: BubbleMetrics.spacing) {
+                ForEach(rooms[2..<4]) { room in
+                    RoomBubble(room: room, unreadCount: room == rooms[3] ? 12 : 0) {}
+                        .bubbleWobble(true, seed: room.id, reduceMotion: false)
+                }
             }
+            RoomBubble(room: rooms[4]) {}
+                .bubbleWobble(true, seed: rooms[4].id, reduceMotion: true)
         }
+        .scaleEffect(0.6)
     }
-    .scaleEffect(0.7)
 }
 
-#Preview("Wobbling / dark") {
-    let room = Room.fixtures(count: 1)[0]
-    RoomBubble(room: room, unreadCount: 12) {}
-        .bubbleWobble(true, seed: room.id, reduceMotion: false)
-        .preferredColorScheme(.dark)
-}
-
-#Preview("Wobbling / Reduce Motion") {
-    let room = Room.fixtures(count: 1)[0]
-    RoomBubble(room: room) {}
-        .bubbleWobble(true, seed: room.id, reduceMotion: true)
-}
+#Preview("Wobbling") { BubbleWobbleGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { BubbleWobbleGallery() }
 #endif
 #endif

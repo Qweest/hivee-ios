@@ -94,28 +94,31 @@ struct RoomBackground: View, Equatable {
 }
 
 #if DEBUG
-#Preview("Light") {
-    RoomBackground(room: Room.fixtures(count: 1)[0])
+/// Before and after the other person joins, side by side.
+struct RoomBackgroundGallery: View {
+    var body: some View {
+        let room = Room.fixtures(count: 1)[0]
+        HStack(spacing: 0) {
+            RoomBackground(room: room)
+            RoomBackground(room: room, isConnected: true)
+        }
+        .ignoresSafeArea()
+    }
 }
 
-#Preview("Dark") {
-    RoomBackground(room: Room.fixtures(count: 4)[3])
-        .preferredColorScheme(.dark)
+/// A phone on its side.
+struct RoomBackgroundLandscapeGallery: View {
+    var body: some View {
+        ScrollView(.horizontal) {
+            RoomBackground(room: Room.fixtures(count: 6)[5])
+                .frame(width: 874, height: 402)
+        }
+    }
 }
 
-#Preview("Connected") {
-    RoomBackground(room: Room.fixtures(count: 1)[0], isConnected: true)
-}
-
-#Preview("Connected, dark") {
-    RoomBackground(room: Room.fixtures(count: 4)[3], isConnected: true)
-        .preferredColorScheme(.dark)
-}
-
-#Preview("Landscape") {
-    RoomBackground(room: Room.fixtures(count: 6)[5])
-        .frame(width: 874, height: 402)
-}
+#Preview("Waiting and connected") { RoomBackgroundGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { RoomBackgroundGallery() }
+#Preview("Landscape") { RoomBackgroundLandscapeGallery() }
 #endif
 
 #endif

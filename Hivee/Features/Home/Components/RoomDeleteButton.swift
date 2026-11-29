@@ -27,7 +27,7 @@ struct RoomDeleteButton: View {
 }
 
 #if DEBUG
-private struct RoomDeleteButtonPreview: View {
+struct RoomDeleteButtonGallery: View {
     var body: some View {
         let room = Room.fixtures(count: 1)[0]
         RoomBubble(room: room, unreadCount: 3) {}
@@ -39,8 +39,7 @@ private struct RoomDeleteButtonPreview: View {
     }
 }
 
-#Preview("On a bubble") { RoomDeleteButtonPreview() }
-#Preview("Dark") { RoomDeleteButtonPreview().preferredColorScheme(.dark) }
-#Preview("Large type") { RoomDeleteButtonPreview().environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("On a bubble") { RoomDeleteButtonGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { RoomDeleteButtonGallery() }
 #endif
 #endif

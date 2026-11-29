@@ -7,19 +7,23 @@ import SwiftUI
 /// containing "fail" fails to send. Picked files upload after a moment (a name containing "fail"
 /// fails) and the partner answers each with a file of their own, which downloads after a moment
 /// when tapped. Each reply counts as unread until it is seen in the room.
-/// With `unread`, a few rooms start with unread messages; with `editing`, Home starts in editing.
+/// With `unread`, a few rooms start with unread messages; with `editing`, Home starts in editing;
+/// with `close`, Home has a Close button.
 struct DemoHomePreview: View {
     @StateObject private var rooms: RoomBubbleStore
     @StateObject private var chatRooms = ChatRoomStore()
     private let invitesFail: Bool
     private let unread: Bool
     private let editing: Bool
+    private let close: (() -> Void)?
 
-    init(initialRooms: [Room] = [], invitesFail: Bool = false, unread: Bool = false, editing: Bool = false) {
+    init(initialRooms: [Room] = [], invitesFail: Bool = false, unread: Bool = false, editing: Bool = false,
+         close: (() -> Void)? = nil) {
         _rooms = StateObject(wrappedValue: RoomBubbleStore(rooms: initialRooms))
         self.invitesFail = invitesFail
         self.unread = unread
         self.editing = editing
+        self.close = close
     }
 
     var body: some View {
@@ -29,7 +33,8 @@ struct DemoHomePreview: View {
                            chatRooms.clear(id)
                            rooms.removeRoom(id)
                        },
-                       messageActions: messageActions, updateRoom: { rooms.updateRoom($0) }, startsEditing: editing)
+                       messageActions: messageActions, updateRoom: { rooms.updateRoom($0) }, startsEditing: editing,
+                       previewClose: close)
             .onAppear {
                 guard unread else { return }
                 for (room, count) in zip(rooms.rooms, [1, 12, 0, 150]) { chatRooms.setUnread(count, for: room.id) }
@@ -275,9 +280,19 @@ enum DemoMessages {
     }
 
     /// A made-up photo: a sunset over water, as a JPEG of the given size. Small, it stands in for a
-    /// message's preview; large, for the photo itself.
+    /// message's preview; large, for the photo itself. Each size is drawn once and then reused.
     static func photoPreview(width: CGFloat = 160, height: CGFloat = 120) -> Data {
         let size = CGSize(width: width, height: height)
+        let key = "\(width)x\(height)"
+        if let cached = photos[key] { return cached }
+        let data = drawPhoto(size)
+        photos[key] = data
+        return data
+    }
+
+    private static var photos: [String: Data] = [:]
+
+    private static func drawPhoto(_ size: CGSize) -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.7) { context in

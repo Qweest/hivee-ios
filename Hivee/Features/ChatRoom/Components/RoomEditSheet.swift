@@ -260,8 +260,11 @@ struct RoomEditSheet: View {
 }
 
 #if DEBUG
-private struct RoomEditSheetPreview: View {
+/// The sheet over its room, open from the start; Edit Room opens it again after closing.
+struct RoomEditSheetGallery: View {
     @State private var room: Room
+    @State private var isEditing = true
+
     init(name: String? = nil) {
         let fixture = Room.fixtures(count: 1)[0]
         _room = State(initialValue: name.map { fixture.edited(name: $0) } ?? fixture)
@@ -269,18 +272,15 @@ private struct RoomEditSheetPreview: View {
 
     var body: some View {
         RoomBackground(room: room)
-            .sheet(isPresented: .constant(true)) {
+            .overlay { Button("Edit Room") { isEditing = true }.buttonStyle(.glass) }
+            .sheet(isPresented: $isEditing) {
                 RoomEditSheet(room: room) { room = $0 }
             }
     }
 }
 
-#Preview("Edit room") { RoomEditSheetPreview() }
-#Preview("Dark") { RoomEditSheetPreview().preferredColorScheme(.dark) }
-#Preview("Long name / large text") {
-    RoomEditSheetPreview(name: "Holographic White House on the Lake")
-        .environment(\.dynamicTypeSize, .accessibility3)
-}
+#Preview("Edit room") { RoomEditSheetGallery() }
+#Preview("Dark, large text", traits: .darkLargeText()) { RoomEditSheetGallery(name: "Holographic White House on the Lake") }
 #endif
 
 #endif
