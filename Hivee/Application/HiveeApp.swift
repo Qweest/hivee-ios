@@ -35,6 +35,10 @@ struct HiveeApp: App {
                     guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
                     engine.setActive(true)
                 }
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    // Lets a push return at once instead of waiting for an engine that stays on screen.
+                    EngineHandoff.setAppOnScreen(phase == .active)
+                }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         backgroundTransfers.appWillEnterForeground()

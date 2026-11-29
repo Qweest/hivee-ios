@@ -284,9 +284,9 @@ Notification token statuses are `NEW`, `REGISTERED` (sent, waiting for the code)
 
 The extension's notification: title `<emoji> <room name>` (or “Hivee”), body the previews of the newest 4 messages on separate lines (the text; otherwise “Voice message”, “Photo”, “Video” or the file name), `threadIdentifier` and `userInfo.roomID` the room's UUID, `badge` the shared total plus the messages shown, default sound, interruption level active. Fallback: “New message”, no sound, passive. A notification for something already seen also has `userInfo.seen` true and no badge, and is removed 0.5 s after delivery.
 
-Timings: 25 s to read a push; up to 16 s waiting for the app's engine to suspend (polled every 200 ms); the app rewrites `active` every 5 s and it counts as stale after 15 s, and marks itself suspended when it is terminated; the extension's busy mark is stale after 35 s, and the app, having written `active` first, waits for it up to 10 s while the extension stops at its next check; suspending waits up to 2 s for `chatSuspended`; unread messages up to 2 minutes old count for a late push; a tapped room opens 50 ms after Home jumps to it.
+Timings: 25 s to read a push; up to 8 s waiting for the app to let go of its engine (checked every 200 ms), none when the app is on screen; the app checks for the database every 50 ms while the extension finishes its step; suspending waits up to 2 s for `chatSuspended`; unread messages up to 2 minutes old count for a late push; a tapped room opens 50 ms after Home jumps to it.
 
-Notification `userInfo` keys: `roomID` (the room's UUID), `seen` (remove when Hivee becomes active, or 0.5 s after delivery for a push about something already seen), `itemIDs` (the engine item ids shown). App Group shared defaults (`group.com.midnightcat.hivee`): `engine.app.state` and `engine.app.date`, `engine.extension.busySince`, `notifications.badge`. Darwin notification `com.midnightcat.hivee.extension-waiting`.
+Notification `userInfo` keys: `roomID` (the room's UUID), `seen` (remove when Hivee becomes active, or 0.5 s after delivery for a push about something already seen), `itemIDs` (the engine item ids shown). App Group shared defaults (`group.com.midnightcat.hivee`): `engine.app.onScreen` (the scene is active), `notifications.badge`. Lock files in the engine's folder: `database.lock` and `app.lock`. Darwin notification `com.midnightcat.hivee.extension-waiting`.
 
 Development tokens (`apns_dev`) come from simulators and from device builds whose provisioning profile has `aps-environment` `development`; everything else registers as `apns_prod`.
 
@@ -331,9 +331,11 @@ What the engine does that the commands above don't show, and how Hivee works wit
 - So when the user leaves the app, the engine keeps running while any transfer is pending: files still being copied or waiting for the engine, files uploading, and downloads accepted or in progress. It suspends once none are left, or when the system ends the background time. A download accepted before the sender's upload finished also counts as pending.
 
 **Two engines, one database**
-- Two engines open on the same database would both receive messages. So the app's engine and the notification process's take turns, using the shared state and timings under the commands above:
-  - The app writes `active` before it opens the database, then waits for a busy notification process.
-  - The notification process marks itself busy first, then checks for `active`. Whichever writes first, one of them always sees the other.
+- Two engines open on the same database would both receive messages. So the app's engine and the notification process's take turns, using two exclusive file locks (`flock`) in the engine's folder, which the system frees when the process holding one ends:
+  - `database.lock` is held by whichever side has the database open, from before opening it until after closing it.
+  - `app.lock` is held by the app from asking for its engine until the engine is suspended. The app takes `app.lock`, then waits for `database.lock`, and lets go in the reverse order. It lets go only once the store is closed; a store that couldn't be closed keeps both, and the system ending the suspended app frees them.
+  - The notification process doesn't start while `app.lock` is held: it returns at once if the app is also on screen, and otherwise asks the app to let go and waits for it. It then takes `database.lock` without waiting, checks `app.lock` once more, and checks it again between steps, stopping when the app wants its engine.
+  - Neither lock may be held while the system suspends a process, which ends a process that suspends holding a lock in a shared container.
 - The notification process's engine starts with `main=off`, so it subscribes to nothing. It never creates a database key or a profile.
 - For each push it runs `/_ntf conns`, then `/_ntf conn messages`, and reads events until `ntfMessage` marks the expected message processed. Then it suspends with `/_app suspend 1`, waiting for `chatSuspended` so the acknowledgements go out.
 - The fetch has three outcomes per connection: a message is coming, the queue is empty, or `error`.

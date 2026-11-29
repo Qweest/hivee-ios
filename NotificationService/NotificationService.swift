@@ -10,7 +10,7 @@ nonisolated final class NotificationService: UNNotificationServiceExtension, @un
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var fallback: UNNotificationContent?
     /// iOS allows about 30 seconds; the rest is left for suspending the engine and handing over. Up
-    /// to 16 of these can go to waiting for the app's engine.
+    /// to 8 of these can go to waiting for the app's engine.
     private static let budget: TimeInterval = 25
 
     override func didReceive(_ request: UNNotificationRequest,

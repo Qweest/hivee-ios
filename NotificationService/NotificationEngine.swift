@@ -31,16 +31,19 @@ actor NotificationEngine {
     private let logger = Logger(subsystem: "Hivee", category: "NotificationExtension")
 
     func receive(nonce: String, message: String, until deadline: Date) async -> Outcome {
-        guard await appIsSuspended(until: deadline) else {
+        guard await appLetsGo(until: deadline) else {
             // Hidden by the app if it is on screen; kept if it is only half-visible.
             ExtensionTrace.note("app active")
             return .nothing(room: nil)
         }
-        EngineHandoff.setExtensionBusy(true)
-        defer { EngineHandoff.setExtensionBusy(false) }
-        // The app writes `active` before it looks at the busy mark, and this side the other way
-        // round, so one of them always sees the other.
-        guard EngineHandoff.appState != .active else {
+        guard EngineHandoff.database.tryLock() == .taken else {
+            ExtensionTrace.note("database taken")
+            return .nothing(room: nil)
+        }
+        // Registered before closing, so the lock goes only after the store is closed.
+        defer { EngineHandoff.database.unlock() }
+        // The app may have asked for its engine between the check and the lock.
+        guard !EngineHandoff.appWantsEngine else {
             ExtensionTrace.note("app came back")
             return .nothing(room: nil)
         }
@@ -108,29 +111,30 @@ actor NotificationEngine {
 
     /// Stops reading once the app wants its engine back, so it never waits long for the database.
     private func yieldIfAppIsBack() throws {
-        if EngineHandoff.appState == .active { throw AppIsBack.back }
+        if EngineHandoff.appWantsEngine { throw AppIsBack.back }
     }
 
-    /// Waits for the app's engine to be suspended. An app just leaving the screen or finishing a
-    /// transfer suspends within seconds, and the `active` of one killed meanwhile goes stale; one
-    /// still active after that is on screen or half-visible.
-    private func appIsSuspended(until deadline: Date) async -> Bool {
-        // Long enough for an `active` left by a killed app to go stale.
-        let limit = min(deadline, Date().addingTimeInterval(EngineHandoff.appStaleAfter + 1))
+    /// How long a push waits for an app leaving the screen to suspend its engine, which takes it
+    /// about a second.
+    private static let appWait: TimeInterval = 8
+
+    /// Waits for the app to let go of its engine. An app on screen keeps it, so that returns at
+    /// once; one just leaving the screen or finishing a transfer suspends within seconds; one
+    /// still holding it after that is half-visible.
+    private func appLetsGo(until deadline: Date) async -> Bool {
+        let limit = min(deadline, Date().addingTimeInterval(Self.appWait))
         var asked = false
-        while true {
-            switch EngineHandoff.appState {
-            case .suspended, nil: return true
-            case .active, .suspending:
-                if !asked {
-                    // An app only finishing transfers in the background lets go at once.
-                    EngineHandoff.notifyExtensionWaiting()
-                    asked = true
-                }
-                guard Date() < limit else { return false }
-                try? await Task.sleep(for: .milliseconds(200))
+        while EngineHandoff.appWantsEngine {
+            if EngineHandoff.appIsOnScreen { return false }
+            if !asked {
+                // An app only finishing transfers in the background lets go at once.
+                EngineHandoff.notifyExtensionWaiting()
+                asked = true
             }
+            guard Date() < limit else { return false }
+            try? await Task.sleep(for: .milliseconds(200))
         }
+        return true
     }
 
     private func open() throws {

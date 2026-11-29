@@ -48,6 +48,7 @@
 				Engine/Bridge/RoomArchiveDecoder.swift,
 				Engine/Runtime/EngineHandoff.swift,
 				Engine/Runtime/EngineStorage.swift,
+				Engine/Runtime/HandoffLock.swift,
 				Engine/Runtime/SharedContainer.swift,
 				Shared/Support/NotificationBadge.swift,
 			);

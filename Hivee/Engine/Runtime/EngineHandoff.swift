@@ -2,38 +2,51 @@
 import Foundation
 
 /// How the app and its notification extension take turns with the engine's database: two engines
-/// working on it at once could both receive the same messages. Each side writes what it is doing to
-/// the App Group's shared defaults; the extension only opens the database while the app's engine is
-/// suspended and stops when the app marks itself active, and the app marks itself active first,
-/// then waits for the extension to let go (up to 10 s) before activating its own.
+/// working on it at once could both receive the same messages. Two file locks in the App Group
+/// decide it, and the kernel frees them when a process ends, so nothing goes stale:
+/// - `database` is held by whichever side has the database open, from before it opens it until
+///   after it closes it.
+/// - `app` is held by the app from asking for its engine until the engine is suspended. The
+///   extension doesn't start while it is held, and stops at its next step when it gets held.
+///
+/// The app takes `app`, then `database` (waiting for an extension to finish its step), and lets go
+/// in the reverse order. Neither may be held while iOS suspends the process, which ends a process
+/// that suspends holding a lock in a shared container; so a store that couldn't be closed keeps
+/// both, and iOS ending the app frees them safely.
 nonisolated enum EngineHandoff {
-    enum AppState: String { case active, suspending, suspended }
-
-    /// The app rewrites `active` this often while its engine runs, so a state left behind by an app
-    /// that was killed while active (swiped away right after opening) goes stale within seconds
-    /// instead of locking the extension out.
-    static let appRefresh: Duration = .seconds(5)
-    static let appStaleAfter: TimeInterval = 15
-    /// The extension has about 30 seconds per push; a busy mark older than that was left by one that died.
-    private static let extensionStaleAfter: TimeInterval = 35
+    static let database = HandoffLock(SharedContainer.engine.appending(path: "database.lock"))
+    static let app = HandoffLock(SharedContainer.engine.appending(path: "app.lock"))
 
     private static var defaults: UserDefaults? { SharedContainer.defaults }
-    private static let appStateKey = "engine.app.state"
-    private static let appDateKey = "engine.app.date"
-    private static let extensionDateKey = "engine.extension.busySince"
+    private static let onScreenKey = "engine.app.onScreen"
 
-    static func setApp(_ state: AppState) {
-        defaults?.set(state.rawValue, forKey: appStateKey)
-        defaults?.set(Date().timeIntervalSince1970, forKey: appDateKey)
+    // MARK: App
+
+    /// Waits for the database, taking `app` first so a running extension stops at its next step.
+    /// A lock file that can't be opened can't be opened by the extension either, which then
+    /// leaves the database alone, so the app goes ahead.
+    static func claimForApp() async {
+        _ = await app.lock()
+        _ = await database.lock()
     }
 
-    /// What the app's engine is doing; nil when the app has never written it.
-    static var appState: AppState? {
-        guard let raw = defaults?.string(forKey: appStateKey), let state = AppState(rawValue: raw) else { return nil }
-        let written = defaults?.double(forKey: appDateKey) ?? 0
-        if state != .suspended, Date().timeIntervalSince1970 - written > appStaleAfter { return .suspended }
-        return state
+    static func releaseForApp() {
+        database.unlock()
+        app.unlock()
     }
+
+    /// Whether Hivee is on screen and active, so a push gets nothing from waiting for its engine.
+    /// Only read while the app holds `app`, so a value left by an app that has ended doesn't count.
+    static func setAppOnScreen(_ onScreen: Bool) {
+        defaults?.set(onScreen, forKey: onScreenKey)
+    }
+
+    // MARK: Extension
+
+    /// The app has its engine, or is about to.
+    static var appWantsEngine: Bool { app.isHeldElsewhere }
+
+    static var appIsOnScreen: Bool { appWantsEngine && defaults?.bool(forKey: onScreenKey) == true }
 
     /// Posted by the extension when it finds the app's engine running while a push waits. An app
     /// that is only in the background to finish transfers suspends its engine at once; one on
@@ -43,19 +56,6 @@ nonisolated enum EngineHandoff {
     static func notifyExtensionWaiting() {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
                                              CFNotificationName(extensionWaitingName), nil, nil, true)
-    }
-
-    static func setExtensionBusy(_ busy: Bool) {
-        if busy {
-            defaults?.set(Date().timeIntervalSince1970, forKey: extensionDateKey)
-        } else {
-            defaults?.removeObject(forKey: extensionDateKey)
-        }
-    }
-
-    static var extensionBusy: Bool {
-        guard let since = defaults?.object(forKey: extensionDateKey) as? Double else { return false }
-        return Date().timeIntervalSince1970 - since < extensionStaleAfter
     }
 }
 #endif

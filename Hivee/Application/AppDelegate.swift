@@ -34,12 +34,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         completionHandler()
     }
 
-    /// A process ending holds no database; without this, an app closed while its engine ran would
-    /// keep the extension waiting until its `active` mark goes stale.
-    func applicationWillTerminate(_ application: UIApplication) {
-        EngineHandoff.setApp(.suspended)
-    }
-
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Self.pushRegistration?.didReceive(deviceToken: deviceToken)
     }

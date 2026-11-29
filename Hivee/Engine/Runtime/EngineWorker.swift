@@ -51,12 +51,17 @@ actor EngineWorker {
         return profile
     }
 
+    /// Closes the store even when the engine refuses to suspend, so the database can still be
+    /// handed over; the refusal is thrown afterwards.
     func suspend() throws {
         guard let controller, storeOpen else { return }
-        if messagingStarted { _ = try send("/_app suspend 0") }
+        let suspended = Result { if messagingStarted { _ = try send("/_app suspend 0") } }
         try checkStoreResult(chat_close_store(controller))
         storeOpen = false
+        try suspended.get()
     }
+
+    var isStoreOpen: Bool { storeOpen }
 
     func send(_ command: String) throws -> EngineReply {
         guard let controller, storeOpen else { throw EngineFailure.unavailable }

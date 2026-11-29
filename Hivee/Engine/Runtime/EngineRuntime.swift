@@ -15,7 +15,6 @@ final class EngineRuntime: ObservableObject {
     private let logger = Logger(subsystem: "Hivee", category: "Engine")
     private var receiver: Task<Void, Never>?
     private var lifecycle: Task<Void, Never>?
-    private var handoffRefresh: Task<Void, Never>?
     private var desiredActive = false
     private var appliedActive: Bool?
 
@@ -57,7 +56,7 @@ final class EngineRuntime: ObservableObject {
         do {
             if active {
                 state = .starting
-                await claimDatabase()
+                await EngineHandoff.claimForApp()
                 let profile = try await worker.activate()
                 state = profile.map(State.running) ?? .initialized(nil)
                 logger.info("Engine initialized; active profile present: \(profile != nil, privacy: .public)")
@@ -78,38 +77,20 @@ final class EngineRuntime: ObservableObject {
 #endif
             } else {
                 state = .suspending
-                handoffRefresh?.cancel()
-                handoffRefresh = nil
-                EngineHandoff.setApp(.suspending)
                 await stopReceiver()
                 try await worker.suspend()
-                EngineHandoff.setApp(.suspended)
+                EngineHandoff.releaseForApp()
                 state = .suspended
             }
             return true
         } catch {
             await stopReceiver()
+            // The database goes to the extension only once the store is closed. An app suspended by
+            // iOS with it still open is ended, which frees the locks safely.
+            if await !worker.isStoreOpen { EngineHandoff.releaseForApp() }
             state = .failed(error.localizedDescription)
             logger.error("Engine lifecycle failed: \(error.localizedDescription, privacy: .public)")
             return false
-        }
-    }
-
-    /// Waits briefly for a notification extension still using the database, then marks the app's
-    /// engine active and keeps that mark fresh while it runs.
-    private func claimDatabase() async {
-        // Claim first: an extension that starts after this backs off, and one already working stops
-        // at its next check and closes the database. Only one stuck in a long relay call keeps it.
-        EngineHandoff.setApp(.active)
-        for _ in 0..<100 where EngineHandoff.extensionBusy {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        handoffRefresh?.cancel()
-        handoffRefresh = Task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: EngineHandoff.appRefresh)
-                if !Task.isCancelled { EngineHandoff.setApp(.active) }
-            }
         }
     }
 

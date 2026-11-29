@@ -11,5 +11,7 @@ let package = Package(name: "HiveeUITests", platforms: [.macOS(.v13)], targets: 
             sources: ["Layout/EmojiScatter.swift", "Support/QRCodeImage.swift", "Support/VoiceCapture.swift", "Models/Conversation.swift", "Models/MessageDay.swift", "Models/EmojiOnly.swift"]),
     .testTarget(name: "ChatRoomTests", dependencies: ["ChatRoomCore"], path: "Tests/ChatRoomTests"),
     .target(name: "HiveeEngineWire", path: "Hivee/Engine/Bridge", exclude: ["EngineBridge.h", "EngineBridge.c"]),
-    .testTarget(name: "EngineWireTests", dependencies: ["HiveeEngineWire"], path: "Tests/EngineWireTests")
+    .testTarget(name: "EngineWireTests", dependencies: ["HiveeEngineWire"], path: "Tests/EngineWireTests"),
+    .target(name: "HiveeEngineRuntime", path: "Hivee/Engine/Runtime", sources: ["HandoffLock.swift"]),
+    .testTarget(name: "EngineRuntimeTests", dependencies: ["HiveeEngineRuntime"], path: "Tests/EngineRuntimeTests")
 ])
