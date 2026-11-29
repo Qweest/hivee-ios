@@ -65,6 +65,11 @@ struct MessageBubble: View {
         }
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A message of only a few emoji shows them at this size, growing with the user's text size.
+    @ScaledMetric(relativeTo: .body) private var emojiSize: CGFloat = 40
+
+    /// A text message of one to three emoji, shown big.
+    private var isEmojiOnly: Bool { message.file == nil && EmojiOnly.count(in: message.text) != nil }
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
          download: @escaping () -> Void = {}, open: @escaping () -> Void = {}, isRevealed: Bool = true,
@@ -245,6 +250,9 @@ struct MessageBubble: View {
             VoiceContent(messageID: message.id, file: file, voice: voice, isOutgoing: message.isOutgoing)
         } else if let file = message.file {
             FileRow(file: file, isOutgoing: message.isOutgoing)
+        } else if isEmojiOnly {
+            Text(message.text)
+                .font(.system(size: emojiSize))
         } else {
             Text(message.text)
         }
@@ -294,7 +302,9 @@ struct MessageBubble: View {
     /// that trusted the first measurement started about 42 points below the field.
     private func place(at frame: CGRect) {
         guard let source = launchSource else { return }
-        let alignedInsets: EdgeInsets? = if case .aligned(let insets) = source.contents { insets } else { nil }
+        // Big emoji can't line up with the field's smaller text, so they fade in like a file.
+        let contents: LaunchSource.Contents = isEmojiOnly && source.contents != .fill ? .fadeIn : source.contents
+        let alignedInsets: EdgeInsets? = if case .aligned(let insets) = contents { insets } else { nil }
         let isFirst = launch == nil
         // The measured frame includes the offset already applied; take it out, or each
         // correction would move what is measured next and never settle.
@@ -310,7 +320,7 @@ struct MessageBubble: View {
                           cornerRadius: source.cornerRadius,
                           textShift: alignedInsets.map { CGSize(width: $0.leading - Metrics.insets.leading,
                                                                 height: $0.top - Metrics.insets.top) } ?? .zero,
-                          fadesIn: source.contents == .fadeIn,
+                          fadesIn: contents == .fadeIn,
                           clips: alignedInsets == nil)
         // Rounding leaves tiny differences; reacting to them would update forever.
         if let launch, abs(launch.offset.width - next.offset.width) < 0.5,
@@ -538,6 +548,8 @@ private struct BubblesPreview: View {
         VStack(spacing: 8) {
             MessageBubble(message: .stored(itemID: 1, isOutgoing: false, text: "Hey! Are we still on for tonight?", date: previewDate))
             MessageBubble(message: .stored(itemID: 2, isOutgoing: true, text: "Yes 🙌", date: previewDate), hasTail: false)
+            MessageBubble(message: .stored(itemID: 11, isOutgoing: true, text: "🎉", date: previewDate), hasTail: false)
+            MessageBubble(message: .stored(itemID: 12, isOutgoing: false, text: "😂😂", date: previewDate))
             MessageBubble(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
             MessageBubble(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true),
                           band: .failed)

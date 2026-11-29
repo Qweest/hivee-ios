@@ -163,6 +163,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | --- | --- |
 | Bubble corner radius | 18 |
 | Bubble text insets | 9 top and bottom, 14 sides |
+| Emoji-only message | 1 to 3 emoji (grapheme clusters starting with an emoji-presentation scalar, or with an emoji scalar plus more scalars), any whitespace between them, no other characters; system font at 40, scaled relative to body; same bubble and insets; launches with `.fadeIn` instead of aligned text |
 | Bubble maximum width | 520 (`ReadableWidth.max`, shared with the bar's pages), and at least 48 from the opposite side |
 | Screen side margin | 12 |
 | Gap, same sender within 60 s of the previous message | 1 (same run, tail only on the last) |

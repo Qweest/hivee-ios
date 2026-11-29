@@ -11,6 +11,8 @@ Each message is a solid rounded bubble, not glass. The last message of each quic
 
 Short messages are as wide as their text. Long ones wrap, keeping some space on the other side so each person's messages still line up on their own side, and on wide screens such as iPad they stop growing at a comfortable reading width. Messages from the same person sit close together when each follows the previous one within a minute, so a quick run reads as one thought however long it gets; after a pause of a minute or more the next one sits a little further down. The largest gap separates them when the sender changes, however quickly the reply comes. There are no avatars, names, timestamps or delivery marks; the day is shown above its first message (see [Days](#days)).
 
+A message of only one to three emoji, with nothing else but spaces between them, shows them about two and a half times the size of message text, in the same bubble. Emoji made of several parts, such as a family, a flag, a skin tone or a keycap, count as one. When you send one, the emoji fade in inside the bubble as it rises from the field, rather than travel lined up with the field's text.
+
 An empty conversation shows just the room background and the composer, with no hint text.
 
 ## Sending
@@ -128,7 +130,7 @@ Sending hands the text to the engine, which delivers it through the relay server
 ## Appearance and accessibility variations
 
 - **Dark appearance:** the other person's bubbles turn dark gray with light text; yours keep the accent color with white text.
-- **Larger text:** message text grows and wraps into taller bubbles, with no line limit.
+- **Larger text:** message text grows and wraps into taller bubbles, with no line limit. Big emoji grow with it.
 - **VoiceOver:** each message is read as one element: your messages as “You:” followed by the text, the other person's as the text alone. A photo is read as “Photo”, with the same values, and the hints “Downloads the photo” and “Opens the photo”; a video is read as “Video” and its length, such as “Video, 0:22”, with “video” in its hints; a voice message is read as “Voice message” and its length, with “Playing” as its value while it plays and the hints “Plays the voice message” or “Pauses the voice message”, and activating it plays or pauses it rather than playing from the middle of its waveform; a photo, video or voice message waiting to be downloaded adds its size to “Not downloaded”, with the hint “Downloads the photo” (video, voice message); the download button inside it is read as “Download” with the photo's size as its value, and the spinner as “Downloading”. A file message is read as “File”, its name and size, with “Downloading”, “Not downloaded” or “Unavailable” as its value; a file ready to download is a button with the hint “Downloads the file”, and a file on this device is a button with the hint “Opens the file”. A failed message adds “Not sent”. The long-press menu is available through VoiceOver's actions.
 - **Reduce Motion:** a sent message, file, photo, video or voice message appears in place without starting from the field or its button, a voice message's waveform and a file's status symbol change with a short plain fade, a new message from the other person, or a retried message's copy, fades in without growing or sliding when first seen, a deleted or retried message disappears at once, and the band on a failed or unavailable message appears with a short plain fade; scrolling follows the system setting.
 
