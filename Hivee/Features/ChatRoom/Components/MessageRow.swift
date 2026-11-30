@@ -79,6 +79,11 @@ struct MessageRow: View {
         var fadesIn: Bool
         /// The contents are clipped to the shape, rather than travel lined up with the source's.
         var clips: Bool
+        /// How much smaller a message without a bubble starts, so its outline (a file's icon) is
+        /// the control's size; and the point it grows from, its outline's middle. A bubble's own
+        /// shape grows instead, so it starts at 1.
+        var scale: CGFloat = 1
+        var anchor: UnitPoint = .center
     }
 
     private enum Metrics {
@@ -158,14 +163,9 @@ struct MessageRow: View {
             .offset(textShift)
             .opacity(contentOpacity)
             .modifier(MessageBubble(bubble: look.bubble, isOutgoing: message.isOutgoing, shape: launchShape))
-            // A message without a bubble still leaves its control as a shape of the sender's color,
-            // which shrinks into its outline and fades as the message itself fades in.
-            .background {
-                if !look.isBubble, atField {
-                    launchShape.fill(MessageBubble.fill(isOutgoing: message.isOutgoing))
-                        .opacity(isResized ? 0 : 1)
-                }
-            }
+            // A message without a bubble is itself what leaves the control: it starts at the
+            // control's size and grows into place as it rises.
+            .scaleEffect(atField && !isResized ? launch!.scale : 1, anchor: launch?.anchor ?? .center)
             // Contents larger than the source it starts from stay inside the growing outline.
             .modifier(LaunchClip(shape: launch?.clips == true ? launchShape : nil))
     }
@@ -286,16 +286,19 @@ struct MessageRow: View {
         let alignedInsets: EdgeInsets? = if case .aligned(let insets) = contents { insets } else { nil }
         let isFirst = launch == nil
         // The measured frame includes the offset already applied; take it out, or each
-        // correction would move what is measured next and never settle. What starts from the
-        // control is the outline, which for a file is only its icon.
-        let frame = look.outline(in: frame.offsetBy(dx: -(launch?.offset.width ?? 0), dy: -(launch?.offset.height ?? 0)))
-        let heightChange = source.frame.height - frame.height
-        let next = Launch(offset: CGSize(width: source.frame.minX - frame.minX, height: source.frame.minY - frame.minY),
+        // correction would move what is measured next and never settle.
+        let whole = frame.offsetBy(dx: -(launch?.offset.width ?? 0), dy: -(launch?.offset.height ?? 0))
+        if look.outlineSize != nil {
+            placeWithoutBubble(whole, from: source, isFirst: launch == nil)
+            return
+        }
+        let heightChange = source.frame.height - whole.height
+        let next = Launch(offset: CGSize(width: source.frame.minX - whole.minX, height: source.frame.minY - whole.minY),
                           // Text is never shorter than its bubble: a long message is taller than the field
                           // (which stops growing and scrolls), and its text would stick out of the shape.
                           // The extra height hangs below the field, behind the composer or keyboard.
                           // Faded-in contents are clipped, so the shape starts exactly the source's size.
-                          grow: CGSize(width: source.frame.width - frame.width,
+                          grow: CGSize(width: source.frame.width - whole.width,
                                        height: alignedInsets == nil ? heightChange : max(0, heightChange)),
                           cornerRadius: source.cornerRadius,
                           textShift: alignedInsets.map { source in
@@ -303,9 +306,26 @@ struct MessageRow: View {
                               return CGSize(width: source.leading - own.leading, height: source.top - own.top)
                           } ?? .zero,
                           fadesIn: contents == .fadeIn,
-                          // A message whose outline is only part of it fades in whole, beside the
-                          // outline rather than inside it, so a file's name shows under its icon.
-                          clips: alignedInsets == nil && look.outlineSize == nil)
+                          clips: alignedInsets == nil)
+        settle(next, isFirst: isFirst)
+    }
+
+    /// A message without a bubble (a file) starts as itself, shrunk so its outline (the icon) is
+    /// the control's height, centered on the control, and fades in as it grows and rises; nothing
+    /// is drawn in the control's shape.
+    private func placeWithoutBubble(_ frame: CGRect, from source: LaunchSource, isFirst: Bool) {
+        let outline = look.outline(in: frame)
+        let scale = min(source.frame.height / outline.height, 1)
+        let next = Launch(offset: CGSize(width: source.frame.midX - outline.midX, height: source.frame.midY - outline.midY),
+                          grow: .zero, cornerRadius: look.cornerRadius, textShift: .zero,
+                          fadesIn: true, clips: false, scale: scale,
+                          anchor: UnitPoint(x: (outline.midX - frame.minX) / max(frame.width, 1),
+                                            y: (outline.midY - frame.minY) / max(frame.height, 1)))
+        settle(next, isFirst: isFirst)
+    }
+
+    /// Keeps the latest start while the row settles, and lets the message go once, after the first.
+    private func settle(_ next: Launch, isFirst: Bool) {
         // Rounding leaves tiny differences; reacting to them would update forever.
         if let launch, abs(launch.offset.width - next.offset.width) < 0.5,
            abs(launch.offset.height - next.offset.height) < 0.5 { return }
