@@ -15,6 +15,8 @@ struct VoiceContent: View {
     let voice: FileAttachment.Voice
     let isOutgoing: Bool
     @ScaledMetric(relativeTo: .body) private var waveHeight: CGFloat = 24
+    /// The play button's size, which an unavailable message's glass button takes too.
+    @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 32
     /// The waveform once read, with the recording it was read from, since the bubble's view can be
     /// reused for another message.
     @State private var loaded: (url: URL, levels: [Float])?
@@ -62,9 +64,13 @@ struct VoiceContent: View {
 
     var body: some View {
         HStack(spacing: Metrics.spacing) {
-            FileStatusIcon(symbol: file.state == .offered ? "arrow.down.circle.fill"
-                               : isPlaying ? "pause.circle.fill" : "play.circle.fill",
-                           isLoading: file.state == .downloading, isOutgoing: isOutgoing)
+            if file.state == .unavailable {
+                MediaStatusButton(status: .unavailable(noun: file.noun), diameter: buttonSize)
+            } else {
+                FileStatusIcon(symbol: file.state == .offered ? "arrow.down.circle.fill"
+                                   : isPlaying ? "pause.circle.fill" : "play.circle.fill",
+                               isLoading: file.state == .downloading, isOutgoing: isOutgoing)
+            }
             waveform
             Text(lengthText)
                 .font(.caption.monospacedDigit())
@@ -176,7 +182,7 @@ struct VoiceMessageGallery: View {
             MessageRow(message: .stored(itemID: 4, isOutgoing: false, text: "", date: .now,
                                            file: FileAttachment(fileID: 4, name: "voice.m4a", size: 90_000, state: .unavailable,
                                                                 voice: .init(duration: 30))),
-                          status: .unavailable)
+                          status: nil)
             VoiceBars(levels: (0..<48).map { Float(0.3 + 0.7 * abs(sin(Double($0) / 3))) }, progress: 0.4)
                 .frame(width: 196, height: 24)
                 .foregroundStyle(.white)

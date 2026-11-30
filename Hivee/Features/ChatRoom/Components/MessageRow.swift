@@ -253,14 +253,7 @@ struct MessageRow: View {
         return "File, \(file.name), \(FileContent.sizeText(file.size))"
     }
 
-    private var fileNoun: String {
-        if message.file?.voice != nil { return "voice message" }
-        return switch message.file?.media?.kind {
-        case .photo: "photo"
-        case .video: "video"
-        case nil: "file"
-        }
-    }
+    private var fileNoun: String { message.file?.noun ?? "file" }
 
     private var fileStateDescription: String {
         switch message.file?.state {
@@ -441,7 +434,7 @@ struct MessageBubbleGallery: View {
                 MessageRow(message: .stored(itemID: 8, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 4, name: "notes.txt", size: 1_200, state: .downloading)), hasTail: false)
                 MessageRow(message: .stored(itemID: 9, isOutgoing: false, text: "", date: previewDate,
-                                               file: FileAttachment(fileID: 5, name: "Old invoice.pdf", size: 96_000, state: .unavailable)), status: .unavailable)
+                                               file: FileAttachment(fileID: 5, name: "Old invoice.pdf", size: 96_000, state: .unavailable)))
                 MessageRow(message: .stored(itemID: 10, isOutgoing: true, text: "", date: previewDate, isFailed: true,
                                                file: FileAttachment(fileID: 6, name: "Slides.key", size: 18_500_000, state: .ready)), status: .failed)
             }
@@ -465,7 +458,7 @@ struct PhotoBubbleGallery: View {
                 MessageRow(message: .stored(itemID: 2, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 2, name: "IMG_2.jpg", size: 420_000, state: .downloading, media: media)))
                 MessageRow(message: .stored(itemID: 6, isOutgoing: false, text: "", date: previewDate,
-                                               file: FileAttachment(fileID: 6, name: "IMG_6.jpg", size: 420_000, state: .unavailable, media: media)), status: .unavailable)
+                                               file: FileAttachment(fileID: 6, name: "IMG_6.jpg", size: 420_000, state: .unavailable, media: media)))
                 MessageRow(message: .stored(itemID: 3, isOutgoing: true, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 3, name: "IMG_3.jpg", size: 420_000,
                                                                     url: DemoMessages.photoFile(name: "preview-photo.jpg"),
@@ -499,7 +492,7 @@ struct VideoBubbleGallery: View {
                 MessageRow(message: .stored(itemID: 2, isOutgoing: false, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 2, name: "VID_2.mp4", size: 6_400_000, state: .downloading, media: wide)))
                 MessageRow(message: .stored(itemID: 6, isOutgoing: false, text: "", date: previewDate,
-                                               file: FileAttachment(fileID: 6, name: "VID_6.mp4", size: 6_400_000, state: .unavailable, media: wide)), status: .unavailable)
+                                               file: FileAttachment(fileID: 6, name: "VID_6.mp4", size: 6_400_000, state: .unavailable, media: wide)))
                 MessageRow(message: .stored(itemID: 3, isOutgoing: true, text: "", date: previewDate,
                                                file: FileAttachment(fileID: 3, name: "VID_3.mp4", size: 6_400_000,
                                                                     url: DemoMessages.photoFile(name: "preview-video.jpg"),

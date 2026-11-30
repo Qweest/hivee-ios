@@ -13,9 +13,10 @@ Each phase is one commit with its own previews, docs and checks, done in this or
   before it gets the tail.
 - **One shape per message:** the message's own shape is used for the sending animation, the
   long-press lift and the tap area.
-- **Status badge (done):** "Not sent" and "Unavailable" are a round badge beside the message
-  (red "!" or gray "?") that opens a dialog, rather than a band across its corner, so they work
-  on any shape (bubble, picture, file icon, voice circle). Described in `docs/product/messages.md`.
+- **Status (done):** "Not sent" is a red "!" badge beside the message that opens a dialog with
+  Try Again and Delete; "Unavailable" is a crossed-out cloud in the item's own glass download
+  button, which explains in an alert. Both work on any shape. Described in
+  `docs/product/messages.md`.
 - **Kept as they are:** behaviour (tap, download, open, Retry, Delete, Share), VoiceOver labels
   and Reduce Motion fallbacks.
 - **Each commit includes:** previews for every state in light, dark and large text; updated
@@ -59,7 +60,7 @@ icon, with its name underneath. No card, no fill.
   its middle, smaller (about 40 points instead of 52) so the icon still shows around it. Tapping
   anywhere downloads; the arrow fades into a spinner in the same circle; then the circle fades
   away and the real preview, if any, fades in over the icon.
-- **Failed or unavailable:** the status badge beside it.
+- **Failed:** the status badge beside the icon. **Unavailable:** the crossed-out cloud in its glass button.
 - **Long-press:** lifts the icon only, as the Files app does.
 - **Sending:** the capsule behind the Files button shrinks into the icon, and the name fades in
   below it.
@@ -87,7 +88,7 @@ icon, with its name underneath. No card, no fill.
 - **Not downloaded:** an arrow in the middle, then the ring turns into a spinner.
 - **Removed:** the waveform, tapping to play from a point, and the width that grows with
   length. Every voice message is the same size.
-- **Failed or unavailable:** the status badge beside it, as on every message.
+- **Failed:** the status badge beside it. **Unavailable:** the crossed-out cloud in the middle, in place of play.
 
 ## Phase 4: Grouping
 
@@ -103,7 +104,7 @@ icon, with its name underneath. No card, no fill.
   away collapses the strip. With Reduce Motion it crossfades.
 - **Long-press:** on the stack it offers Share All and Delete All; on an item in the fanned-out
   strip, that item's own menu.
-- **Failed or unavailable items:** the stack shows the status badge, and it appears beside that
+- **Failed or unavailable items:** the stack shows the status badge (or a crossed-out cloud), and it appears on that
   item when fanned out.
 - **VoiceOver:** "4 photos"; activating it fans the stack out.
 - **Engine:** none needed. Grouping is worked out from timing and kind on this device only.

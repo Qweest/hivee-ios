@@ -99,7 +99,7 @@ struct MediaContent: View {
         case .offered: .download(size: file.size)
         case .downloading: .loading
         case .ready: media.kind == .video ? .play : nil
-        case .unavailable: nil
+        case .unavailable: .unavailable(noun: file.noun)
         }
     }
 

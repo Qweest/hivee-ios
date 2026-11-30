@@ -5,12 +5,15 @@ import SwiftUI
 /// while its contents change. Waiting to be downloaded, it holds a download arrow, and tapping it
 /// downloads it (VoiceOver also reads its size); while it downloads, the arrow fades into a
 /// spinner and the circle no longer responds. A video on this device shows a play symbol, which
-/// leaves taps to the message, so tapping anywhere on it opens it.
+/// leaves taps to the message, so tapping anywhere on it opens it. Something that can't be on this
+/// device shows a crossed-out cloud, and tapping the circle (only the circle) says so in an alert.
 struct MediaStatusButton: View {
     enum Status: Equatable {
         case download(size: Int64)
         case loading
         case play
+        /// Can't be on this device; the noun names what, such as “photo”.
+        case unavailable(noun: String)
     }
 
     let status: Status
@@ -19,6 +22,7 @@ struct MediaStatusButton: View {
     var diameter: CGFloat = 52
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var isExplaining = false
 
     /// The symbols stay in proportion to the circle. The small circle doesn't grow with the user's
     /// text size, so neither does its symbol, which would otherwise outgrow it.
@@ -27,7 +31,7 @@ struct MediaStatusButton: View {
     }
 
     var body: some View {
-        Button(action: download) {
+        Button(action: tap) {
             ZStack {
                 switch status {
                 case .download:
@@ -49,6 +53,11 @@ struct MediaStatusButton: View {
                         // The triangle's weight sits left of its frame's center.
                         .offset(x: 2)
                         .transition(.opacity)
+                case .unavailable:
+                    Image(systemName: "icloud.slash")
+                        .font(symbolFont)
+                        .foregroundStyle(.primary)
+                        .transition(.opacity)
                 }
             }
             .frame(width: diameter, height: diameter)
@@ -57,10 +66,36 @@ struct MediaStatusButton: View {
         }
         .buttonStyle(.plain)
         // Not disabled, which would dim the spinner and the play symbol; it simply stops taking taps.
-        .allowsHitTesting(isDownload)
+        .allowsHitTesting(isDownload || unavailableNoun != nil)
         .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel(status == .loading ? "Downloading" : status == .play ? "Play" : "Download")
+        .alert(unavailableTitle, isPresented: $isExplaining) {
+            Button("OK") {}
+        } message: {
+            Text("This \(unavailableNoun ?? "file") is no longer available.")
+        }
+        .accessibilityLabel(spokenLabel)
         .accessibilityValue(sizeText)
+    }
+
+    private func tap() {
+        if unavailableNoun != nil { isExplaining = true } else { download() }
+    }
+
+    private var spokenLabel: String {
+        switch status {
+        case .download: "Download"
+        case .loading: "Downloading"
+        case .play: "Play"
+        case .unavailable: "Unavailable"
+        }
+    }
+
+    private var unavailableTitle: String {
+        "\((unavailableNoun ?? "file").capitalized(with: nil)) Unavailable"
+    }
+
+    private var unavailableNoun: String? {
+        if case .unavailable(let noun) = status { noun } else { nil }
     }
 
     private var isDownload: Bool {

@@ -80,6 +80,18 @@ struct MessageBubble: ViewModifier {
     }
 }
 
+extension FileAttachment {
+    /// What it is, in words: “photo”, “video”, “voice message” or “file”.
+    var noun: String {
+        if voice != nil { return "voice message" }
+        return switch media?.kind {
+        case .photo: "photo"
+        case .video: "video"
+        case nil: "file"
+        }
+    }
+}
+
 /// A message's long-press menu items, handed to content that puts the menu on part of itself.
 struct MessageMenuItems {
     let items: () -> AnyView

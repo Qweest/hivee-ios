@@ -11,7 +11,8 @@ import UIKit
 ///
 /// Waiting to be downloaded, the icon dims and the glass download button sits in its middle; while
 /// it downloads, the button's arrow becomes a spinner; once it is here, the button goes and the
-/// preview fades in.
+/// preview fades in. One that can't be on this device keeps the dimmed icon with a crossed-out
+/// cloud in the button, which explains when tapped.
 struct FileContent: View {
     let file: FileAttachment
     var download: () -> Void = {}
@@ -51,7 +52,16 @@ struct FileContent: View {
         size.formatted(.byteCount(style: .file))
     }
 
-    private var isWaiting: Bool { file.state == .offered || file.state == .downloading }
+    /// Not on this device: waiting, downloading, or unable to be here. The icon dims under the button.
+    private var isWaiting: Bool { file.state != .ready }
+
+    private var buttonStatus: MediaStatusButton.Status {
+        switch file.state {
+        case .offered: .download(size: file.size)
+        case .unavailable: .unavailable(noun: file.noun)
+        case .downloading, .ready: .loading
+        }
+    }
 
     var body: some View {
         VStack(spacing: Metrics.nameSpacing) {
@@ -108,8 +118,7 @@ struct FileContent: View {
             .transition(.opacity)
             .opacity(isWaiting ? Metrics.waitingOpacity : 1)
             if isWaiting {
-                MediaStatusButton(status: file.state == .offered ? .download(size: file.size) : .loading,
-                                  download: download, diameter: Metrics.buttonDiameter)
+                MediaStatusButton(status: buttonStatus, download: download, diameter: Metrics.buttonDiameter)
                     .transition(.opacity)
             }
         }
