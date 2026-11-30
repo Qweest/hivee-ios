@@ -387,7 +387,8 @@ What the engine does that the commands above don't show, and how Hivee works wit
     "createdAt": 785000000.0,
     "name": "Misty Speakeasy",
     "emoji": "🦊",
-    "paletteIndex": 4
+    "paletteIndex": 4,
+    "showsBackgroundEmoji": true
   },
   "connection": {
     "userID": 1,
@@ -401,7 +402,7 @@ What the engine does that the commands above don't show, and how Hivee works wit
 }]
 ```
 
-`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection`, `contactID` and `cell` may be missing. `cell` is the room's honeycomb cell in axial coordinates, written with every save from the layout on screen. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
+`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection`, `contactID`, `cell` and `showsBackgroundEmoji` may be missing; a missing `showsBackgroundEmoji` means true. `cell` is the room's honeycomb cell in axial coordinates, written with every save from the layout on screen. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
 
 ## Platform-specific pieces
 

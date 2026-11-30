@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// The room's color, scattered with its emoji at random sizes, with depth: the small emojis read
+/// The room's color, scattered with its emoji unless the room turns them off, at random sizes, with depth: the small emojis read
 /// as far away (most blurred and faintest), the large ones as near (sharpest and strongest), and
 /// near ones are drawn over far ones. Once the room is connected, the whole emoji picture goes a
 /// little further out of focus and steps back, easing in when it connects, so the conversation
@@ -24,7 +24,7 @@ struct RoomBackground: View, Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.room.id == rhs.room.id && lhs.room.emoji == rhs.room.emoji && lhs.room.paletteIndex == rhs.room.paletteIndex
-            && lhs.isConnected == rhs.isConnected
+            && lhs.room.showsBackgroundEmoji == rhs.room.showsBackgroundEmoji && lhs.isConnected == rhs.isConnected
     }
 
     /// How each of the scatter's emoji sizes is drawn, far (smallest) to near (largest).
@@ -59,6 +59,9 @@ struct RoomBackground: View, Equatable {
                         .scaleEffect(isConnected && !reduceMotion ? Self.connectedScale : 1)
                         .animation(Motion.gentle(reduceMotion: reduceMotion), value: isConnected)
                         .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                        // Turned off, the emoji fade away and leave the color alone.
+                        .opacity(room.showsBackgroundEmoji ? 1 : 0)
+                        .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.showsBackgroundEmoji)
                 }
             }
             .clipped()

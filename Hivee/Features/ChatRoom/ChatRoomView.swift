@@ -515,7 +515,8 @@ private let previewInvite = InviteLink.shareURL(for: "https://smp.example/i#prev
 private func previewRoom(_ index: Int = 0, name: String? = nil) -> Room {
     let fixture = Room.fixtures(count: index + 1)[index]
     return Room(id: fixture.id, createdAt: fixture.createdAt, name: name ?? fixture.name,
-                emoji: fixture.emoji, paletteIndex: fixture.paletteIndex)
+                emoji: fixture.emoji, paletteIndex: fixture.paletteIndex,
+                showsBackgroundEmoji: fixture.showsBackgroundEmoji)
 }
 
 private let previewMessages = DemoMessages.conversation()

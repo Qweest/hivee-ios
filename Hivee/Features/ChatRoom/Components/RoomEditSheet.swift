@@ -1,9 +1,9 @@
 #if os(iOS)
 import SwiftUI
 
-/// The room's name, emoji and color, edited live: every change shows at once on the room and on
+/// The room's name, emoji, background emoji and color, edited live: every change shows at once on the room and on
 /// Home, with nothing to save. The name has a section of its own; the emoji and color are under
-/// "Appearance", where each row opens its picker beneath it, one at a time. The name keeps at least
+/// "Appearance", with a switch for the background emoji, where each picker row opens its picker beneath it, one at a time. The name keeps at least
 /// one character: while the field is empty or only spaces, the room goes back to the name it had
 /// when the sheet opened, which the empty field shows as its placeholder.
 struct RoomEditSheet: View {
@@ -92,6 +92,7 @@ struct RoomEditSheet: View {
                             .listRowInsets(EdgeInsets())
                             .id(Panel.emoji.rawValue)
                         }
+                        backgroundEmojiToggle
                         colorRow
                         if open == .colors {
                             colors.id(Panel.colors.rawValue)
@@ -133,6 +134,15 @@ struct RoomEditSheet: View {
                 .padding(.vertical, -Metrics.emojiOverhang)
         }
         .accessibilityIdentifier("room-emoji-row")
+    }
+
+    /// Whether the emoji is scattered across the room's background; off leaves only its color.
+    private var backgroundEmojiToggle: some View {
+        Toggle("Background Emoji", isOn: Binding(
+            get: { room.showsBackgroundEmoji },
+            set: { update(room.edited(showsBackgroundEmoji: $0)) }
+        ))
+        .accessibilityIdentifier("room-background-emoji-toggle")
     }
 
     /// A row that shows or hides its picker beneath it, the way Calendar's date rows open a
