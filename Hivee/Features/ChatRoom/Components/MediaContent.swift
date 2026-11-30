@@ -151,7 +151,7 @@ struct PolaroidFrame: ViewModifier {
                     RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
                         .fill(colorScheme == .dark ? Self.darkPaper : Self.paper)
                         // Close and fairly dark, as a print lying flat casts.
-                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1.5)
+                        .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
                 }
         } else {
             content
