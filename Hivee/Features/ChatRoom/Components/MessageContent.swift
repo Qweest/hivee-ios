@@ -80,6 +80,16 @@ struct MessageBubble: ViewModifier {
     }
 }
 
+/// A message's long-press menu items, handed to content that puts the menu on part of itself.
+struct MessageMenuItems {
+    let items: () -> AnyView
+}
+
+extension EnvironmentValues {
+    /// The menu for content to put on the part of it that lifts; nil when the whole message has it.
+    @Entry var messageMenu: MessageMenuItems?
+}
+
 /// What a message shows, by kind: its text (one to three emoji shown big), a photo or video, a
 /// voice message, or a file.
 struct MessageContent: View {

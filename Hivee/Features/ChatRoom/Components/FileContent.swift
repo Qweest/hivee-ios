@@ -18,6 +18,7 @@ struct FileContent: View {
     @State private var picture: FileThumbnail?
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.messageMenu) private var menu
     /// The widest the name's column gets; it grows with the user's text size, so longer words still
     /// fit a line.
     @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 140
@@ -34,6 +35,8 @@ struct FileContent: View {
         static let buttonDiameter: CGFloat = 40
         /// A preview of a document's page has slightly rounded corners and a hairline edge.
         static let pageCornerRadius: CGFloat = 4
+        /// The corners of the system's document icons, which the lift follows.
+        static let iconCornerRadius: CGFloat = 6
         static let nameSpacing: CGFloat = 6
     }
 
@@ -85,10 +88,14 @@ struct FileContent: View {
                                 RoundedRectangle(cornerRadius: Metrics.pageCornerRadius, style: .continuous)
                                     .strokeBorder(.separator, lineWidth: 0.5)
                             }
+                            .modifier(PictureMenu(menu: menu, cornerRadius: Metrics.pageCornerRadius,
+                                                  drawn: picture.drawnRect))
                     } else {
                         Image(uiImage: picture.image)
                             .resizable()
                             .scaledToFit()
+                            .modifier(PictureMenu(menu: menu, cornerRadius: Metrics.iconCornerRadius,
+                                                  drawn: picture.drawnRect, foldsCorner: true))
                     }
                 } else {
                     // Until the system's icon is ready, a plain document of the same weight.
@@ -116,11 +123,87 @@ struct FileContent: View {
     }
 }
 
+/// The message's long-press menu on a file's picture, lifting exactly what is drawn (the page, not
+/// the square image it sits in), so no empty corners show around it and the name stays in place.
+private struct PictureMenu: ViewModifier {
+    let menu: MessageMenuItems?
+    let cornerRadius: CGFloat
+    /// The drawn part of the image, as fractions of it.
+    let drawn: CGRect
+    /// Whether the outline follows a document icon's folded top corner.
+    var foldsCorner = false
+
+    func body(content: Content) -> some View {
+        if let menu {
+            content
+                .contentShape(.contextMenuPreview,
+                              DrawnShape(drawn: drawn, cornerRadius: cornerRadius, foldsCorner: foldsCorner))
+                .contextMenu { menu.items() }
+        } else {
+            content
+        }
+    }
+}
+
+/// A rounded rectangle over part of its frame, given as fractions of it; or, for a document icon,
+/// the page's outline with its top trailing corner cut away where the page folds.
+private struct DrawnShape: Shape {
+    let drawn: CGRect
+    let cornerRadius: CGFloat
+    var foldsCorner = false
+
+    /// How far along the top and down the side the fold cuts, as a share of the page's width, as
+    /// in the system's document icons.
+    private static let fold: CGFloat = 0.3
+
+    func path(in rect: CGRect) -> Path {
+        let part = CGRect(x: rect.minX + drawn.minX * rect.width, y: rect.minY + drawn.minY * rect.height,
+                          width: drawn.width * rect.width, height: drawn.height * rect.height)
+        guard foldsCorner else {
+            return RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: part)
+        }
+        let cut = part.width * Self.fold, radius = min(cornerRadius, part.width / 4)
+        var path = Path()
+        path.move(to: CGPoint(x: part.minX + radius, y: part.minY))
+        path.addLine(to: CGPoint(x: part.maxX - cut, y: part.minY))
+        path.addLine(to: CGPoint(x: part.maxX, y: part.minY + cut))
+        path.addArc(tangent1End: CGPoint(x: part.maxX, y: part.maxY), tangent2End: CGPoint(x: part.minX, y: part.maxY), radius: radius)
+        path.addArc(tangent1End: CGPoint(x: part.minX, y: part.maxY), tangent2End: CGPoint(x: part.minX, y: part.minY), radius: radius)
+        path.addArc(tangent1End: CGPoint(x: part.minX, y: part.minY), tangent2End: CGPoint(x: part.maxX, y: part.minY), radius: radius)
+        path.closeSubpath()
+        return path
+    }
+}
+
 /// A file's picture: a preview of the file itself, or an icon for its type.
 struct FileThumbnail: Equatable {
     let image: UIImage
     /// A preview of the file (a page, an image) rather than its type's icon.
     let isPreview: Bool
+    /// The part of the image that isn't transparent, as fractions of it: the system draws a type's
+    /// icon as a page in the middle of a square image.
+    var drawnRect = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    /// The smallest rectangle holding the image's visible pixels, as fractions of its size.
+    static func drawnRect(of image: UIImage) -> CGRect {
+        guard let cg = image.cgImage else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        let width = cg.width, height = cg.height
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        guard let context = CGContext(data: &alpha, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+        else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var minX = width, minY = height, maxX = -1, maxY = -1
+        for y in 0..<height {
+            for x in 0..<width where alpha[y * width + x] > 24 {
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= minX, maxY >= minY else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
+        // Rows in the buffer run top to bottom, as in the image.
+        return CGRect(x: CGFloat(minX) / CGFloat(width), y: CGFloat(minY) / CGFloat(height),
+                      width: CGFloat(maxX - minX + 1) / CGFloat(width), height: CGFloat(maxY - minY + 1) / CGFloat(height))
+    }
 }
 
 /// Pictures of files made by the system, kept while memory allows. A file on this device gets the
@@ -170,7 +253,9 @@ final class FileThumbnails: @unchecked Sendable {
                                                    scale: scale, representationTypes: types)
         guard let representation = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
         else { return nil }
-        let thumbnail = FileThumbnail(image: representation.uiImage, isPreview: representation.type == .thumbnail)
+        let image = representation.uiImage
+        let thumbnail = FileThumbnail(image: image, isPreview: representation.type == .thumbnail,
+                                      drawnRect: FileThumbnail.drawnRect(of: image))
         pictures.setObject(Box(thumbnail), forKey: key)
         return thumbnail
     }

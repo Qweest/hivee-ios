@@ -160,6 +160,9 @@ struct MessageRow: View {
         let textShift: CGSize = atField && !isResized ? launch!.textShift : .zero
         let contentOpacity: Double = launch?.fadesIn == true && !isResized ? 0 : 1
         return MessageContent(message: message, download: download)
+            // A message whose outline is only part of it (a file) puts its menu on that part itself,
+            // so only its picture lifts and its name stays in place.
+            .environment(\.messageMenu, look.outlineSize == nil ? nil : MessageMenuItems { AnyView(menuItems) })
             .offset(textShift)
             .opacity(contentOpacity)
             .modifier(MessageBubble(bubble: look.bubble, isOutgoing: message.isOutgoing, shape: launchShape))
@@ -210,10 +213,9 @@ struct MessageRow: View {
             .opacity(launchOpacity)
             .modifier(PopIn(isRevealed: isRevealed, fromTrailing: message.isOutgoing, scale: Metrics.popScale,
                             reduceMotion: reduceMotion))
-            .contentShape(.contextMenuPreview, shape)
             .contentShape(.interaction, shape)
             .onTapGesture(perform: activate)
-            .contextMenu { menuItems }
+            .modifier(MessageMenu(isOnOutline: look.outlineSize == nil, shape: shape) { menuItems })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLabel)
             .accessibilityValue(spokenValue)
@@ -339,6 +341,24 @@ struct MessageRow: View {
                 withAnimation(Motion.gentle) { isMovedAcross = true }
                 withAnimation(Motion.gentle) { isResized = true }
             }
+        }
+    }
+}
+
+/// The long-press menu on a message: on the whole message, lifting its outline, or (for a message
+/// whose outline is only part of it) left to the content, which puts it on that part.
+private struct MessageMenu<Items: View>: ViewModifier {
+    let isOnOutline: Bool
+    let shape: MessageShape
+    @ViewBuilder let items: () -> Items
+
+    func body(content: Content) -> some View {
+        if isOnOutline {
+            content
+                .contentShape(.contextMenuPreview, shape)
+                .contextMenu { items() }
+        } else {
+            content
         }
     }
 }
