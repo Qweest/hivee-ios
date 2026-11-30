@@ -176,7 +176,7 @@ struct VoiceMessageGallery: View {
             MessageBubble(message: .stored(itemID: 4, isOutgoing: false, text: "", date: .now,
                                            file: FileAttachment(fileID: 4, name: "voice.m4a", size: 90_000, state: .unavailable,
                                                                 voice: .init(duration: 30))),
-                          band: .unavailable)
+                          status: .unavailable)
             VoiceBars(levels: (0..<48).map { Float(0.3 + 0.7 * abs(sin(Double($0) / 3))) }, progress: 0.4)
                 .frame(width: 196, height: 24)
                 .foregroundStyle(.white)

@@ -226,7 +226,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
                       download: { [weak self] in self?.download(message) },
                       open: { [weak self] in self?.open(message) },
                       isRevealed: isRevealed, hasTail: endsRun(at: index),
-                      band: .for(message), launchFrom: launch?.source,
+                      status: MessageStatusBadge.status(for: message), launchFrom: launch?.source,
                       launchDelay: launch?.delay ?? 0)
             .id(message.id)
             .padding(.top, spacing(before: index))
