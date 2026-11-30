@@ -2,8 +2,9 @@
 import SwiftUI
 
 /// How one kind of message is drawn inside its row: the outline the row starts it from, lifts on
-/// long-press, takes taps in and clips it to, and the bubble filling that outline, if any. A text
-/// message is a bubble; for now so is every other kind, each until it gets its own look.
+/// long-press, takes taps in and clips it to, and the bubble filling that outline, if any. Text,
+/// photos, videos and voice messages are bubbles; a file is its icon with its name under it, and
+/// its outline is just the icon.
 struct MessageLook: Equatable {
     /// The outline's corner radius; half its size makes a circle.
     var cornerRadius: CGFloat
@@ -11,6 +12,9 @@ struct MessageLook: Equatable {
     var hasTail: Bool
     /// The bubble behind the message, or nil for a message that draws its own look.
     var bubble: Bubble?
+    /// The outline's size, at the top middle of the message, for a message whose outline is only
+    /// part of it (a file's icon, above its name); nil when the outline is the whole message.
+    var outlineSize: CGSize? = nil
 
     /// The look of a bubble: the room between its edge and what it holds. Its color follows the
     /// sender (see `MessageBubble`).
@@ -26,7 +30,22 @@ struct MessageLook: Equatable {
     /// bottom, following its corner.
     static let voiceInsets = EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 14)
 
+    /// Whether a bubble fills the message's outline.
+    var isBubble: Bool { bubble != nil }
+
+    /// Where the outline sits within a message of the given frame.
+    func outline(in frame: CGRect) -> CGRect {
+        guard let outlineSize else { return frame }
+        return CGRect(x: frame.midX - outlineSize.width / 2, y: frame.minY,
+                      width: outlineSize.width, height: outlineSize.height)
+    }
+
     static func `for`(_ message: ChatMessage) -> MessageLook {
+        if let file = message.file, file.media == nil, file.voice == nil {
+            let side = FileContent.pictureSide
+            return MessageLook(cornerRadius: FileContent.pictureCornerRadius, hasTail: false, bubble: nil,
+                               outlineSize: CGSize(width: side, height: side))
+        }
         let insets: EdgeInsets = if message.file?.voice != nil { voiceInsets }
             else if message.file?.media != nil { EdgeInsets() }
             else { textInsets }
@@ -36,8 +55,8 @@ struct MessageLook: Equatable {
 
 /// The look of a text message: the accent color with white text for the user's own, white with
 /// dark text for the other person's (a dark gray with light text in dark appearance), filling the
-/// given outline, with the content inset from its edge. Messages of other kinds that still sit in a
-/// bubble get the same.
+/// given outline, with the content inset from its edge. Photos, videos and voice messages, which
+/// still sit in a bubble, get the same.
 struct MessageBubble: ViewModifier {
     let bubble: MessageLook.Bubble?
     let isOutgoing: Bool
@@ -49,10 +68,15 @@ struct MessageBubble: ViewModifier {
             content
                 .foregroundStyle(isOutgoing ? .white : .primary)
                 .padding(bubble.insets)
-                .background { shape.fill(isOutgoing ? Color.accentColor : Color(uiColor: .tertiarySystemBackground)) }
+                .background { shape.fill(Self.fill(isOutgoing: isOutgoing)) }
         } else {
             content
         }
+    }
+
+    /// A bubble's color for its sender.
+    static func fill(isOutgoing: Bool) -> Color {
+        isOutgoing ? .accentColor : Color(uiColor: .tertiarySystemBackground)
     }
 }
 
@@ -75,42 +99,12 @@ struct MessageContent: View {
         } else if let file = message.file, let voice = file.voice {
             VoiceContent(messageID: message.id, file: file, voice: voice, isOutgoing: message.isOutgoing)
         } else if let file = message.file {
-            FileRow(file: file, isOutgoing: message.isOutgoing)
+            FileContent(file: file, download: download)
         } else if Self.isEmojiOnly(message) {
             Text(message.text)
                 .font(.system(size: emojiSize))
         } else {
             Text(message.text)
-        }
-    }
-}
-
-/// A file in its bubble: its status button (a download arrow while it waits to be downloaded, a
-/// spinner while it downloads, and a document once it is here, yours from the start) beside its
-/// name and size. A file that can't be on this device keeps its document; the badge beside it says so.
-struct FileRow: View {
-    let file: FileAttachment
-    let isOutgoing: Bool
-
-    private var symbol: String {
-        file.state == .offered ? "arrow.down.circle.fill" : "document.circle.fill"
-    }
-
-    static func sizeText(_ size: Int64) -> String {
-        size.formatted(.byteCount(style: .file))
-    }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            FileStatusIcon(symbol: symbol, isLoading: file.state == .downloading, isOutgoing: isOutgoing)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(file.name)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                Text(Self.sizeText(file.size))
-                    .font(.caption)
-                    .opacity(0.7)
-            }
         }
     }
 }

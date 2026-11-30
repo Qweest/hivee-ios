@@ -39,7 +39,7 @@ Each phase is one commit with its own previews, docs and checks, done in this or
   videos and voice keep theirs too, until their own phase.
 - **Check:** previews and simulator screenshots look exactly as before.
 
-## Phase 1: Files
+## Phase 1: Files (done)
 
 **Vision:** a file looks like a file sitting in the chat, as in the Files app or Finder: its
 icon, with its name underneath. No card, no fill.

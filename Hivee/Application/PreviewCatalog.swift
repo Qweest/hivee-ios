@@ -86,7 +86,8 @@ struct PreviewCatalog: View {
             Entry("Wobble") { BubbleWobbleGallery() },
         ]),
         GallerySection(title: "Room Components", entries: [
-            Entry("Text and file bubbles") { MessageBubbleGallery() },
+            Entry("Text and file messages") { MessageBubbleGallery() },
+            Entry("Files") { FileContentGallery() },
             Entry("Photo bubbles") { PhotoBubbleGallery() },
             Entry("Video bubbles") { VideoBubbleGallery() },
             Entry("Voice messages") { VoiceMessageGallery() },

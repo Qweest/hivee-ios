@@ -96,7 +96,7 @@ struct MessageRow: View {
 
     /// Its outline at rest.
     private var shape: MessageShape {
-        MessageShape(grow: .zero, cornerRadius: look.cornerRadius, tail: tail)
+        MessageShape(grow: .zero, cornerRadius: look.cornerRadius, tail: tail, size: look.outlineSize)
     }
 
     private var tail: MessageShape.Tail {
@@ -109,12 +109,24 @@ struct MessageRow: View {
             WidthLimit(Metrics.maxWidth) { container }
                 // In the free space on the other side, so the message keeps its size and the
                 // list its row heights when a badge comes or goes.
-                .overlay(alignment: message.isOutgoing ? .leading : .trailing) { statusBadge }
+                .overlay { badgeBesideOutline }
             if !message.isOutgoing { Spacer(minLength: Metrics.oppositeInset) }
         }
     }
 
-    /// Beside the message, in its vertical middle, when it needs attention.
+    /// The badge beside the message's outline: the whole message, or a file's icon rather than its
+    /// wider name.
+    private var badgeBesideOutline: some View {
+        GeometryReader { geometry in
+            let outline = look.outline(in: CGRect(origin: .zero, size: geometry.size))
+            Color.clear
+                .frame(width: outline.width, height: outline.height)
+                .overlay(alignment: message.isOutgoing ? .leading : .trailing) { statusBadge }
+                .position(x: outline.midX, y: outline.midY)
+        }
+    }
+
+    /// Beside its outline, level with its middle, when the message needs attention.
     private var statusBadge: some View {
         ZStack {
             if let status {
@@ -139,13 +151,21 @@ struct MessageRow: View {
         let atField = launch != nil
         let launchShape = MessageShape(grow: atField && !isResized ? launch!.grow : .zero,
                                        cornerRadius: atField && !isResized ? launch!.cornerRadius : look.cornerRadius,
-                                       tail: tail)
+                                       tail: tail, size: look.outlineSize)
         let textShift: CGSize = atField && !isResized ? launch!.textShift : .zero
         let contentOpacity: Double = launch?.fadesIn == true && !isResized ? 0 : 1
         return MessageContent(message: message, download: download)
             .offset(textShift)
             .opacity(contentOpacity)
             .modifier(MessageBubble(bubble: look.bubble, isOutgoing: message.isOutgoing, shape: launchShape))
+            // A message without a bubble still leaves its control as a shape of the sender's color,
+            // which shrinks into its outline and fades as the message itself fades in.
+            .background {
+                if !look.isBubble, atField {
+                    launchShape.fill(MessageBubble.fill(isOutgoing: message.isOutgoing))
+                        .opacity(isResized ? 0 : 1)
+                }
+            }
             // Contents larger than the source it starts from stay inside the growing outline.
             .modifier(LaunchClip(shape: launch?.clips == true ? launchShape : nil))
     }
@@ -228,7 +248,7 @@ struct MessageRow: View {
             guard media.kind == .video else { return "Photo" }
             return "Video, \(MessagePills.length(media.duration ?? 0))"
         }
-        return "File, \(file.name), \(FileRow.sizeText(file.size))"
+        return "File, \(file.name), \(FileContent.sizeText(file.size))"
     }
 
     private var fileNoun: String {
@@ -246,7 +266,7 @@ struct MessageRow: View {
         // Media shows its size only while it waits, so it is read then; a file's name and size
         // are in its label.
         case .offered: message.file?.media == nil && message.file?.voice == nil ? "Not downloaded"
-            : "Not downloaded, \(FileRow.sizeText(message.file?.size ?? 0))"
+            : "Not downloaded, \(FileContent.sizeText(message.file?.size ?? 0))"
         case .unavailable: "Unavailable"
         case .ready, nil: ""
         }
@@ -266,8 +286,9 @@ struct MessageRow: View {
         let alignedInsets: EdgeInsets? = if case .aligned(let insets) = contents { insets } else { nil }
         let isFirst = launch == nil
         // The measured frame includes the offset already applied; take it out, or each
-        // correction would move what is measured next and never settle.
-        let frame = frame.offsetBy(dx: -(launch?.offset.width ?? 0), dy: -(launch?.offset.height ?? 0))
+        // correction would move what is measured next and never settle. What starts from the
+        // control is the outline, which for a file is only its icon.
+        let frame = look.outline(in: frame.offsetBy(dx: -(launch?.offset.width ?? 0), dy: -(launch?.offset.height ?? 0)))
         let heightChange = source.frame.height - frame.height
         let next = Launch(offset: CGSize(width: source.frame.minX - frame.minX, height: source.frame.minY - frame.minY),
                           // Text is never shorter than its bubble: a long message is taller than the field
@@ -282,7 +303,9 @@ struct MessageRow: View {
                               return CGSize(width: source.leading - own.leading, height: source.top - own.top)
                           } ?? .zero,
                           fadesIn: contents == .fadeIn,
-                          clips: alignedInsets == nil)
+                          // A message whose outline is only part of it fades in whole, beside the
+                          // outline rather than inside it, so a file's name shows under its icon.
+                          clips: alignedInsets == nil && look.outlineSize == nil)
         // Rounding leaves tiny differences; reacting to them would update forever.
         if let launch, abs(launch.offset.width - next.offset.width) < 0.5,
            abs(launch.offset.height - next.offset.height) < 0.5 { return }

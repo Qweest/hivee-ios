@@ -305,6 +305,26 @@ enum DemoMessages {
         }
     }
 
+    /// A made-up one-page PDF written to a temporary file, as a document on this device: a heading
+    /// and lines of grey text standing in for a plan.
+    static func pdfFile() -> URL {
+        let url = URL.temporaryDirectory.appending(path: "Trip plan.pdf")
+        guard !FileManager.default.fileExists(atPath: url.path) else { return url }
+        let page = CGRect(x: 0, y: 0, width: 612, height: 792)
+        try? UIGraphicsPDFRenderer(bounds: page).writePDF(to: url) { context in
+            context.beginPage()
+            ("Trip plan" as NSString).draw(at: CGPoint(x: 60, y: 60), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 40)])
+            UIColor.systemTeal.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 60, y: 130, width: 492, height: 200), cornerRadius: 12).fill()
+            UIColor.systemGray4.setFill()
+            for line in 0..<14 {
+                let width: CGFloat = line % 4 == 3 ? 300 : 492
+                UIBezierPath(roundedRect: CGRect(x: 60, y: 370 + CGFloat(line) * 26, width: width, height: 12), cornerRadius: 6).fill()
+            }
+        }
+        return url
+    }
+
     /// A made-up photo written to a temporary file, as a photo on this device.
     static func photoFile(name: String) -> URL {
         let url = URL.temporaryDirectory.appending(path: name)

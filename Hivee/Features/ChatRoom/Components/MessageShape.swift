@@ -3,8 +3,9 @@ import SwiftUI
 
 /// A message's outline: a rounded rectangle, drawn larger than its frame while it is still the
 /// size of the control it was sent from, optionally with a tail. One shape covers every kind of
-/// message: with a tail for a text bubble ending a run, without one for a picture or a file icon,
-/// and with a corner radius of half its size for a circle.
+/// message: with a tail for a text bubble ending a run, without one for a picture, and with a
+/// corner radius of half its size for a circle. It can also cover just part of its frame, such as a
+/// file's icon above its name.
 ///
 /// The tail is a small hook at one bottom corner that flares out past the side, its tip level with
 /// the bottom, and curls back into the corner's own rounding. It is drawn over the plain rounded
@@ -16,6 +17,9 @@ struct MessageShape: Shape {
     var grow: CGSize
     var cornerRadius: CGFloat
     var tail: Tail = .none
+    /// The outline's size at the top middle of the frame, for a message whose outline is only part
+    /// of it (a file's icon above its name); nil to cover the whole frame.
+    var size: CGSize? = nil
 
     private enum Metrics {
         /// How far the tip reaches past the outline's side.
@@ -36,7 +40,8 @@ struct MessageShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width + grow.width, height: rect.height + grow.height)
+        let base = size.map { CGRect(x: rect.midX - $0.width / 2, y: rect.minY, width: $0.width, height: $0.height) } ?? rect
+        let body = CGRect(x: base.minX, y: base.minY, width: base.width + grow.width, height: base.height + grow.height)
         let path = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: body)
         guard tail != .none else { return path }
         // Drawn at the bottom-trailing corner; mirrored for the leading one. It covers the whole
@@ -70,7 +75,7 @@ struct MessageShape: Shape {
 
 #if DEBUG
 /// The outlines every kind of message uses: a bubble ending a run on either side, one without a
-/// tail, a rounded picture or icon, and a circle.
+/// tail, a rounded picture, a file's icon at the top of its frame (outlined), and a circle.
 private struct MessageShapePreview: View {
     var body: some View {
         VStack(spacing: 16) {
@@ -78,6 +83,8 @@ private struct MessageShapePreview: View {
             MessageShape(grow: .zero, cornerRadius: 18, tail: .leading).fill(Color(uiColor: .tertiarySystemBackground)).frame(width: 200, height: 44)
             MessageShape(grow: .zero, cornerRadius: 18).fill(Color.accentColor).frame(width: 200, height: 44)
             MessageShape(grow: .zero, cornerRadius: 20).fill(.orange).frame(width: 160, height: 120)
+            MessageShape(grow: .zero, cornerRadius: 14, size: CGSize(width: 96, height: 96))
+                .fill(.orange).frame(width: 140, height: 140).border(.secondary)
             MessageShape(grow: .zero, cornerRadius: 32).fill(Color.accentColor).frame(width: 64, height: 64)
         }
         .padding()

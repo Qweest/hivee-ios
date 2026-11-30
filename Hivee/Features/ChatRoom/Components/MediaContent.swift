@@ -89,7 +89,7 @@ struct MediaContent: View {
             pills.append(.init(id: "length", text: MessagePills.length(duration)))
         }
         if file.state == .offered {
-            pills.append(.init(id: "size", text: FileRow.sizeText(file.size)))
+            pills.append(.init(id: "size", text: FileContent.sizeText(file.size)))
         }
         return pills
     }

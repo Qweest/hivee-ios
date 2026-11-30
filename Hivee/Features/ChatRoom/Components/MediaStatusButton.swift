@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// The round glass control in the middle of a photo or video: one glass circle that stays in place
+/// The round glass control in the middle of a photo, a video or a file's icon: one glass circle that stays in place
 /// while its contents change. Waiting to be downloaded, it holds a download arrow, and tapping it
 /// downloads it (VoiceOver also reads its size); while it downloads, the arrow fades into a
 /// spinner and the circle no longer responds. A video on this device shows a play symbol, which
@@ -15,9 +15,16 @@ struct MediaStatusButton: View {
 
     let status: Status
     var download: () -> Void = {}
+    /// 52 over a photo or video; smaller over a file's icon, so the icon still shows around it.
+    var diameter: CGFloat = 52
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private static let diameter: CGFloat = 52
+    /// The symbols stay in proportion to the circle. The small circle doesn't grow with the user's
+    /// text size, so neither does its symbol, which would otherwise outgrow it.
+    private var symbolFont: Font {
+        diameter < 52 ? .system(size: diameter * 0.42, weight: .semibold) : .title3.weight(.semibold)
+    }
 
     var body: some View {
         Button(action: download) {
@@ -25,24 +32,26 @@ struct MediaStatusButton: View {
                 switch status {
                 case .download:
                     Image(systemName: "arrow.down")
-                        .font(.title3.weight(.semibold))
+                        .font(symbolFont)
                         .foregroundStyle(.primary)
                         .transition(.opacity)
                 case .loading:
                     // The arrow's color, rather than the system spinner's gray.
                     ProgressView()
                         .tint(.primary)
+                        // Like the symbol, the small circle's spinner keeps one size.
+                        .dynamicTypeSize(diameter < 52 ? .large : dynamicTypeSize)
                         .transition(.opacity)
                 case .play:
                     Image(systemName: "play.fill")
-                        .font(.title3.weight(.semibold))
+                        .font(symbolFont)
                         .foregroundStyle(.primary)
                         // The triangle's weight sits left of its frame's center.
                         .offset(x: 2)
                         .transition(.opacity)
                 }
             }
-            .frame(width: Self.diameter, height: Self.diameter)
+            .frame(width: diameter, height: diameter)
             .contentShape(Circle())
             .animation(Motion.gentle(reduceMotion: reduceMotion), value: status)
         }
@@ -59,7 +68,7 @@ struct MediaStatusButton: View {
     }
 
     private var sizeText: String {
-        if case .download(let size) = status { FileRow.sizeText(size) } else { "" }
+        if case .download(let size) = status { FileContent.sizeText(size) } else { "" }
     }
 }
 
