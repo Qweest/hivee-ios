@@ -4,9 +4,9 @@ import ImageIO
 import SwiftUI
 import UIKit
 
-/// A photo or video as the message itself, with no bubble: a photo in a polaroid's white paper frame
-/// (`PolaroidFrame`), a video as its picture with rounded corners, lifted off the room by a soft
-/// shadow, or a hairline edge in dark appearance. Its size comes from the photo's
+/// A photo or video as the message itself, with no bubble: the picture with a bubble's rounded
+/// corners, lifted off the room by a soft shadow; a video tells itself apart by its length pill and
+/// play button. Its size comes from the photo's
 /// proportions from the first frame, so nothing moves as it loads: until the photo
 /// is on this device the blurred preview from the message shows, and the photo (a video's first
 /// frame) fades in over it. One that is not on this device yet has the media status control in the
@@ -21,14 +21,12 @@ struct MediaContent: View {
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @Environment(\.colorScheme) private var colorScheme
-
     enum Metrics {
-        /// The widest a photo or video gets, about two-thirds of a phone's width, frame included.
+        /// The widest a photo or video gets, about two-thirds of a phone's width.
         static let maxWidth: CGFloat = 260
         static let maxHeight: CGFloat = 320
-        /// A video's corners, the same as a bubble's.
-        static let videoCornerRadius: CGFloat = MessageLook.bubbleCornerRadius
+        /// Its corners, the same as a bubble's.
+        static let cornerRadius: CGFloat = MessageLook.bubbleCornerRadius
         /// Proportions beyond these (panoramas, long screenshots) are cropped to them.
         static let aspectRange: ClosedRange<Double> = 0.5...3
         static let previewBlur: CGFloat = 12
@@ -45,23 +43,15 @@ struct MediaContent: View {
         _preview = State(initialValue: UIImage(data: media.preview))
     }
 
-    /// The outline's corner radius: a polaroid's for a photo, a bubble's for a video.
-    static func cornerRadius(for kind: FileAttachment.Media.Kind) -> CGFloat {
-        kind == .photo ? PolaroidFrame.cornerRadius : Metrics.videoCornerRadius
-    }
-
-    private var isPhoto: Bool { media.kind == .photo }
-    /// The picture's own corners: square inside a polaroid, rounded for a video.
-    private var pictureCornerRadius: CGFloat { isPhoto ? PolaroidFrame.pictureCornerRadius : Metrics.videoCornerRadius }
-    /// The frame's room around the picture, taken from the overall limits.
-    private var frameSize: CGSize { isPhoto ? PolaroidFrame.extraSize : .zero }
+    /// The outline's corner radius, for a photo or a video.
+    static func cornerRadius(for kind: FileAttachment.Media.Kind) -> CGFloat { Metrics.cornerRadius }
 
     private var aspectRatio: Double { min(max(media.aspectRatio, Metrics.aspectRange.lowerBound), Metrics.aspectRange.upperBound) }
 
     var body: some View {
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
-            .frame(maxWidth: Metrics.maxWidth - frameSize.width, maxHeight: Metrics.maxHeight - frameSize.height)
+            .frame(maxWidth: Metrics.maxWidth, maxHeight: Metrics.maxHeight)
             .background {
                 ZStack {
                     if let preview {
@@ -80,7 +70,7 @@ struct MediaContent: View {
                 }
                 .animation(Motion.gentle(reduceMotion: reduceMotion), value: image != nil)
             }
-            .clipShape(.rect(cornerRadius: pictureCornerRadius, style: .continuous))
+            .clipShape(.rect(cornerRadius: Metrics.cornerRadius, style: .continuous))
             .overlay {
                 if let status {
                     MediaStatusButton(status: status, download: download)
@@ -90,8 +80,13 @@ struct MediaContent: View {
                 MessagePills(pills)
                     .padding(Metrics.badgeInset)
             }
-            .modifier(PolaroidFrame(isOn: isPhoto))
-            .modifier(VideoEdge(isOn: !isPhoto, cornerRadius: Metrics.videoCornerRadius, colorScheme: colorScheme))
+            // A soft shadow under the picture, drawn by a shape behind it so the picture itself
+            // stays sharp.
+            .background {
+                RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
+                    .fill(.black)
+                    .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
+            }
             .task(id: file.canOpen ? file.url : nil) { await loadImage() }
     }
 
@@ -121,66 +116,6 @@ struct MediaContent: View {
         guard image == nil, file.canOpen else { return }
         let pixels = Int(max(Metrics.maxWidth, Metrics.maxHeight) * displayScale)
         image = await PhotoCache.shared.load(file, maxPixelSize: pixels, isVideo: media.kind == .video)
-    }
-}
-
-/// A photo in a polaroid: a warm white paper frame, thin at the top and sides and deep at the
-/// bottom, with barely rounded corners and a soft shadow, as if a printed photo had been laid on
-/// the room. In dark appearance the paper is a little darker, still light, so it doesn't glare.
-/// Off, it leaves the photo as it is.
-struct PolaroidFrame: ViewModifier {
-    let isOn: Bool
-    @Environment(\.colorScheme) private var colorScheme
-
-    static let side: CGFloat = 10
-    static let bottom: CGFloat = 34
-    static let cornerRadius: CGFloat = 3
-    /// The photo's corners inside the frame, almost square.
-    static let pictureCornerRadius: CGFloat = 1
-    /// How much wider and taller the frame makes the photo.
-    static let extraSize = CGSize(width: 2 * side, height: side + bottom)
-    /// Paper, a little warm; dimmer in dark appearance.
-    static let paper = Color(red: 0.97, green: 0.96, blue: 0.93)
-    static let darkPaper = Color(red: 0.76, green: 0.75, blue: 0.72)
-
-    func body(content: Content) -> some View {
-        if isOn {
-            content
-                .padding(EdgeInsets(top: Self.side, leading: Self.side, bottom: Self.bottom, trailing: Self.side))
-                .background {
-                    RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                        .fill(colorScheme == .dark ? Self.darkPaper : Self.paper)
-                        // Close and fairly dark, as a print lying flat casts.
-                        .shadow(color: .black.opacity(0.22), radius: 5, y: 2)
-                }
-        } else {
-            content
-        }
-    }
-}
-
-/// A video's edge on the room: a soft shadow, or in dark appearance, where shadows barely show, a
-/// hairline. Off, it leaves the picture as it is.
-struct VideoEdge: ViewModifier {
-    let isOn: Bool
-    let cornerRadius: CGFloat
-    let colorScheme: ColorScheme
-
-    func body(content: Content) -> some View {
-        if !isOn {
-            content
-        } else if colorScheme == .dark {
-            content.overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
-            }
-        } else {
-            content.background {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(.black)
-                    .shadow(color: .black.opacity(0.2), radius: 5, y: 2)
-            }
-        }
     }
 }
 

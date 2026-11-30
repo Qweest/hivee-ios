@@ -69,12 +69,9 @@ icon, with its name underneath. No card, no fill.
 
 **Vision:** the picture is the message.
 
-- **Photos:** a polaroid, as a removable frame around the picture: warm paper, deep bottom edge,
-  a close shadow, dimmer paper in dark appearance.
-- **Videos:** no rim, no fill, no tail; the picture with rounded corners. A soft shadow lifts it
-  off the room background in light appearance; in dark appearance, where shadows barely show, a
-  hairline edge does instead. Still open: a film-strip look to match the polaroids, a silent
-  loop in place, or round videos.
+- **Photos and videos:** no rim, no fill, no tail; the picture with a bubble's rounded corners
+  and a soft shadow. (Tried and dropped: a polaroid frame and a film strip.) Still possible later:
+  a silent loop in place.
 - **Kept:** the size limits, crops, blurred preview, glass button, pills, status badge and the launch
   from the Gallery or Camera button.
 
