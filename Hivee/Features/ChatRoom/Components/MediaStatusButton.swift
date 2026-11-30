@@ -21,14 +21,11 @@ struct MediaStatusButton: View {
     /// 52 over a photo or video; smaller over a file's icon, so the icon still shows around it.
     var diameter: CGFloat = 52
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isExplaining = false
 
-    /// The symbols stay in proportion to the circle. The small circle doesn't grow with the user's
-    /// text size, so neither does its symbol, which would otherwise outgrow it.
-    private var symbolFont: Font {
-        diameter < 52 ? .system(size: diameter * 0.42, weight: .semibold) : .title3.weight(.semibold)
-    }
+    /// The symbols stay in proportion to the circle. The circle doesn't grow with the user's text
+    /// size, so neither does its symbol, which would otherwise outgrow it.
+    private var symbolFont: Font { .system(size: diameter * 0.4, weight: .semibold) }
 
     var body: some View {
         Button(action: tap) {
@@ -43,8 +40,8 @@ struct MediaStatusButton: View {
                     // The arrow's color, rather than the system spinner's gray.
                     ProgressView()
                         .tint(.primary)
-                        // Like the symbol, the small circle's spinner keeps one size.
-                        .dynamicTypeSize(diameter < 52 ? .large : dynamicTypeSize)
+                        // Like the symbol, the spinner keeps one size in the circle.
+                        .dynamicTypeSize(.large)
                         .transition(.opacity)
                 case .play:
                     Image(systemName: "play.fill")
