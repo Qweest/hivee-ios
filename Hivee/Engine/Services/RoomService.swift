@@ -58,6 +58,8 @@ final class RoomService: ObservableObject {
     /// Links being joined right now, so opening one twice does not make two rooms.
     private var joiningLinks: [String: UUID] = [:]
     private var subscriptions = Set<AnyCancellable>()
+    /// Set by the app to remove a deleted room's notifications, so its messages don't stay on screen.
+    var onRoomDeleted: (UUID) -> Void = { _ in }
 
     /// How long engine work waits for the engine to become ready before failing.
     private static let engineReadyTimeout: Duration = .seconds(10)
@@ -239,6 +241,7 @@ final class RoomService: ObservableObject {
         let record = records.remove(at: index)
         rooms.removeRoom(id)
         chatRooms.clear(id)
+        onRoomDeleted(id)
         save()
         let pending = connecting[id]
         Task {

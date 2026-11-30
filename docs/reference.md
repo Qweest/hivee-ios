@@ -341,6 +341,7 @@ What the engine does that the commands above don't show, and how Hivee works wit
 - The fetch has three outcomes per connection: a message is coming, the queue is empty, or `error`.
   - An error keeps the quiet fallback notification, because the message may still be on the relay.
   - An empty queue means the app already took the message.
+  - A push whose `/_ntf conns` reply names no expected message keeps the quiet fallback, since nothing tells whether it was seen.
 
 **Push registration**
 - The push token and the server's verification code are sent once the engine is running. The engine stores the token and its status itself, and registering again on later launches is harmless.

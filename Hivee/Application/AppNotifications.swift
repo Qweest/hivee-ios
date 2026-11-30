@@ -59,6 +59,11 @@ final class AppNotifications {
         }
     }
 
+    /// A room's notifications, when it is opened or deleted.
+    func removeNotifications(ofRoom room: UUID) {
+        Self.removeNotifications(of: room)
+    }
+
     private static func removeNotifications(of room: UUID) {
         removeDelivered { $0.threadIdentifier == room.uuidString }
     }

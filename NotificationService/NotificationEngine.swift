@@ -117,8 +117,9 @@ actor NotificationEngine {
             logger.info("Push read: \(messages.count, privacy: .public) messages, \(pending.count, privacy: .public) still expected")
             ExtensionTrace.note("messages: \(messages.count), still expected: \(pending.count)")
             if !messages.isEmpty { return .messages(messages, room: room) }
-            // A relay that failed still holds the message: the notification stays as a fallback.
-            guard pending.isEmpty, !fetchFailed, let contactID, Date() < deadline else { return .nothing(room: room) }
+            // A relay that failed still holds the message, and a push that named no message can't
+            // be checked: either way the notification stays as a fallback.
+            guard !expected.isEmpty, pending.isEmpty, !fetchFailed, let contactID, Date() < deadline else { return .nothing(room: room) }
             // The relay had nothing: the app took the message before it suspended. Show it if it is
             // still unread and recent; otherwise it was seen.
             let history = try MessageWire.history(send(MessageWire.historyCommand(contactID: contactID, count: 20)))

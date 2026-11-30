@@ -29,7 +29,7 @@ A push arrives only for a new message: text, photo, video, file or voice message
 - **Sound** and lighting up the screen, as the system settings allow.
 - Notifications from the same room are grouped together.
 
-This usually takes about a second. If the message can't be read in time (no network, the relay not answering, or an error), the notification still arrives, quietly and without a sound: the room's name with “New message”, or “Hivee” with “New message” when even the room is unknown. A notification without a room can't open one, and it goes when Hivee is next opened. A notification for a message the other person later deletes is removed, so the text doesn't stay on the lock screen.
+This usually takes about a second. If the message can't be read in time (no network, the relay not answering, a push that doesn't say which message it is for, or an error), the notification still arrives, quietly and without a sound: the room's name with “New message”, or “Hivee” with “New message” when even the room is unknown. A notification without a room can't open one, and it goes when Hivee is next opened. A notification for a message the other person later deletes is removed, so the text doesn't stay on the lock screen. Deleting a room removes all of its notifications.
 
 ### The app icon badge
 

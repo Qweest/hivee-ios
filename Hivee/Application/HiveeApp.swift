@@ -24,6 +24,7 @@ struct HiveeApp: App {
         self.notifications = notifications
         AppDelegate.notifications = notifications
         conversations.onMessagesDeleted = { notifications.removeNotifications(forMessages: $0) }
+        rooms.onRoomDeleted = { notifications.removeNotifications(ofRoom: $0) }
     }
     @Environment(\.scenePhase) private var scenePhase
 #endif
