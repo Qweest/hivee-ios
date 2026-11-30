@@ -64,8 +64,9 @@ icon, with its name underneath. No card, no fill.
 - **Disc:** a circle about 56 points across, in the sender's color (accent for yours, neutral
   for theirs), with play or pause in the middle. A thin ring around the edge fills clockwise as
   it plays.
-- **Length:** in small digits beside the circle, on the side away from the edge, counting down
-  while it plays.
+- **Length:** in small digits inside the circle, under the play symbol, counting down while it
+  plays. The circle may need to grow a little (to about 64 points) so both fit, and at the
+  largest text sizes it grows with the digits rather than letting them spill out.
 - **Not downloaded:** an arrow in the middle, then the ring turns into a spinner.
 - **Removed:** the waveform, tapping to play from a point, and the width that grows with
   length. Every voice message is the same size.
@@ -89,9 +90,3 @@ icon, with its name underneath. No card, no fill.
   item when fanned out.
 - **VoiceOver:** "4 photos"; activating it fans the stack out.
 - **Engine:** none needed. Grouping is worked out from timing and kind on this device only.
-
-## Open questions
-
-Proposed defaults in brackets.
-
-1. **Voice length:** beside the circle, or inside it under the play symbol? [Beside]
