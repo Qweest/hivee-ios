@@ -50,6 +50,8 @@ struct MessageRow: View {
     let status: MessageStatusBadge.Status?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A voice message's whole bubble is its button, so tapping one that is unavailable explains.
+    @State private var isExplainingUnavailable = false
 
     init(message: ChatMessage, retry: @escaping () -> Void = {}, delete: @escaping () -> Void = {},
          download: @escaping () -> Void = {}, open: @escaping () -> Void = {}, isRevealed: Bool = true,
@@ -224,13 +226,17 @@ struct MessageRow: View {
             // What a tap does, rather than a tap in the message's middle, which on a voice message
             // is its waveform and would play from halfway.
             .accessibilityAction(.default, activate)
+            .unavailableAlert(isPresented: $isExplainingUnavailable, noun: message.file?.noun ?? "file")
     }
 
     /// Downloads a file waiting to be downloaded, plays or pauses a voice message in place,
-    /// and opens any other file on this device.
+    /// and opens any other file on this device. An unavailable voice message explains why, as its
+    /// button is the whole bubble; other unavailable items explain from their glass button only.
     private func activate() {
         guard let file = message.file else { return }
-        if file.state == .offered {
+        if file.state == .unavailable {
+            if file.voice != nil { isExplainingUnavailable = true }
+        } else if file.state == .offered {
             download()
         } else if file.voice != nil {
             if file.canOpen, let url = file.url { VoicePlayer.shared.toggle(message.id, url: url) }

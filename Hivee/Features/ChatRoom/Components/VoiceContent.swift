@@ -1,7 +1,8 @@
 #if os(iOS)
 import SwiftUI
 
-/// A voice message in its bubble: its status button (play or pause, as files show theirs), the
+/// A voice message in its bubble: its button (play or pause; a download arrow, a spinner, or a
+/// crossed-out cloud when it can't be on this device), the
 /// recording's waveform and its length.
 /// The bubble is wider for a longer message; at the largest text sizes the waveform gets narrower so
 /// the bubble still fits. Tapping the bubble plays it, or pauses it while it plays; one message
@@ -15,8 +16,6 @@ struct VoiceContent: View {
     let voice: FileAttachment.Voice
     let isOutgoing: Bool
     @ScaledMetric(relativeTo: .body) private var waveHeight: CGFloat = 24
-    /// The play button's size, which an unavailable message's glass button takes too.
-    @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 32
     /// The waveform once read, with the recording it was read from, since the bubble's view can be
     /// reused for another message.
     @State private var loaded: (url: URL, levels: [Float])?
@@ -62,15 +61,17 @@ struct VoiceContent: View {
         return MessagePills.length(max(0, voice.duration - Int(player.elapsed)))
     }
 
+    private var buttonSymbol: String {
+        switch file.state {
+        case .offered: "arrow.down.circle.fill"
+        case .unavailable: "icloud.slash"
+        case .downloading, .ready: isPlaying ? "pause.circle.fill" : "play.circle.fill"
+        }
+    }
+
     var body: some View {
         HStack(spacing: Metrics.spacing) {
-            if file.state == .unavailable {
-                MediaStatusButton(status: .unavailable(noun: file.noun), diameter: buttonSize)
-            } else {
-                FileStatusIcon(symbol: file.state == .offered ? "arrow.down.circle.fill"
-                                   : isPlaying ? "pause.circle.fill" : "play.circle.fill",
-                               isLoading: file.state == .downloading, isOutgoing: isOutgoing)
-            }
+            VoiceButton(symbol: buttonSymbol, isLoading: file.state == .downloading, isOutgoing: isOutgoing)
             waveform
             Text(lengthText)
                 .font(.caption.monospacedDigit())

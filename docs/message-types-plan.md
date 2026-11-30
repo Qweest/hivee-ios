@@ -88,7 +88,7 @@ icon, with its name underneath. No card, no fill.
 - **Not downloaded:** an arrow in the middle, then the ring turns into a spinner.
 - **Removed:** the waveform, tapping to play from a point, and the width that grows with
   length. Every voice message is the same size.
-- **Failed:** the status badge beside it. **Unavailable:** the crossed-out cloud in the middle, in place of play.
+- **Failed:** the status badge beside it. **Unavailable:** the crossed-out cloud in the middle, in place of play; tapping explains.
 
 ## Phase 4: Grouping
 

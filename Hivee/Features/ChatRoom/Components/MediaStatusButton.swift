@@ -68,11 +68,7 @@ struct MediaStatusButton: View {
         // Not disabled, which would dim the spinner and the play symbol; it simply stops taking taps.
         .allowsHitTesting(isDownload || unavailableNoun != nil)
         .glassEffect(.regular.interactive(), in: .circle)
-        .alert(unavailableTitle, isPresented: $isExplaining) {
-            Button("OK") {}
-        } message: {
-            Text("This \(unavailableNoun ?? "file") is no longer available.")
-        }
+        .unavailableAlert(isPresented: $isExplaining, noun: unavailableNoun ?? "file")
         .accessibilityLabel(spokenLabel)
         .accessibilityValue(sizeText)
     }
@@ -90,10 +86,6 @@ struct MediaStatusButton: View {
         }
     }
 
-    private var unavailableTitle: String {
-        "\((unavailableNoun ?? "file").capitalized(with: nil)) Unavailable"
-    }
-
     private var unavailableNoun: String? {
         if case .unavailable(let noun) = status { noun } else { nil }
     }
@@ -104,6 +96,17 @@ struct MediaStatusButton: View {
 
     private var sizeText: String {
         if case .download(let size) = status { FileContent.sizeText(size) } else { "" }
+    }
+}
+
+extension View {
+    /// The alert saying something can't be on this device, such as “Photo Unavailable”.
+    func unavailableAlert(isPresented: Binding<Bool>, noun: String) -> some View {
+        alert("\(noun.capitalized(with: nil)) Unavailable", isPresented: isPresented) {
+            Button("OK") {}
+        } message: {
+            Text("This \(noun) is no longer available.")
+        }
     }
 }
 
