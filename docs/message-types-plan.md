@@ -51,8 +51,9 @@ icon, with its name underneath. No card, no fill.
 
 **Vision:** the picture is the message.
 
-- **Shape:** no rim, no fill, no tail; the picture with rounded corners, plus the same shadow or
-  hairline as file cards.
+- **Shape:** no rim, no fill, no tail; the picture with rounded corners. A soft shadow lifts it
+  off the room background in light appearance; in dark appearance, where shadows barely show, a
+  hairline edge does instead.
 - **Kept:** the size limits, crops, blurred preview, glass button, pills, status badge and the launch
   from the Gallery or Camera button.
 
@@ -94,4 +95,3 @@ icon, with its name underneath. No card, no fill.
 Proposed defaults in brackets.
 
 1. **Voice length:** beside the circle, or inside it under the play symbol? [Beside]
-2. **Grouping:** leave voice messages out of stacks? [Yes]
