@@ -22,6 +22,23 @@ Each phase is one commit with its own previews, docs and checks, done in this or
   `docs/product/messages.md` and `docs/reference.md`; unit tests; Debug and Release arm64
   builds; and a look in the simulator.
 
+## Phase 0: Message container and bubble apart (done)
+
+**Vision:** nothing changes on screen; the code is ready for messages that aren't bubbles.
+
+- **Container:** one row shared by every kind of message: its side and width, the status badge
+  and its dialog, the sending animation, the pop-in, the long-press menu and lift, taps and
+  VoiceOver.
+- **Content:** each kind of message brings its own view and its own outline. The container uses
+  that outline to start from the button it was sent from, to lift on long-press, for its tap
+  area and to clip what it holds.
+- **Outline:** one shape covers every planned kind: a rounded rectangle with an optional tail
+  (text), without one (pictures, file icons), or with a corner radius of half its size (the voice
+  circle).
+- **Bubble:** just the look of a text message, its fill, tail and padding. For now files, photos,
+  videos and voice keep theirs too, until their own phase.
+- **Check:** previews and simulator screenshots look exactly as before.
+
 ## Phase 1: Files
 
 **Vision:** a file looks like a file sitting in the chat, as in the Files app or Finder: its

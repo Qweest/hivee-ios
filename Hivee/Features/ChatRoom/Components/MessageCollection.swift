@@ -4,7 +4,7 @@ import UIKit
 
 /// A connected room's conversation: a UIKit collection view with the bottom bar (composer or
 /// footer) pinned to the keyboard, so the list, the bar and the keyboard move together, including
-/// while the keyboard is dragged away. Each row hosts the SwiftUI `MessageBubble`. Rows are
+/// while the keyboard is dragged away. Each row hosts the SwiftUI `MessageRow`. Rows are
 /// measured once and stacked at exact positions, so the content size changes only when messages
 /// do; scrolling to the end, following the bar and closing a deleted message's gap are all done
 /// in the layout pass, where nothing can lag a frame behind.
@@ -221,7 +221,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     private func row(_ message: ChatMessage, at index: Int, isRevealed: Bool) -> some View {
         let launch = launchSource(for: message)
-        return MessageBubble(message: message, retry: { [weak self] in self?.beginRetry(message) },
+        return MessageRow(message: message, retry: { [weak self] in self?.beginRetry(message) },
                       delete: { [weak self] in self?.beginDelete(message) },
                       download: { [weak self] in self?.download(message) },
                       open: { [weak self] in self?.open(message) },
@@ -277,7 +277,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         guard let message = messages[order[index]] else { return 0 }
         let key = "\(message.id)|\(message.text.hashValue)|\(message.file?.name.hashValue ?? 0)|\(spacing(before: index))"
         if let cached = heights[key] { return cached }
-        sizer.rootView = AnyView(MessageBubble(message: message).padding(.top, spacing(before: index))
+        sizer.rootView = AnyView(MessageRow(message: message).padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin).environment(\.dynamicTypeSize, textSize))
         let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
         heights[key] = measured

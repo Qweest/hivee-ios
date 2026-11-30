@@ -163,17 +163,17 @@ struct VoiceBars: View {
 struct VoiceMessageGallery: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 12) {
-            MessageBubble(message: .stored(itemID: 1, isOutgoing: true, text: "", date: .now,
+            MessageRow(message: .stored(itemID: 1, isOutgoing: true, text: "", date: .now,
                                            file: FileAttachment(fileID: 1, name: "voice.m4a", size: 48_000,
                                                                 url: DemoMessages.voiceFile(seconds: 12), state: .ready,
                                                                 voice: .init(duration: 12))))
-            MessageBubble(message: .stored(itemID: 2, isOutgoing: false, text: "", date: .now,
+            MessageRow(message: .stored(itemID: 2, isOutgoing: false, text: "", date: .now,
                                            file: FileAttachment(fileID: 2, name: "voice.m4a", size: 900_000, state: .offered,
                                                                 voice: .init(duration: 95))))
-            MessageBubble(message: .stored(itemID: 3, isOutgoing: false, text: "", date: .now,
+            MessageRow(message: .stored(itemID: 3, isOutgoing: false, text: "", date: .now,
                                            file: FileAttachment(fileID: 3, name: "voice.m4a", size: 90_000, state: .downloading,
                                                                 voice: .init(duration: 4))))
-            MessageBubble(message: .stored(itemID: 4, isOutgoing: false, text: "", date: .now,
+            MessageRow(message: .stored(itemID: 4, isOutgoing: false, text: "", date: .now,
                                            file: FileAttachment(fileID: 4, name: "voice.m4a", size: 90_000, state: .unavailable,
                                                                 voice: .init(duration: 30))),
                           status: .unavailable)
