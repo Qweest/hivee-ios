@@ -46,7 +46,8 @@ final class EmojiScatterTests: XCTestCase {
                     widestGap = max(widestGap, gap)
                 }
             }
-            XCTAssertLessThanOrEqual(widestGap, 130, "seed \(seed)")
+            // The widest gap grows with the spacing between emojis: under 93% of it.
+            XCTAssertLessThanOrEqual(widestGap, EmojiScatter.areaPerStamp.squareRoot() * 0.93, "seed \(seed)")
         }
     }
 

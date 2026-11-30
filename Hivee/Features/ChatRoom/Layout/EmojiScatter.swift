@@ -18,7 +18,7 @@ enum EmojiScatter {
     static var maximumSize: CGFloat { sizeTiers.map(\.size).max()! }
     static let maximumRotationDegrees = 40.0
     /// Average area per emoji; lower is denser.
-    static let areaPerStamp: CGFloat = 140 * 140
+    static let areaPerStamp: CGFloat = 160 * 160
     /// Places tried for each emoji; the one farthest from its neighbors wins.
     static let candidatesPerStamp = 40
 
