@@ -291,7 +291,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             return Metrics.newSenderSpacing
         }
         guard previous.isOutgoing == current.isOutgoing else { return Metrics.newSenderSpacing }
-        // Bubbles in a quick run sit almost touching; a message without a bubble (a file) gets room
+        // Bubbles in a quick run sit almost touching; a message without a bubble (a photo, video or file) gets room
         // around it instead, and ends the run, so the bubble before it has the tail.
         guard MessageLook.for(previous).isBubble, MessageLook.for(current).isBubble else { return Metrics.pauseSpacing }
         // Measured from the message just before, so a long run of quick messages stays together.

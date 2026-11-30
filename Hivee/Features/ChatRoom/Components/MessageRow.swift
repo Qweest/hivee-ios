@@ -41,6 +41,9 @@ struct MessageRow: View {
     @State private var isMovedAcross = false
     @State private var isMovedUp = false
     @State private var isResized = false
+    /// Set once its shape has reached its own size, when the clip that kept the contents inside
+    /// the growing shape comes off, so nothing drawn around it (a photo's shadow) stays cut away.
+    @State private var hasLanded = false
     /// False while a message waits to be seen (one from the other person, or one just retried): it
     /// is drawn small and off to its own side, and pops into place when the list sets it to true.
     let isRevealed: Bool
@@ -172,7 +175,7 @@ struct MessageRow: View {
             // control's size and grows into place as it rises.
             .scaleEffect(atField && !isResized ? launch!.scale : 1, anchor: launch?.anchor ?? .center)
             // Contents larger than the source it starts from stay inside the growing outline.
-            .modifier(LaunchClip(shape: launch?.clips == true ? launchShape : nil))
+            .modifier(LaunchClip(shape: launch?.clips == true && !hasLanded ? launchShape : nil))
     }
 
     @ViewBuilder private var menuItems: some View {
@@ -338,7 +341,7 @@ struct MessageRow: View {
                 launchSource = nil
                 withAnimation(Motion.spring) { isMovedUp = true }
                 withAnimation(Motion.gentle) { isMovedAcross = true }
-                withAnimation(Motion.gentle) { isResized = true }
+                withAnimation(Motion.gentle) { isResized = true } completion: { hasLanded = true }
             }
         }
     }

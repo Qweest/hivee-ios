@@ -65,13 +65,16 @@ icon, with its name underneath. No card, no fill.
 - **Sending:** the capsule behind the Files button shrinks into the icon, and the name fades in
   below it.
 
-## Phase 2: Photos and videos
+## Phase 2: Photos and videos (done)
 
 **Vision:** the picture is the message.
 
-- **Shape:** no rim, no fill, no tail; the picture with rounded corners. A soft shadow lifts it
+- **Photos:** a polaroid, as a removable frame around the picture: warm paper, deep bottom edge,
+  a close shadow, dimmer paper in dark appearance.
+- **Videos:** no rim, no fill, no tail; the picture with rounded corners. A soft shadow lifts it
   off the room background in light appearance; in dark appearance, where shadows barely show, a
-  hairline edge does instead.
+  hairline edge does instead. Still open: a film-strip look to match the polaroids, a silent
+  loop in place, or round videos.
 - **Kept:** the size limits, crops, blurred preview, glass button, pills, status badge and the launch
   from the Gallery or Camera button.
 

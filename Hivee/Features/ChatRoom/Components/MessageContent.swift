@@ -2,9 +2,9 @@
 import SwiftUI
 
 /// How one kind of message is drawn inside its row: the outline the row starts it from, lifts on
-/// long-press, takes taps in and clips it to, and the bubble filling that outline, if any. Text,
-/// photos, videos and voice messages are bubbles; a file is its icon with its name under it, and
-/// its outline is just the icon.
+/// long-press, takes taps in and clips it to, and the bubble filling that outline, if any. Text and
+/// voice messages are bubbles; a photo or video is its picture; a file is its icon with its name
+/// under it, and its outline is just the icon.
 struct MessageLook: Equatable {
     /// The outline's corner radius; half its size makes a circle.
     var cornerRadius: CGFloat
@@ -46,17 +46,19 @@ struct MessageLook: Equatable {
             return MessageLook(cornerRadius: FileContent.pictureCornerRadius, hasTail: false, bubble: nil,
                                outlineSize: CGSize(width: side, height: side))
         }
-        let insets: EdgeInsets = if message.file?.voice != nil { voiceInsets }
-            else if message.file?.media != nil { EdgeInsets() }
-            else { textInsets }
+        if let media = message.file?.media {
+            // The picture is the message: no bubble, no tail, its own corners.
+            return MessageLook(cornerRadius: MediaContent.cornerRadius(for: media.kind), hasTail: false, bubble: nil)
+        }
+        let insets: EdgeInsets = message.file?.voice != nil ? voiceInsets : textInsets
         return MessageLook(cornerRadius: bubbleCornerRadius, hasTail: true, bubble: Bubble(insets: insets))
     }
 }
 
 /// The look of a text message: the accent color with white text for the user's own, white with
 /// dark text for the other person's (a dark gray with light text in dark appearance), filling the
-/// given outline, with the content inset from its edge. Photos, videos and voice messages, which
-/// still sit in a bubble, get the same.
+/// given outline, with the content inset from its edge. Voice messages, which still sit in a
+/// bubble, get the same.
 struct MessageBubble: ViewModifier {
     let bubble: MessageLook.Bubble?
     let isOutgoing: Bool
