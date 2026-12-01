@@ -213,7 +213,11 @@ struct MessageRow: View {
         return surface
             .modifier(LaunchMeasure(isMeasuring: launchSource != nil && !isLaunched, measured: place))
             .offset(x: launchOffset.width)
-            .offset(y: launchOffset.height)
+            .animation(SendMotion.across, value: isMovedAcross)
+            // Its own effect rather than a second offset, which joins the first and would take the
+            // sideways timing with it.
+            .modifier(VerticalShift(y: launchOffset.height))
+            .animation(SendMotion.up, value: isMovedUp)
             // Hidden for the few frames until its place in the list settles.
             .opacity(launchOpacity)
             .modifier(PopIn(isRevealed: isRevealed, fromTrailing: message.isOutgoing, scale: Metrics.popScale,
@@ -276,9 +280,8 @@ struct MessageRow: View {
         }
     }
 
-    /// Places the message over its source, then lets it go: up on the shared spring, sideways without
-    /// overshoot so it never passes the screen edge, and its shape easing to size without overshoot,
-    /// so the text never sits outside it on a bounce.
+    /// Places the message over its source, then lets it go along `SendMotion`: sideways first, then
+    /// up with a slight spring, its shape easing to size alongside the sideways slide.
     ///
     /// The list settles a new row over a frame or two (it first lays it out before keeping its
     /// end in view), so the start is measured again on every change until then; a first attempt
@@ -339,9 +342,13 @@ struct MessageRow: View {
             isLaunched = true
             DispatchQueue.main.async {
                 launchSource = nil
-                withAnimation(Motion.spring) { isMovedUp = true }
-                withAnimation(Motion.gentle) { isMovedAcross = true }
-                withAnimation(Motion.gentle) { isResized = true } completion: { hasLanded = true }
+                // The timing of each move is set where it is drawn; this one, the longest, only
+                // reports when the message has landed.
+                withAnimation(SendMotion.up) {
+                    isMovedUp = true
+                    isMovedAcross = true
+                    isResized = true
+                } completion: { hasLanded = true }
             }
         }
     }
