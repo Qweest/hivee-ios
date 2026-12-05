@@ -72,6 +72,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// Each is drawn waiting and pops into place once it has come into view above the bar; the
     /// list decides, so a row recreated while scrolling never pops in twice.
     private var waiting: Set<String> = []
+    /// Items from the other person that joined a stack already drawn, not yet on screen to be seen.
+    private var joinedUnseen: Set<String> = []
     /// Messages drawn in place. A waiting message joins once it starts popping in.
     private var revealed: Set<String> = []
     /// A message was just retried: the copy sent in its place pops in like a message from the other
@@ -397,9 +399,12 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         holdTimer?.invalidate()
         holdTimer = nil
         if let deadline = hold.deadline {
-            holdTimer = Timer.scheduledTimer(withTimeInterval: max(deadline.timeIntervalSinceNow, 0), repeats: false) { [weak self] _ in
+            let timer = Timer(timeInterval: max(deadline.timeIntervalSinceNow, 0), repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated { self?.applyLatest() }
             }
+            // In every run loop mode, so held items still come in while the list is being scrolled.
+            RunLoop.main.add(timer, forMode: .common)
+            holdTimer = timer
         }
     }
 
@@ -416,12 +421,20 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         shown = list
         let groups = MessageGroups.group(list)
         rows = Dictionary(groups.map { ($0[0].id, $0) }, uniquingKeysWith: { _, last in last })
-        // A stack whose first item was deleted is now named after its next one; it stays spread out.
-        fannedOut = Set(fannedOut.compactMap { id in
+        // A stack whose first item was deleted is now named after its next one. It is the same row:
+        // seen or still waiting as before (rather than popping in again as new), and still spread out.
+        func renamed(_ id: String) -> String? {
             if rows[id] != nil { return id }
             let old = Set((oldRows[id] ?? []).map(\.id))
             return rows.first { $0.value.contains { old.contains($0.id) } }?.key
-        })
+        }
+        for id in oldRows.keys where rows[id] == nil {
+            guard let new = renamed(id), oldRows[new] == nil else { continue }
+            if revealed.remove(id) != nil { revealed.insert(new) }
+            if waiting.remove(id) != nil { waiting.insert(new) }
+            if firstUnread == id { firstUnread = new }
+        }
+        fannedOut = Set(fannedOut.compactMap(renamed))
         fannedOut.formIntersection(rows.filter { $0.value.count > 1 }.keys)
         let rowIDs = groups.map { $0[0].id }
         order = withPills(rowIDs)
@@ -500,12 +513,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         } else if !animates, wasAtEnd {
             scrollToEnd(animated: false)
         }
-        // An item that joins a stack already drawn in place is seen with it.
-        let joined = rows.filter { revealed.contains($0.key) }.values.joined()
+        // An item that joins a stack already drawn in place is seen once the stack is on screen.
+        joinedUnseen.formUnion(rows.filter { revealed.contains($0.key) }.values.joined()
             .filter { oldMessages[$0.id] == nil && !$0.isOutgoing && $0.id != rows[$0.id]?.first?.id }
-        if !joined.isEmpty, UIApplication.shared.applicationState == .active {
-            DispatchQueue.main.async { [seen] in seen(Array(joined)) }
-        }
+            .map(\.id))
+        joinedUnseen.formIntersection(messages.keys)
         revealSeen()
     }
 
@@ -613,13 +625,26 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private func revealSeen() {
         // Nobody can see the room while Hivee is half-visible (app switcher, Control Center) or in
         // the background finishing a transfer, so nothing pops in or counts as read until it is back.
-        guard hasLanded, !waiting.isEmpty, UIApplication.shared.applicationState == .active else { return }
+        guard hasLanded, !waiting.isEmpty || !joinedUnseen.isEmpty,
+              UIApplication.shared.applicationState == .active else { return }
         let line = collection.contentOffset.y + barHost.view.frame.maxY
         let now = CACurrentMediaTime()
         var seenNow: [ChatMessage] = []
         defer {
             // Outside the view update this may run in, since it changes the room's unread count.
             if !seenNow.isEmpty { DispatchQueue.main.async { [seen] in seen(seenNow) } }
+        }
+        // Items that joined a stack already shown: seen once any of the stack is on screen.
+        if !joinedUnseen.isEmpty {
+            let top = collection.contentOffset.y + collection.adjustedContentInset.top
+            for (index, id) in order.enumerated() {
+                guard let items = rows[id], items.contains(where: { joinedUnseen.contains($0.id) }),
+                      let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame,
+                      frame.minY < line, frame.maxY > top else { continue }
+                let joined = items.filter { joinedUnseen.contains($0.id) }
+                joinedUnseen.subtract(joined.map(\.id))
+                seenNow += joined
+            }
         }
         for (index, id) in order.enumerated() where waiting.contains(id) {
             guard let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame,

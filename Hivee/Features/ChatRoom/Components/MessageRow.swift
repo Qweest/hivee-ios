@@ -232,6 +232,8 @@ struct MessageRow: View {
         .defaultScrollAnchor(UnitPoint(x: edge == .trailing ? 1 : 0, y: 0.5), for: .initialOffset)
         .defaultScrollAnchor(UnitPoint(x: edge == .trailing ? 1 : 0, y: 0.5), for: .sizeChanges)
         .scrollPosition($stripPosition)
+        // An item whose delete didn't go through comes back: it is no longer leaving.
+        .onChange(of: items.map(\.id)) { _, ids in leaving.formIntersection(ids) }
         .onChange(of: isFannedOut) { _, isOut in
             guard !isOut else { return }
             withAnimation(Motion.spring(reduceMotion: reduceMotion)) { stripPosition.scrollTo(edge: edge) }
