@@ -19,7 +19,8 @@ struct MediaStatusButton: View {
     let status: Status
     var download: () -> Void = {}
     /// 52 over a photo or video; smaller over a file's icon, so the icon still shows around it.
-    var diameter: CGFloat = 52
+    static let standardDiameter: CGFloat = 52
+    var diameter: CGFloat = standardDiameter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExplaining = false
     @Environment(\.isInFoldedStack) private var isInFoldedStack

@@ -175,6 +175,8 @@ struct MessageContent: View {
     /// A file folded into a stack: drawn solid while it waits, and only the top one with its name.
     var isCard = false
     var showsDetails = true
+    /// A photo or video in a strip: the size it is laid out at, such as a stack's card.
+    var cardSize: CGSize? = nil
     /// A message of only a few emoji shows them at this size, growing with the user's text size.
     @ScaledMetric(relativeTo: .body) private var emojiSize: CGFloat = 60
 
@@ -185,7 +187,7 @@ struct MessageContent: View {
 
     var body: some View {
         if let file = message.file, let media = file.media {
-            MediaContent(file: file, media: media, download: download)
+            MediaContent(file: file, media: media, size: cardSize, download: download)
         } else if let file = message.file, let voice = file.voice {
             VoiceContent(messageID: message.id, file: file, voice: voice, isOutgoing: message.isOutgoing)
         } else if let file = message.file {

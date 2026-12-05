@@ -175,7 +175,7 @@ struct MessageRow: View {
             if isPickRow {
                 strip
             } else if isInStrip {
-                stripItem.overlay { badgeBesideOutline }
+                container.overlay { badgeBesideOutline }
             } else {
                 HStack(spacing: 0) {
                     if message.isOutgoing { Spacer(minLength: Metrics.oppositeInset) }
@@ -293,20 +293,6 @@ struct MessageRow: View {
     /// covers the item until then, so anything started sooner plays out of sight.
     static let menuClose: TimeInterval = 0.6
 
-    /// An item in the strip: a photo or video at its size, made smaller as a whole to a stack's card;
-    /// anything else as it is.
-    @ViewBuilder private var stripItem: some View {
-        if let card = stripCard, let media = message.file?.media {
-            let full = MediaContent.size(for: media)
-            container
-                .frame(width: full.width, height: full.height)
-                .scaleEffect(card.width / full.width)
-                .frame(width: card.width, height: card.height)
-        } else {
-            container
-        }
-    }
-
     /// The badge beside the message's outline: the whole message, or a file's icon rather than its
     /// wider name.
     private var badgeBesideOutline: some View {
@@ -363,7 +349,8 @@ struct MessageRow: View {
 
     /// What the message shows.
     private var contents: some View {
-        MessageContent(message: message, download: download, isCard: isCard, showsDetails: showsDetails)
+        MessageContent(message: message, download: download, isCard: isCard, showsDetails: showsDetails,
+                       cardSize: stripCard)
     }
 
     @ViewBuilder private var menuItems: some View {

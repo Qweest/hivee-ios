@@ -12,9 +12,14 @@ import UIKit
 /// frame) fades in over it. One that is not on this device yet has the media status control in the
 /// middle: a download button when it is large, or the spinner while it downloads; a video on this
 /// device has a play symbol there.
+///
+/// In a stack it is laid out at its card's size rather than shrunk, so its button and pills keep
+/// their size; on a narrow card the button is the smaller one and the size pill sits in the bottom corner.
 struct MediaContent: View {
     let file: FileAttachment
     let media: FileAttachment.Media
+    /// The size to lay it out at, such as a stack's card; its own size when nil.
+    var size: CGSize?
     var download: () -> Void = {}
     @State private var image: UIImage?
     @State private var preview: UIImage?
@@ -32,11 +37,17 @@ struct MediaContent: View {
         static let previewBlur: CGFloat = 12
         /// How far a video's length sits from the photo's top-leading corner, clear of its curve.
         static let badgeInset: CGFloat = 8
+        /// A card narrower than this (a portrait one in a stack) gets the smaller button and its
+        /// size pill in the bottom corner, so everything fits.
+        static let narrowWidth: CGFloat = 100
+        /// The button's size on such a card: still a full touch target.
+        static let narrowButtonDiameter: CGFloat = 44
     }
 
-    init(file: FileAttachment, media: FileAttachment.Media, download: @escaping () -> Void = {}) {
+    init(file: FileAttachment, media: FileAttachment.Media, size: CGSize? = nil, download: @escaping () -> Void = {}) {
         self.file = file
         self.media = media
+        self.size = size
         self.download = download
         // A photo already loaded shows at once, so a row recreated while scrolling never blinks.
         _image = State(initialValue: file.canOpen ? PhotoCache.shared.image(for: file) : nil)
@@ -59,10 +70,21 @@ struct MediaContent: View {
         return CGSize(width: width, height: width / ratio)
     }
 
+    private var isNarrow: Bool { (size?.width ?? .infinity) < Metrics.narrowWidth }
+
+    /// Its own proportions as large as fits the limits, or exactly the size it is given.
+    @ViewBuilder private var frame: some View {
+        if let size {
+            Color.clear.frame(width: size.width, height: size.height)
+        } else {
+            Color.clear
+                .aspectRatio(aspectRatio, contentMode: .fit)
+                .frame(maxWidth: Metrics.maxWidth, maxHeight: Metrics.maxHeight)
+        }
+    }
+
     var body: some View {
-        Color.clear
-            .aspectRatio(aspectRatio, contentMode: .fit)
-            .frame(maxWidth: Metrics.maxWidth, maxHeight: Metrics.maxHeight)
+        frame
             .background {
                 ZStack {
                     if let preview {
@@ -84,12 +106,21 @@ struct MediaContent: View {
             .clipShape(.rect(cornerRadius: Metrics.cornerRadius, style: .continuous))
             .overlay {
                 if let status {
-                    MediaStatusButton(status: status, download: download)
+                    MediaStatusButton(status: status, download: download,
+                                      diameter: isNarrow ? Metrics.narrowButtonDiameter : MediaStatusButton.standardDiameter)
                 }
             }
+            // On a narrow card the size goes to the bottom corner: both pills in a row don't fit,
+            // and one under the other would run into the button.
             .overlay(alignment: .topLeading) {
-                MessagePills(pills)
+                MessagePills(isNarrow ? pills.filter { $0.id != Self.sizePill } : pills)
                     .padding(Metrics.badgeInset)
+            }
+            .overlay(alignment: .bottomLeading) {
+                if isNarrow {
+                    MessagePills(pills.filter { $0.id == Self.sizePill })
+                        .padding(Metrics.badgeInset)
+                }
             }
             // A soft shadow under the picture, drawn by a shape behind it so the picture itself
             // stays sharp.
@@ -101,6 +132,8 @@ struct MediaContent: View {
             .task(id: file.canOpen ? file.url : nil) { await loadImage() }
     }
 
+    private static let sizePill = "size"
+
     /// A video's length, then the size of anything waiting for a tap to download.
     private var pills: [MessagePills.Pill] {
         var pills: [MessagePills.Pill] = []
@@ -108,7 +141,7 @@ struct MediaContent: View {
             pills.append(.init(id: "length", text: MessagePills.length(duration)))
         }
         if file.state == .offered {
-            pills.append(.init(id: "size", text: FileContent.sizeText(file.size)))
+            pills.append(.init(id: Self.sizePill, text: FileContent.sizeText(file.size)))
         }
         return pills
     }

@@ -188,7 +188,7 @@ struct StackLayout: Layout {
 }
 
 #if DEBUG
-/// Stacks of each kind, side by side: theirs waiting to be downloaded, ours on this device with a
+/// Stacks of each kind, side by side: theirs waiting to be downloaded (a narrow portrait video among them), ours on this device with a
 /// video among the photos, files, and one with an item that failed to send. Tapping a stack spreads
 /// it out. The first row starts as one photo and becomes a stack as more of its pick arrive, the
 /// way a late item joins one already on screen.
@@ -216,7 +216,8 @@ struct MessageStackGallery: View {
                          photo(3, outgoing: false, width: 120, height: 120)]
     private let stacks: [[ChatMessage]] = [
         [photo(10, outgoing: false, state: .offered), photo(11, outgoing: false, width: 90, height: 160, state: .offered),
-         photo(12, outgoing: false, state: .offered), photo(13, outgoing: false, state: .offered)],
+         photo(12, outgoing: false, width: 90, height: 160, state: .offered, video: true),
+         photo(13, outgoing: false, state: .offered)],
         [photo(20, outgoing: true), photo(21, outgoing: true, width: 160, height: 90, video: true)],
         [file(30, "Trip plan.pdf", url: DemoMessages.pdfFile()), file(31, "Budget 2026.numbers"), file(32, "notes.txt")],
         [photo(40, outgoing: true), photo(41, outgoing: true, failed: true)],
