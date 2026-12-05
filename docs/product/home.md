@@ -75,7 +75,7 @@ A message counts as read once it has been seen in the room: when it pops into vi
 
 ### Behind the scenes
 
-The messaging engine keeps the unread counts, so they survive restarting the app; Hivee reads them whenever it becomes active and again each time a message arrives for a room that is not open. Each message seen lowers its room's count at once and tells the engine that message is read in the background; the counts are then read again, so if the engine failed, the badge goes back up. Anything received that rooms do not show is marked read in the background as it arrives, before the counts are read again, and again whenever a room loads its messages, in case it arrived while Hivee was not listening. Counts are kept per device: reading on another device does not clear them here.
+The messaging engine keeps the unread counts, so they survive restarting the app; Hivee reads them whenever it becomes active and again each time a message arrives for a room that is not open. Each message seen lowers its room's count at once and tells the engine that message is read in the background; the counts are then read again. A message seen here that the engine has not yet marked read is left out of the count, so the badge never goes back up for something you have seen; the engine is told again with the room's next message seen and each time the room loads. Anything received that rooms do not show is marked read in the background as it arrives, before the counts are read again, and again whenever a room loads its messages, in case it arrived while Hivee was not listening. Counts are kept per device: reading on another device does not clear them here.
 
 ## Active rooms move to the center
 

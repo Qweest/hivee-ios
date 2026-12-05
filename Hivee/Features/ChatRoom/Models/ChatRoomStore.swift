@@ -110,9 +110,9 @@ final class ChatRoomStore: ObservableObject {
     @Published private(set) var unreadCounts: [UUID: Int] = [:]
     /// The room on screen, set by navigation. Its messages count as read as they are seen.
     @Published var openRoomID: UUID?
-    /// Rooms whose messages in memory may be missing some that arrived while the engine was
-    /// suspended. A room opened in that state waits for its reload before showing the list, as on
-    /// a first opening, so what arrived meanwhile is there to be marked “New”.
+    /// Rooms whose messages in memory may be missing some: those that arrived while the engine was
+    /// suspended, or everything, while a room loads for the first time. A room opened in that state
+    /// keeps its list hidden until the load is done, so it opens once, at what is new.
     @Published private(set) var outdatedRooms: Set<UUID> = []
 
     func markOutdated(_ ids: some Sequence<UUID>) {

@@ -78,31 +78,93 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(conversation.newMessageCount, 2)
     }
 
-    func testUnreadMessagesAReloadCatchesUpOnArriveAsIfLive() {
-        func unread(_ id: Int64, at seconds: Double, outgoing: Bool = false) -> ChatMessage {
-            .stored(itemID: id, isOutgoing: outgoing, text: "m\(id)", date: t0.addingTimeInterval(seconds), isUnread: true)
-        }
+    private func unread(_ id: Int64, at seconds: Double = 0, outgoing: Bool = false) -> ChatMessage {
+        .stored(itemID: id, isOutgoing: outgoing, text: "m\(id)", date: t0.addingTimeInterval(seconds), isUnread: true)
+    }
+
+    func testUnreadMessagesAReloadCatchesUpOnCountAsNew() {
         var conversation = Conversation()
+        XCTAssertFalse(conversation.hasLoaded)
         conversation.load([stored(1), unread(2, at: 2)])
+        XCTAssertTrue(conversation.hasLoaded)
         XCTAssertEqual(conversation.newMessageCount, 0, "what a room opens with is never new")
-        XCTAssertFalse(conversation.messages[1].arrivedLive)
         // Back from the background: one unread message from the other person arrived meanwhile,
         // plus one of ours sent from another device and an old unread one the history now reaches.
         conversation.load([unread(0, at: -5), stored(1), unread(2, at: 2), unread(3, at: 3), unread(4, at: 4, outgoing: true)])
         XCTAssertEqual(conversation.newMessageCount, 1)
         XCTAssertEqual(conversation.messages.map(\.itemID), [0, 1, 2, 3, 4])
-        XCTAssertEqual(conversation.messages.map(\.arrivedLive), [false, false, false, true, false])
+        XCTAssertEqual(conversation.messages.map(\.isUnread), [true, false, true, true, true], "each keeps the engine's status")
         conversation.load([stored(1), unread(2, at: 2), unread(3, at: 3)])
-        XCTAssertEqual(conversation.newMessageCount, 1, "a message counts once, and keeps arriving live")
-        XCTAssertTrue(conversation.messages.first { $0.itemID == 3 }?.arrivedLive == true)
+        XCTAssertEqual(conversation.newMessageCount, 1, "a message counts once")
     }
 
-    func testOnlyIncomingMessagesArrivingLiveAreMarkedLive() {
+    func testAMessageStaysUnreadThroughUpdatesUntilItIsSeen() {
         var conversation = Conversation()
-        conversation.load([stored(1), stored(2, at: 2)])
-        conversation.apply([stored(3, at: 3), stored(4, outgoing: true, at: 4)])
-        conversation.append(.local(text: "hi"))
-        XCTAssertEqual(conversation.messages.map(\.arrivedLive), [false, false, true, false, false])
+        conversation.load([stored(1)])
+        // A photo arrives, and the reply to its download request updates it before it is seen.
+        conversation.apply([unread(2, at: 2)])
+        conversation.apply([unread(2, at: 2)])
+        XCTAssertEqual(conversation.messages.map(\.isUnread), [false, true])
+        XCTAssertEqual(conversation.newMessageCount, 1)
+    }
+
+    func testASeenMessageStaysReadWhateverArrivesLater() {
+        var conversation = Conversation()
+        conversation.load([stored(1), unread(2, at: 2), unread(3, at: 3)])
+        XCTAssertEqual(conversation.markRead([2, 9]), [2], "only what was unread here")
+        XCTAssertEqual(conversation.markRead([2]), [], "seen twice counts once")
+        XCTAssertEqual(conversation.unconfirmedReads, [2])
+        // An update made before the read reached the engine still says unread.
+        conversation.apply([unread(2, at: 2)])
+        XCTAssertEqual(conversation.messages.map(\.isUnread), [false, false, true])
+        XCTAssertEqual(conversation.unconfirmedReads, [2])
+    }
+
+    func testReadsAreKeptUntilTheEngineHasThem() {
+        var conversation = Conversation()
+        conversation.load([unread(1), unread(2, at: 2), unread(3, at: 3)])
+        conversation.markRead([1, 2, 3])
+        conversation.confirmRead([1])
+        XCTAssertEqual(conversation.unconfirmedReads, [2, 3])
+        // The engine took one more; the third is still unread there and has to be sent again.
+        conversation.load([stored(1), stored(2, at: 2), unread(3, at: 3)])
+        XCTAssertEqual(conversation.unconfirmedReads, [3])
+        XCTAssertEqual(conversation.messages.map(\.isUnread), [false, false, false])
+        // Its message deleted elsewhere: nothing left to send.
+        conversation.removeDeleted([3])
+        XCTAssertTrue(conversation.unconfirmedReads.isEmpty)
+    }
+
+    func testAReadOfAMessageNewerThanTheHistoryIsKept() {
+        var conversation = Conversation()
+        conversation.load([stored(1)])
+        // Arrived and seen while a history asked for earlier was still on its way.
+        conversation.apply([unread(2, at: 2)])
+        conversation.markRead([2])
+        conversation.load([stored(1)])
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1, 2])
+        XCTAssertEqual(conversation.unconfirmedReads, [2])
+    }
+
+    func testAReadTheEngineNeverGotIsFoundAgainOnTheNextLoad() {
+        var conversation = Conversation()
+        conversation.load([unread(1)])
+        conversation.markRead([1])
+        conversation.confirmRead([1])
+        // Confirmed, yet the engine still lists it unread: it is sent again rather than shown as new.
+        conversation.load([unread(1)])
+        XCTAssertEqual(conversation.messages.map(\.isUnread), [false])
+        XCTAssertEqual(conversation.unconfirmedReads, [1])
+    }
+
+    func testDeletedAndClearedMessagesNeedNoRead() {
+        var conversation = Conversation()
+        conversation.load([unread(1), unread(2, at: 2), unread(3, at: 3)])
+        conversation.markRead([1, 2, 3])
+        conversation.remove("item-1")
+        XCTAssertEqual(conversation.unconfirmedReads, [2, 3])
+        _ = conversation.removeAll()
+        XCTAssertTrue(conversation.unconfirmedReads.isEmpty)
     }
 
     func testDeletedMessageStaysGoneUntilTheEngineAnswers() throws {

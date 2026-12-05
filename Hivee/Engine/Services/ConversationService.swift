@@ -88,6 +88,9 @@ final class ConversationService: ObservableObject {
         // Whether or not it succeeds, the room then shows what it has.
         defer { store.markCurrent(id) }
         guard let contact = rooms.contact(for: id) else { return }
+        // A room loading for the first time waits for its history like one catching up, so a
+        // message arriving meanwhile can't open the list before the rest is there.
+        if store.conversations[id]?.hasLoaded != true { store.markOutdated([id]) }
         // An entry from now on lets new messages merge in while the history loads.
         store.updateConversation(id) { _ in }
         // A room opened as the app comes back waits for the engine instead of failing at once.
@@ -99,6 +102,8 @@ final class ConversationService: ObservableObject {
         noteTransfers(history)
         let deleted = MessageWire.deletedItemIDs(inHistory: reply)
         store.updateConversation(id) { $0.load(history.map(Self.chatMessage), deleted: deleted) }
+        // Anything seen here that this history still lists as unread is sent to the engine again.
+        sendReads(in: id)
         downloadSmallMedia(in: id)
         // Catches hidden items that arrived while nothing was listening, such as during startup.
         let hidden = MessageWire.hiddenUnread(inHistory: reply)
@@ -208,6 +213,11 @@ final class ConversationService: ObservableObject {
         for (contactID, count) in counts {
             if let id = rooms.room(forContact: contactID, userID: profile.userID) { byRoom[id, default: 0] += count }
         }
+        // Messages seen here that the engine has yet to mark read no longer count, so a count read
+        // in between never brings a seen message back.
+        for (id, count) in byRoom {
+            byRoom[id] = count - (store.conversations[id]?.unconfirmedReads.count ?? 0)
+        }
         if movesRoomsWithNewMessages {
             movesRoomsWithNewMessages = false
             for (id, count) in byRoom where count > store.unreadCount(for: id) { rooms.rooms.bringToCenter(id) }
@@ -216,19 +226,30 @@ final class ConversationService: ObservableObject {
         store.setUnreadCounts(byRoom)
     }
 
-    /// Optimistic: the room's count goes down at once and the engine marks the messages read in
-    /// the background, then the counts are read again, so they match the engine whether or not it
-    /// succeeded.
+    /// Optimistic: the messages are read here at once and the room's count goes down, and the
+    /// engine marks them read in the background.
     private func markSeen(_ messages: [ChatMessage], in id: UUID) {
-        // Only those still unread: a stack is seen as a whole, and some of its items may have
-        // been read before, which would otherwise take the count down too far.
-        let itemIDs = messages.filter { !$0.isOutgoing && $0.isUnread }.compactMap(\.itemID)
-        guard !itemIDs.isEmpty, let contact = rooms.contact(for: id) else { return }
-        store.setUnread(store.unreadCount(for: id) - itemIDs.count, for: id)
-        store.updateConversation(id) { $0.markRead(Set(itemIDs)) }
+        guard store.hasConversation(id) else { return }
+        // Only those still unread here count: a stack is seen as a whole, some of its items may
+        // have been read before, and a message can be reported more than once.
+        var read: [Int64] = []
+        store.updateConversation(id) { read = $0.markRead(Set(messages.filter { !$0.isOutgoing }.compactMap(\.itemID))) }
+        guard !read.isEmpty else { return }
+        store.setUnread(store.unreadCount(for: id) - read.count, for: id)
+        sendReads(in: id)
+    }
+
+    /// Tells the engine about every message of the room seen here that it has not marked read
+    /// yet, then reads the counts again. A read the engine doesn't take (it is suspending, say)
+    /// stays read here and is sent again with the room's next read or load.
+    private func sendReads(in id: UUID) {
+        guard let contact = rooms.contact(for: id),
+              let itemIDs = store.conversations[id]?.unconfirmedReads, !itemIDs.isEmpty else { return }
         Task {
-            try? MessageWire.validateRead(try await runtime.command(
-                MessageWire.readCommand(contactID: contact.contactID, itemIDs: itemIDs)))
+            let reply = try? await runtime.command(MessageWire.readCommand(contactID: contact.contactID, itemIDs: itemIDs.sorted()))
+            if let reply, (try? MessageWire.validateRead(reply)) != nil, store.hasConversation(id) {
+                store.updateConversation(id) { $0.confirmRead(itemIDs) }
+            }
             refreshUnread()
         }
     }

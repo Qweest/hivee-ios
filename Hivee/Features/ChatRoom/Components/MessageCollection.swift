@@ -51,11 +51,6 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// The messages shown, oldest first.
     private var shown: [ChatMessage] = []
     private var order: [String] = []
-    /// Photos, videos and files arriving live wait here a moment, so one pick appears at once.
-    private var hold = ArrivalHold()
-    private var holdTimer: Timer?
-    /// The messages as last handed over, including any held back.
-    private var latest: (messages: [ChatMessage], newMessageCount: Int) = ([], 0)
     /// Stacks spread out into a strip of their items.
     private var fannedOut: Set<String> = []
     private var newMessageCount = 0
@@ -67,15 +62,21 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var open: (ChatMessage) -> Void = { _ in }
     private var seen: ([ChatMessage]) -> Void = { _ in }
     private var reduceMotion = false
-    /// Messages not seen yet: from the other person, unread when the room opened or arrived live,
-    /// or a copy just sent in place of a retried message.
+    /// Messages not seen yet: every row with something from the other person still unread, however
+    /// it got here (there when the room opened, arrived while it was open, or brought in by a
+    /// reload), or a copy just sent in place of a retried message.
     /// Each is drawn waiting and pops into place once it has come into view above the bar; the
     /// list decides, so a row recreated while scrolling never pops in twice.
     private var waiting: Set<String> = []
-    /// Items from the other person that joined a stack already drawn, not yet on screen to be seen.
+    /// Items from the other person still unread in a row already drawn, such as one that joined a
+    /// stack on screen: seen once the row is on screen.
     private var joinedUnseen: Set<String> = []
     /// Messages drawn in place. A waiting message joins once it starts popping in.
     private var revealed: Set<String> = []
+    /// Rows seen whose pop-in has yet to start: rows seen together pop in one after another, so the
+    /// later ones wait their turn. Until then they are left as they are, whatever updates arrive
+    /// (being seen marks them read, which would otherwise draw them all in place at once).
+    private var revealing: Set<String> = []
     /// A message was just retried: the copy sent in its place pops in like a message from the other
     /// person, from the right, since no control on screen sent it.
     private var popsRetried = false
@@ -102,6 +103,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// Whether the list has landed yet, which it does once it first has messages and its size:
     /// at the first unread message, or at the end.
     private var hasLanded = false
+    /// A list still waiting for its reload has waited `Metrics.longestWait`: it opens without it.
+    private var hasWaitedEnough = false
+    /// The longest wait is being timed; it is timed once, from when the list is first hidden.
+    private var isWaitTimed = false
+    private var waitsForReload: Bool { isOutdated && !hasWaitedEnough }
     /// The insets have been set from the header and the bar at least once.
     private var hasInsets = false
     private var lastWidth: CGFloat = 0
@@ -159,6 +165,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         /// How far above the bar the first unread message sits when the room opens, so a little
         /// of what follows it shows too.
         static let unreadLead: CGFloat = 100
+        /// How long a list that waited for its messages takes to fade in where it landed.
+        static let landFade: TimeInterval = 0.2
+        /// The longest a list stays hidden waiting for its messages before it opens with what it has.
+        static let longestWait: TimeInterval = 1
     }
 
     override func viewDidLoad() {
@@ -238,9 +248,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // Only a real update: the view can load before SwiftUI hands over any messages, and an
         // empty stand-in applied here would count as what the room opened with, so messages
         // already there when it reopens popped in again as new.
-        if pending != nil {
-            pending = nil
-            applyLatest()
+        if let pending {
+            self.pending = nil
+            apply(pending.messages, newMessageCount: pending.newMessageCount)
+            hideWhileWaiting()
         }
     }
 
@@ -385,42 +396,41 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         self.isOutdated = isOutdated
         showBar()
         // The first update can come before the view has loaded; it is applied then.
-        latest = (list, newMessageCount)
         guard isViewLoaded else {
             pending = (list, newMessageCount)
             return
         }
-        applyLatest()
+        apply(list, newMessageCount: newMessageCount)
         // A reload that changed nothing still lets the list open.
         if wasOutdated, !isOutdated { land() }
+        hideWhileWaiting()
     }
 
-    /// Shows the latest messages, less any photos, videos or files from the other person still held
-    /// back so one pick appears at once. While some are held, nothing about them shows: no row, no
-    /// date or "New" pill, no scrolling and no counting as read; letting them through does all of
-    /// that at once, as for any new message.
-    private func applyLatest() {
-        let visible = hold.visible(latest.messages, isLive: hasOpened, now: .now)
-        apply(visible, newMessageCount: hold.isHolding ? newMessageCount : latest.newMessageCount)
-        holdTimer?.invalidate()
-        holdTimer = nil
-        if let deadline = hold.deadline {
-            let timer = Timer(timeInterval: max(deadline.timeIntervalSinceNow, 0), repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.applyLatest() }
-            }
-            // In every run loop mode, so held items still come in while the list is being scrolled.
-            RunLoop.main.add(timer, forMode: .common)
-            holdTimer = timer
+    /// A list that waits for a reload before it lands stays unseen until then: the messages it
+    /// already has would otherwise show at the wrong place first, then move. `land` shows it.
+    /// It waits no longer than `Metrics.longestWait` (the engine can take seconds to come back):
+    /// after that it opens with the messages it has, and what the reload brings comes in as new
+    /// messages do.
+    private func hideWhileWaiting() {
+        guard !hasLanded else { return }
+        collection.alpha = waitsForReload ? 0 : 1
+        guard waitsForReload, !isWaitTimed else { return }
+        isWaitTimed = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.longestWait) { [weak self] in
+            guard let self, !hasLanded else { return }
+            hasWaitedEnough = true
+            land()
+            hideWhileWaiting()
         }
     }
 
     private func apply(_ list: [ChatMessage], newMessageCount: Int) {
-
         let oldOrder = order
         let oldMessages = messages
         let oldRows = rows
         let wasNearEnd = isNearEnd
         let wasAtEnd = isAtEnd
+        let unseenBefore = firstWaitingInReach
         let isNewMessage = newMessageCount != self.newMessageCount
         self.newMessageCount = newMessageCount
         messages = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
@@ -442,6 +452,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         }
         fannedOut = Set(fannedOut.compactMap(renamed))
         fannedOut.formIntersection(rows.filter { $0.value.count > 1 }.keys)
+        revealing.formIntersection(rows.keys)
         let rowIDs = groups.map { $0[0].id }
         order = withPills(rowIDs)
         // A day that starts during the visit (a message arriving or sent after midnight) fades in
@@ -449,15 +460,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         if hasLanded {
             freshDays.formUnion(order.filter { Self.isDayPill($0) && !oldOrder.contains($0) })
         }
-        // Messages there when the room opens were seen before, unless unread (below).
-        let isOpening = !hasOpened
         hasOpened = true
         guard order != oldOrder || messages != oldMessages || rows != oldRows else { return }
-        // A message from the other person arriving live waits to be seen, including the very
-        // first one in an empty room; anything else, there when the room opened or brought in by
-        // a load, is simply there.
-        for id in order where !revealed.contains(id) && !waiting.contains(id) {
-            if !isOpening, let message = messages[id], message.arrivedLive, !message.isOutgoing {
+        // A row with something from the other person still unread waits to be seen, whether it was
+        // there when the room opened, arrived while it was open or came with a reload: nothing
+        // unread is ever simply there, so nothing shown stays unread. Anything else is drawn in place.
+        for id in order where !revealed.contains(id) && !waiting.contains(id) && !revealing.contains(id) {
+            if rows[id]?.contains(where: { !$0.isOutgoing && $0.isUnread }) == true {
                 waiting.insert(id)
             } else if popsRetried, let message = messages[id], message.isOutgoing, message.itemID == nil,
                       launch?.messageIDs.contains(id) != true {
@@ -468,10 +477,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             }
         }
         if !hasLanded {
-            // Until the list lands, the messages from the other person still unread wait too, by
-            // the engine's own status rather than by counting back from the newest: an older
-            // message left unread would otherwise never be seen. Picked before the rows are
-            // drawn, so none is drawn in place first.
+            // Until the list lands, the first row waiting is where it will open, with "New" above
+            // it: by the engine's own status rather than by counting back from the newest, so an
+            // older message left unread is seen too. Picked before the rows are drawn.
             let unread = order.filter { rows[$0]?.contains { !$0.isOutgoing && $0.isUnread } == true }
             waiting.formUnion(unread)
             revealed.subtract(unread)
@@ -510,8 +518,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
         if !hasLanded {
             land()
-        } else if isNewMessage, let last = list.last,
-                  (last.isOutgoing && last.itemID == nil) || wasNearEnd {
+        } else if isNewMessage, let last = list.last, last.isOutgoing && last.itemID == nil {
             if !reduceMotion, launchSource(for: last) != nil {
                 // A message leaving the field: scroll as it starts to rise, not while it slides.
                 waitsToScrollToEnd = true
@@ -522,17 +529,23 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             } else {
                 scrollToEnd(animated: true)
             }
+        } else if isNewMessage, wasNearEnd {
+            // Messages from the other person: to the end, but not past the first one still to be
+            // seen, so none scrolls by unseen. That is the first of several arriving at once (after
+            // the app was away), or one that arrived earlier and is still waiting on screen or below
+            // because nobody could see the room (Hivee half-visible, or in the background).
+            let unseen = unseenBefore.flatMap(renamed)
+            scrollToEnd(animated: true, keeping: order.first { waiting.contains($0) && ($0 == unseen || oldIndex[$0] == nil) })
         } else if order.last == Self.leftPill, oldOrder.last != Self.leftPill, wasNearEnd {
             // The other person just left: bring the pill into view like a new message.
             scrollToEnd(animated: true)
         } else if !animates, wasAtEnd {
             scrollToEnd(animated: false)
         }
-        // An item that joins a stack already drawn in place is seen once the stack is on screen.
-        joinedUnseen.formUnion(rows.filter { revealed.contains($0.key) }.values.joined()
-            .filter { oldMessages[$0.id] == nil && !$0.isOutgoing && $0.id != rows[$0.id]?.first?.id }
-            .map(\.id))
-        joinedUnseen.formIntersection(messages.keys)
+        // Anything still unread in a row already drawn in place or about to pop in, such as an item
+        // that joined a stack on screen, is seen once the row is on screen.
+        joinedUnseen = Set(rows.filter { revealed.contains($0.key) || revealing.contains($0.key) }.values.joined()
+            .filter { !$0.isOutgoing && $0.isUnread }.map(\.id))
         revealSeen()
     }
 
@@ -583,21 +596,18 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     // MARK: Unread and new messages
 
-    /// The messages with the room's notes: the day above the first message of each day, "New"
-    /// right above the first message that was unread while it is there (unless a day already sits
-    /// there), and "Left the room" after the last one once the other person has left.
+    /// The messages with the room's notes: the day above each message from another day than the
+    /// one above it (so a day shows again when a late message brings it back), "New" right above
+    /// the first message that was unread while it is there (unless a day already sits there), and
+    /// "Left the room" after the last one once the other person has left.
     private func withPills(_ ids: [String]) -> [String] {
         var result: [String] = []
-        var lastDay: String?
+        var days = MessageDay.Pills()
         dayDates = [:]
         for id in ids {
-            if let message = messages[id] {
-                let day = MessageDay(message.date).pillID
-                if day != lastDay {
-                    result.append(day)
-                    dayDates[day] = message.date
-                    lastDay = day
-                }
+            if let message = messages[id], let day = days.pill(above: message.date) {
+                result.append(day)
+                dayDates[day] = message.date
             }
             if id == firstUnread, !Self.isDayPill(result.last ?? "") { result.append(Self.newPill) }
             result.append(id)
@@ -619,9 +629,18 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// a little above the bar and the ones after it waiting, or at the end when nothing was unread.
     /// Near the top it stops at the top, and everything unread that fits pops in at once.
     private func land() {
-        guard !hasLanded, !isOutdated, !order.isEmpty, hasInsets, collection.bounds.height > 0 else { return }
+        guard !hasLanded, !waitsForReload, !order.isEmpty, hasInsets, collection.bounds.height > 0 else { return }
         hasLanded = true
         collection.layoutIfNeeded()
+        // Hidden while it waited for a reload: it fades in where it lands, or is simply there if
+        // the room is not on screen yet.
+        if collection.alpha < 1 {
+            if view.window == nil {
+                collection.alpha = 1
+            } else {
+                UIView.animate(withDuration: Metrics.landFade) { self.collection.alpha = 1 }
+            }
+        }
         guard let index = order.firstIndex(where: waiting.contains),
               let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame else {
             scrollToEnd(animated: false)
@@ -633,10 +652,22 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         revealSeen()
     }
 
+    /// The first row still waiting to be seen that is on screen or below it. One above the screen
+    /// was passed by and no longer holds the list back.
+    private var firstWaitingInReach: String? {
+        guard hasLanded, !waiting.isEmpty else { return nil }
+        let top = collection.contentOffset.y + collection.contentInset.top
+        return order.enumerated().first { index, id in
+            waiting.contains(id)
+                && (stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame.maxY ?? 0) > top
+        }?.element
+    }
+
     /// Pops in each waiting message as soon as its row starts coming onto the screen: its top above
     /// the bottom edge, or above the keyboard while it is open (where the bar sits). That is usually
     /// behind the bar, so the pop-in shows through it as a hint that there is more below. Rows seen
-    /// together pop in one after another, top to bottom.
+    /// together pop in one after another, top to bottom. A row above the screen waits like one
+    /// below it, until it is scrolled to.
     private func revealSeen() {
         // Nobody can see the room while Hivee is half-visible (app switcher, Control Center) or in
         // the background finishing a transfer, so nothing pops in or counts as read until it is back.
@@ -649,9 +680,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             // Outside the view update this may run in, since it changes the room's unread count.
             if !seenNow.isEmpty { DispatchQueue.main.async { [seen] in seen(seenNow) } }
         }
-        // Items that joined a stack already shown: seen once any of the stack is on screen.
+        let top = collection.contentOffset.y + collection.adjustedContentInset.top
+        // Unread items in a row already shown: seen once any of the row is on screen.
         if !joinedUnseen.isEmpty {
-            let top = collection.contentOffset.y + collection.adjustedContentInset.top
             for (index, id) in order.enumerated() {
                 guard let items = rows[id], items.contains(where: { joinedUnseen.contains($0.id) }),
                       let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame,
@@ -663,13 +694,15 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         }
         for (index, id) in order.enumerated() where waiting.contains(id) {
             guard let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame,
-                  frame.minY < line else { continue }
+                  frame.minY < line, frame.maxY > top else { continue }
             waiting.remove(id)
+            revealing.insert(id)
             seenNow += (rows[id] ?? []).filter { !$0.isOutgoing }
             let start = max(now, nextReveal)
             nextReveal = start + Metrics.revealStagger
             DispatchQueue.main.asyncAfter(deadline: .now() + (start - now)) { [weak self] in
-                guard let self, messages[id] != nil else { return }
+                // Gone meanwhile (deleted, or its stack renamed): nothing to pop in.
+                guard let self, revealing.remove(id) != nil, messages[id] != nil else { return }
                 revealed.insert(id)
                 reconfigure([id])
             }
@@ -790,13 +823,23 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         foldOffscreen()
     }
 
-    private func scrollToEnd(animated: Bool) {
-        followsEnd = true
+    /// Scrolls to the end, or only as far as keeps the row `first` in view: when the end is more
+    /// than a screen below it, that row stops at the top and the rest stays below to scroll to.
+    private func scrollToEnd(animated: Bool, keeping first: String? = nil) {
         waitsToScrollToEnd = false
         collection.layoutIfNeeded()
-        let target = CGPoint(x: 0, y: maxOffset)
+        var y = maxOffset
+        if let first, var index = order.firstIndex(of: first) {
+            // A day's pill right above it stays in view with it.
+            if index > 0, Self.isPill(order[index - 1]) { index -= 1 }
+            if let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame {
+                y = min(y, frame.minY - collection.contentInset.top)
+            }
+        }
+        followsEnd = y >= maxOffset - 1
+        let target = CGPoint(x: 0, y: y)
         if animated && !reduceMotion {
-            scrollsToEnd = true
+            scrollsToEnd = followsEnd
             collection.setContentOffset(target, animated: true)
         } else {
             collection.contentOffset = target
@@ -999,12 +1042,18 @@ final class TouchDownObserver: UIGestureRecognizer, UIGestureRecognizerDelegate 
 
 #if DEBUG
 /// A conversation over several days, made up once, that opens at the first of `unread` unread
-/// messages from the other person; scrolling down pops in the rest.
+/// messages from the other person; scrolling down pops in the rest. With `endsLate` it ends with a
+/// message that arrived late, written yesterday, under today's: "Yesterday" shows a second time.
 struct MessageCollectionGallery: View {
     private let messages: [ChatMessage]
 
-    init(unread: Int) {
-        messages = DemoMessages.conversation(count: 40, unread: unread)
+    init(unread: Int, endsLate: Bool = false) {
+        var messages = DemoMessages.conversation(count: 40, unread: unread)
+        if endsLate {
+            let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
+            messages.append(.stored(itemID: 1000, isOutgoing: false, text: "Wrote this last night, no signal 🙈", date: yesterday))
+        }
+        self.messages = messages
     }
 
     var body: some View {
@@ -1029,8 +1078,45 @@ struct ReceivingMessagesGallery: View {
             .task {
                 for (index, text) in Self.incoming.enumerated() {
                     try? await Task.sleep(for: .seconds(1.2))
-                    conversation.apply([.stored(itemID: Int64(100 + index), isOutgoing: false, text: text, date: .now)])
+                    conversation.apply([.stored(itemID: Int64(100 + index), isOutgoing: false, text: text, date: .now,
+                                                isUnread: true)])
                 }
+            }
+    }
+}
+
+/// A room opened as Hivee comes back from the background: the list stays hidden while it waits for
+/// its reload, then fades in at the first of two new messages, under "New". A few seconds later
+/// thirty more arrive at once, more than fit, and the list scrolls only until the first of them is
+/// at the top; scrolling down pops in the rest. With a reload slower than the longest wait, the
+/// list fades in at its end with the messages it has, and the two new ones pop in when they come.
+struct CatchingUpMessagesGallery: View {
+    /// How long the reload takes.
+    var reload: Duration = .seconds(0.7)
+    @State private var conversation: Conversation = {
+        var conversation = Conversation()
+        conversation.load(DemoMessages.conversation(count: 30))
+        return conversation
+    }()
+    @State private var isOutdated = true
+
+    private static func incoming(_ range: Range<Int>) -> [ChatMessage] {
+        range.map { .stored(itemID: Int64(100 + $0), isOutgoing: false, text: "New message \($0 + 1)", date: .now, isUnread: true) }
+    }
+
+    var body: some View {
+        MessageCollection(messages: conversation.messages, newMessageCount: conversation.newMessageCount,
+                          isOutdated: isOutdated,
+                          seen: { seen in conversation.markRead(Set(seen.compactMap(\.itemID))) },
+                          bar: EmptyView())
+            .ignoresSafeArea()
+            .background(PreviewRoomColor(index: 2))
+            .task {
+                try? await Task.sleep(for: reload)
+                conversation.load(conversation.messages + Self.incoming(0..<2))
+                isOutdated = false
+                try? await Task.sleep(for: .seconds(4))
+                conversation.apply(Self.incoming(2..<32))
             }
     }
 }
@@ -1038,6 +1124,9 @@ struct ReceivingMessagesGallery: View {
 #Preview("Unread") { MessageCollectionGallery(unread: 6) }
 /// The first unread message is also the first of its day: the date pill stands alone, without "New".
 #Preview("Unread from a new day") { MessageCollectionGallery(unread: 3) }
+#Preview("Late message from an earlier day") { MessageCollectionGallery(unread: 0, endsLate: true) }
 #Preview("Receiving") { ReceivingMessagesGallery() }
+#Preview("Catching up") { CatchingUpMessagesGallery() }
+#Preview("Catching up, slow reload") { CatchingUpMessagesGallery(reload: .seconds(3)) }
 #Preview("Dark, large text", traits: .darkLargeText()) { MessageCollectionGallery(unread: 6) }
 #endif

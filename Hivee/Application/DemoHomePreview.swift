@@ -65,8 +65,12 @@ struct DemoHomePreview: View {
                            chatRooms.setUnread(0, for: id)
                        },
                        seen: { messages in
-                           chatRooms.setUnread(chatRooms.unreadCount(for: id) - messages.count, for: id)
-                           chatRooms.updateConversation(id) { $0.markRead(Set(messages.compactMap(\.itemID))) }
+                           var read: [Int64] = []
+                           chatRooms.updateConversation(id) {
+                               read = $0.markRead(Set(messages.compactMap(\.itemID)))
+                               $0.confirmRead(Set(read))
+                           }
+                           chatRooms.setUnread(chatRooms.unreadCount(for: id) - read.count, for: id)
                        },
                        sendFiles: { files in files.map { sendFile(name: $0.name, size: $0.size, in: id) } },
                        download: { message in
@@ -110,7 +114,7 @@ struct DemoHomePreview: View {
             let reply = FileAttachment(fileID: replyID, name: "voice_reply.m4a", size: 96_000, state: .offered,
                                        voice: FileAttachment.Voice(duration: 7))
             chatRooms.updateConversation(id) {
-                $0.apply([.stored(itemID: replyID, isOutgoing: false, text: "", date: .now, file: reply)])
+                $0.apply([.stored(itemID: replyID, isOutgoing: false, text: "", date: .now, file: reply, isUnread: true)])
             }
         }
         return message.id
@@ -159,7 +163,7 @@ struct DemoHomePreview: View {
                                        media: FileAttachment.Media(kind: .photo, preview: DemoMessages.photoPreview(),
                                                                    aspectRatio: 4.0 / 3))
             chatRooms.updateConversation(id) {
-                $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "", date: .now, file: reply)])
+                $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "", date: .now, file: reply, isUnread: true)])
             }
             chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
         }
@@ -185,7 +189,7 @@ struct DemoHomePreview: View {
             chatRooms.updateConversation(id) {
                 $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "", date: .now,
                                   file: FileAttachment(fileID: itemID + 1, name: "Reply to \(name)", size: size / 2 + 1,
-                                                       state: .offered))])
+                                                       state: .offered), isUnread: true)])
             }
             chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
         }
@@ -208,7 +212,7 @@ struct DemoHomePreview: View {
             }
             try? await Task.sleep(for: .seconds(1.5))
             chatRooms.updateConversation(id) {
-                $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "You said: \(text)", date: .now)])
+                $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "You said: \(text)", date: .now, isUnread: true)])
             }
             chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
         }

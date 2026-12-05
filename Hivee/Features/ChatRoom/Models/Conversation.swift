@@ -89,14 +89,11 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     let text: String
     let date: Date
     var isFailed: Bool
-    /// Arrived from the other person while the room was following live updates, rather than with
-    /// a history load. Only such messages pop into view; the flag matters only when one first
-    /// appears, so later updates and reloads may clear it.
-    var arrivedLive = false
     /// Set for a file message; its text is not shown.
     var file: FileAttachment?
-    /// From the other person and not yet read on this device, as the engine has it: the room opens
-    /// at the first such message, and each counts as read once it is seen.
+    /// From the other person and not yet read on this device. Such a message is never simply
+    /// there: it waits until it comes into view, pops in, and counts as read then. The room opens
+    /// at the first one.
     var isUnread = false
 
     /// A message just written here, before the engine has stored it.
@@ -128,7 +125,11 @@ struct Conversation: Equatable, Sendable {
     /// in the background (read then by the notification extension) and arrive as if live.
     private(set) var newMessageCount = 0
     /// Whether history has loaded once; the first load is what the room opens with, never new.
-    private var hasLoaded = false
+    private(set) var hasLoaded = false
+    /// Messages seen here that the engine has not marked read yet, as far as is known. They stay
+    /// read here whatever a reload or an update says, no longer count as unread, and are sent to
+    /// the engine again until it has them.
+    private(set) var unconfirmedReads: Set<Int64> = []
     /// Messages deleted here while still being sent. When the engine stores one, it is deleted
     /// there too instead of coming back.
     private var cancelledSends: Set<String> = []
@@ -151,20 +152,21 @@ struct Conversation: Equatable, Sendable {
         let shownNewest = messages.filter { $0.itemID != nil }.map(\.date).max() ?? .distantPast
         let catchesUp = hasLoaded
         hasLoaded = true
+        // Read here, still unread in this history: the engine has yet to be told, or to act on it.
+        var stillUnconfirmed: Set<Int64> = []
         let stored = history.map { message in
             if let known = message.itemID.flatMap({ existing[$0] }) {
                 var reloaded = message.withID(known.id)
-                reloaded.arrivedLive = known.arrivedLive
                 // Seen here stays read: a history asked for before the read reached the engine
                 // would otherwise make it unread again, with the "New" pill on the next visit.
-                if !known.isUnread { reloaded.isUnread = false }
+                if !known.isUnread, reloaded.isUnread {
+                    reloaded.isUnread = false
+                    if let itemID = reloaded.itemID { stillUnconfirmed.insert(itemID) }
+                }
                 return reloaded
             }
-            guard catchesUp, !message.isOutgoing, message.isUnread, message.date > shownNewest else { return message }
-            var arrived = message
-            arrived.arrivedLive = true
-            newMessageCount += 1
-            return arrived
+            if catchesUp, !message.isOutgoing, message.isUnread, message.date > shownNewest { newMessageCount += 1 }
+            return message
         }
         let storedIDs = Set(history.compactMap(\.itemID))
         let newest = history.last?.date ?? .distantPast
@@ -172,33 +174,52 @@ struct Conversation: Equatable, Sendable {
             guard let itemID = message.itemID else { return true }
             return !storedIDs.contains(itemID) && !deleted.contains(itemID) && message.date > newest
         }
+        // A read the history has no word on yet (its message arrived while it loaded) is kept too;
+        // any other is confirmed, or its message is gone.
+        let kept = Set(messages.compactMap(\.itemID)).subtracting(storedIDs)
+        unconfirmedReads = stillUnconfirmed.union(unconfirmedReads.intersection(kept))
     }
 
     /// Messages deleted elsewhere leave the conversation.
     mutating func removeDeleted(_ itemIDs: Set<Int64>) {
         messages.removeAll { $0.itemID.map(itemIDs.contains) == true }
+        unconfirmedReads.subtract(itemIDs)
     }
 
     /// New messages are added at the end; known ones take the new state in place.
     mutating func apply(_ updates: [ChatMessage]) {
         for update in updates where !isBeingDeleted(update) {
             if let index = messages.firstIndex(where: { $0.itemID != nil && $0.itemID == update.itemID }) {
-                messages[index] = update.withID(messages[index].id)
+                var updated = update.withID(messages[index].id)
+                // Seen here stays read: an update made before the read reached the engine (a
+                // download's progress, say) still says unread.
+                if !messages[index].isUnread { updated.isUnread = false }
+                messages[index] = updated
             } else {
-                var message = update
-                message.arrivedLive = !update.isOutgoing
-                messages.append(message)
+                messages.append(update)
                 newMessageCount += 1
             }
         }
     }
 
-    /// Messages seen here count as read, so a later visit doesn't treat them as new before the
-    /// engine's copy is loaded again.
-    mutating func markRead(_ itemIDs: Set<Int64>) {
+    /// Messages seen here count as read at once, whatever the engine says until it has been told.
+    /// Returns the ones that were still unread: those are what the engine needs telling about and
+    /// what comes off the room's unread count, however often a message is reported as seen.
+    @discardableResult
+    mutating func markRead(_ itemIDs: Set<Int64>) -> [Int64] {
+        var read: [Int64] = []
         for index in messages.indices where messages[index].isUnread {
-            if let itemID = messages[index].itemID, itemIDs.contains(itemID) { messages[index].isUnread = false }
+            guard let itemID = messages[index].itemID, itemIDs.contains(itemID) else { continue }
+            messages[index].isUnread = false
+            read.append(itemID)
         }
+        unconfirmedReads.formUnion(read)
+        return read
+    }
+
+    /// The engine has marked these read.
+    mutating func confirmRead(_ itemIDs: Set<Int64>) {
+        unconfirmedReads.subtract(itemIDs)
     }
 
     /// A message just written here.
@@ -246,7 +267,10 @@ struct Conversation: Equatable, Sendable {
     mutating func remove(_ id: String) -> (message: ChatMessage, index: Int)? {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return nil }
         let message = messages.remove(at: index)
-        if let itemID = message.itemID { deletingItemIDs.insert(itemID) }
+        if let itemID = message.itemID {
+            deletingItemIDs.insert(itemID)
+            unconfirmedReads.remove(itemID)
+        }
         if message.itemID == nil, !message.isFailed { cancelledSends.insert(message.id) }
         return (message, index)
     }
@@ -267,6 +291,7 @@ struct Conversation: Equatable, Sendable {
     mutating func removeAll() -> [ChatMessage] {
         let removed = messages
         messages = []
+        unconfirmedReads = []
         deletingItemIDs.formUnion(removed.compactMap(\.itemID))
         cancelledSends.formUnion(removed.filter { $0.itemID == nil && !$0.isFailed }.map(\.id))
         return removed

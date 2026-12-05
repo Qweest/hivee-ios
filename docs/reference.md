@@ -174,10 +174,13 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Gap, same sender after a longer pause | 6 |
 | Gap next to a photo, video, file, stack or emoji-only message (same sender, any pause) | 10 |
 | Gap, other sender or a pill | 12 |
+| Date pill | above every message whose calendar day (by its time, in the phone's time zone) differs from that of the message above it, and above the first message; messages keep the order they arrived in and are not sorted by time, so a day shows again when a later message carries an earlier day |
 | Pop-in (the other person's new message, a retried message's copy) | from 0.4 scale at the bottom corner on the sender's side, one bubble-width out |
 | Removal (deleted or retried message) | slides to its own side while shrinking to 0.4, after the menu's 0.35 s close |
 | Clearing a room | the bubbles on screen do the removal together, each 0.03 s after the one below it; the spring is 0.4 s with no bounce |
-| Auto-scroll for an arriving message | when within 80 of the end |
+| Auto-scroll for an arriving message | when within 80 of the end: to the end, but no further than brings the first row still waiting to be seen (or a date pill right above it) to the top inset. That row is the first of those just arrived, or one that arrived earlier and still waits on screen or below it because Hivee was not active; a waiting row above the screen doesn't count |
+| A conversation waiting for its messages (first load, or a reload after the engine was suspended) | hidden until it is placed, for at most 1 s from when it was first hidden, after which it is placed with the messages it has; fades in over 0.2 s if the room is already in a window, otherwise simply there |
+| A message counts as seen | once its row overlaps the visible area: its top above the bar's bottom edge and its bottom below the top inset, while Hivee is active; every row holding an unread message from the other person waits for that, whatever brought the message in |
 | First unread message on opening | placed 100 above the composer |
 | Messages loaded per room | the latest 200 |
 | Picked together | same sender, same kind (photos and videos, or files), back to back, sent at most 1 s after the first item; voice and text never |
@@ -188,8 +191,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Spreading out and folding back | the same items move between the pile and the strip on the shared spring; one value from 0 (piled) to 1 (spread out) drives both where each item is and how far it is turned and shifted (its pile turn and shift times 1 − that value), so an interrupted spread or fold turns back from wherever it is; the strip's size never changes; folding scrolls the strip back to its first item on the shared spring |
 | An item joining or leaving a stack | grows from or shrinks to 0.6 while fading, on the shared spring; the others slide to their places on it; a deleted item starts 0.6 s after its menu's Delete, once the menu has closed, and is deleted when it has faded; a row changing height as a stack gains or loses items moves on the list's own animation |
 | Quick Look's list | the room's openable files (not voice messages) oldest first, each stack's items in its strip's left-to-right order: the other person's as picked, the user's own reversed |
-| Holding back items that arrive live | shown 0.3 s after the last one arrives, at most 1 s after the first; the timer runs in the main run loop's common modes, so it also fires while scrolling |
-| An item joining a stack already shown | read once the stack's row overlaps the visible area: its top above the bar's bottom edge and its bottom below the top inset; a stack seen as a whole marks read, and takes off the room's count, only its items still unread (`rcvNew`), not ones read before |
+| An item joining a stack already shown | read once the stack's row overlaps the visible area, like any message; a stack seen as a whole marks read, and takes off the room's count, only its items still unread here, not ones read before, however often it is reported as seen |
 
 ## Composer
 
@@ -278,7 +280,7 @@ The engine link is UTF-8 bytes in URL-safe base64 (`-` and `_`), with the `=` pa
 | Send a voice message | `/_send @<contactId> json [{"fileSource":{"filePath":"<UUID>/voice_<yyyyMMdd_HHmmss>.m4a"},"msgContent":{"type":"voice","text":"","duration":<whole seconds>},"mentions":{}}]` | `newChatItems`; a received voice message is `msgContent.type` `"voice"` with `duration` and its file; one without `duration` is not shown |
 | Download a file | `/freceive <fileId> approved_relays=on encrypt=off` | `rcvFileAccepted` with the item |
 | History | `/_get chat @<contactId> count=200` | `apiChat`: `chat.chatItems` |
-| Mark read | `/_read chat items @<contactId> <id>,<id>` | `itemsReadForChat` |
+| Mark read | `/_read chat items @<contactId> <id>,<id>`, listing every message of the room seen here that the engine has not confirmed; sent when a message is seen and after each history load | `itemsReadForChat` confirms them; anything else leaves them to be sent again |
 | Delete message here | `/_delete item @<contactId> <id>,<id> internal` | `chatItemsDeleted` |
 | Clear room here | `/_clear chat @<contactId>`: deletes every item and its files on this device, keeping the contact | `chatCleared` |
 | Delete unused invite | `/_delete :<connectionId>` | `contactConnectionDeleted` |
@@ -370,7 +372,8 @@ What the engine does that the commands above don't show, and how Hivee works wit
 - Only `sndError` (and the deprecated `sndErrorAuth`) mean a send failed. The engine retries `sndWarning` itself.
 - The unread count includes every received item still `rcvNew`, not only the messages a room shows: decryption errors, deleted and unsupported items too. Each such hidden item is marked read when an event or a history load brings it, or its room's badge would stay at 1 for good.
 - The engine marks a deleted item rather than removing it, and keeps counting it as unread. A deletion therefore marks the item read, and history loads drop items the engine still lists as deleted.
-- The engine never makes a read item unread again, so a message read on either side stays read, even if a history fetched before the read still lists it `rcvNew`.
+- The engine never makes a read item unread again, so a message read on either side stays read, even if a history or an event (each `rcvFile…` event carries the whole item) made before the read still lists it `rcvNew`. A message read here that a later history still lists `rcvNew` is sent to the engine again, and is left out of the room's count until the engine confirms it.
+- A received message arrives as its own `newChatItems` event with one item, even when it shared a relay message with others. The items of one pick therefore arrive one by one, not together, and each shows as it arrives.
 - A message deleted while it is still sending has no item id yet. Once the engine stores it, it is deleted on this device.
 - Overlapping history requests for one room can return out of order. Each room has at most one load running, and a request made meanwhile runs once more after it.
 - Clearing is one `/_clear chat` call. A message that arrives during the call may be deleted by the engine while still on screen, so the history and the unread counts are read again afterwards.

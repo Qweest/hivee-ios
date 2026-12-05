@@ -20,6 +20,27 @@ struct MessageDay: Hashable, Sendable {
 
     static let pillPrefix = "system-day-"
 
+    /// Names the day pills of a conversation, asked about its messages top to bottom. Messages stay
+    /// in the order they arrived, so a day can come back after a later one (a message that arrives
+    /// late, stamped earlier than the one above it): it gets a pill again, with an id of its own,
+    /// since two rows of a list can't share one.
+    struct Pills {
+        private var last: MessageDay?
+        private var shown: [MessageDay: Int] = [:]
+
+        /// The row id of the pill above a message written at `date`, or nil when the message above
+        /// it is from the same day. A day's first pill is named after the day alone; each time the
+        /// day comes back its pill is numbered, so earlier pills keep their ids as messages are added.
+        mutating func pill(above date: Date, calendar: Calendar = .autoupdatingCurrent) -> String? {
+            let day = MessageDay(date, calendar: calendar)
+            guard day != last else { return nil }
+            last = day
+            let count = shown[day, default: 0] + 1
+            shown[day] = count
+            return count == 1 ? day.pillID : "\(day.pillID)#\(count)"
+        }
+    }
+
     /// The pill's text for a day containing `date`, as seen at `now`.
     static func label(for date: Date, now: Date = .now, calendar: Calendar = .autoupdatingCurrent,
                       locale: Locale = .autoupdatingCurrent) -> String {

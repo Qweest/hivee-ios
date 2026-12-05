@@ -45,4 +45,32 @@ final class MessageDayTests: XCTestCase {
         XCTAssertNotEqual(late.pillID, early.pillID)
         XCTAssertEqual(early.pillID, MessageDay(date(2026, 11, 15, 22), calendar: calendar).pillID)
     }
+
+    private func pills(_ dates: [Date]) -> [String?] {
+        var pills = MessageDay.Pills()
+        return dates.map { pills.pill(above: $0, calendar: calendar) }
+    }
+
+    func testOnePillAboveTheFirstMessageOfEachDay() {
+        let first = MessageDay(date(2026, 11, 14), calendar: calendar).pillID
+        let second = MessageDay(date(2026, 11, 15), calendar: calendar).pillID
+        XCTAssertEqual(pills([date(2026, 11, 14, 9), date(2026, 11, 14, 23), date(2026, 11, 15, 0), date(2026, 11, 15, 8)]),
+                       [first, nil, second, nil])
+    }
+
+    func testADayThatComesBackGetsAPillOfItsOwn() {
+        // Sent just after midnight, then a message from before midnight arrives late.
+        let ids = pills([date(2026, 11, 14, 22), date(2026, 11, 15, 0), date(2026, 11, 14, 23), date(2026, 11, 14, 23),
+                         date(2026, 11, 15, 1), date(2026, 11, 14, 23)])
+        let yesterday = MessageDay(date(2026, 11, 14), calendar: calendar).pillID
+        let today = MessageDay(date(2026, 11, 15), calendar: calendar).pillID
+        XCTAssertEqual(ids, [yesterday, today, "\(yesterday)#2", nil, "\(today)#2", "\(yesterday)#3"])
+        XCTAssertEqual(Set(ids.compactMap { $0 }).count, 5)
+        XCTAssertTrue(ids.compactMap { $0 }.allSatisfy { $0.hasPrefix(MessageDay.pillPrefix) })
+    }
+
+    func testEarlierPillsKeepTheirIDsAsMessagesAreAdded() {
+        let dates = [date(2026, 11, 14, 22), date(2026, 11, 15, 0), date(2026, 11, 14, 23)]
+        XCTAssertEqual(Array(pills(dates + [date(2026, 11, 15, 2), date(2026, 11, 16, 2)]).prefix(3)), pills(dates))
+    }
 }
