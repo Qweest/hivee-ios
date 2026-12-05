@@ -476,8 +476,12 @@ struct MessageRow: View {
         // The measured frame includes the offset already applied; take it out, or each
         // correction would move what is measured next and never settle.
         let whole = frame.offsetBy(dx: -(launch?.offset.width ?? 0), dy: -(launch?.offset.height ?? 0))
-        // Big emoji, like a file, have no bubble to start in the field's shape, and can't line up
-        // with its smaller text: they grow out of it instead.
+        // Big emoji sent from the field start as the emoji typed there, at the field's text size.
+        if MessageContent.isEmojiOnly(message), let alignedInsets {
+            placeEmoji(whole, from: source, insets: alignedInsets, isFirst: isFirst)
+            return
+        }
+        // A file has no bubble to start in the control's shape: it grows out of it instead.
         if look.outlineSize != nil || MessageContent.isEmojiOnly(message) {
             placeWithoutBubble(whole, from: source, isFirst: launch == nil)
             return
@@ -497,6 +501,21 @@ struct MessageRow: View {
                           } ?? .zero,
                           fadesIn: contents == .fadeIn,
                           clips: alignedInsets == nil)
+        settle(next, isFirst: isFirst)
+    }
+
+    /// Big emoji start exactly where the same emoji sat in the field, shrunk to its text size, and
+    /// grow to their own size on the way up, the way a text message's words travel from the field
+    /// with it. Nothing fades and no shape is drawn: they are the message.
+    private func placeEmoji(_ frame: CGRect, from source: LaunchSource, insets: EdgeInsets, isFirst: Bool) {
+        // One line of the field's text over one line of the emoji, which is how much smaller they
+        // are there, at any text size.
+        let fieldLine = UIFont.preferredFont(forTextStyle: .body).lineHeight
+        let scale = min(fieldLine / max(frame.height, 1), 1)
+        let next = Launch(offset: CGSize(width: source.frame.minX + insets.leading - frame.minX,
+                                         height: source.frame.minY + insets.top - frame.minY),
+                          grow: .zero, cornerRadius: look.cornerRadius, textShift: .zero,
+                          fadesIn: false, clips: false, scale: scale, anchor: .topLeading)
         settle(next, isFirst: isFirst)
     }
 
