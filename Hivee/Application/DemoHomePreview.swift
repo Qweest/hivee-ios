@@ -212,7 +212,13 @@ struct DemoHomePreview: View {
             }
             try? await Task.sleep(for: .seconds(1.5))
             chatRooms.updateConversation(id) {
-                $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "You said: \(text)", date: .now, isUnread: true)])
+                // A reply to a web link comes with a made-up preview of it, as a link message would.
+                let preview = MessageLinks.previewTarget(text: text, address: "").map {
+                    LinkPreview(address: $0.absoluteString, title: "A made-up page about \(MessageLinks.siteName(of: $0))",
+                                image: DemoMessages.photoPreview(width: 240, height: 126), aspectRatio: 240.0 / 126)
+                }
+                $0.apply([.stored(itemID: itemID + 1, isOutgoing: false, text: "You said: \(text)", date: .now,
+                                  linkPreview: preview, isUnread: true)])
             }
             chatRooms.setUnread(chatRooms.unreadCount(for: id) + 1, for: id)
         }

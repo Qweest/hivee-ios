@@ -40,6 +40,17 @@ nonisolated struct EngineMedia: Equatable, Sendable {
     var duration: Int? = nil
 }
 
+/// What a link message says about its link, put there by the sender's app: the receiving side
+/// never asks the site. None of it is checked, so it can describe another page than the link's.
+nonisolated struct EngineLinkPreview: Equatable, Sendable {
+    /// The address the preview claims to be of.
+    let uri: String
+    let title: String
+    let description: String
+    /// A small picture's bytes (JPEG or PNG), decoded from the message's data URI, if it has one.
+    let image: Data?
+}
+
 /// A text, file or media message as far as rooms need it.
 /// A message deleted elsewhere: by the other person, or by this profile on another device.
 nonisolated struct EngineDeletion: Equatable, Sendable {
@@ -64,6 +75,8 @@ nonisolated struct EngineMessage: Equatable, Sendable {
     var media: EngineMedia?
     /// A voice message's length in whole seconds, along with its audio file.
     var voiceDuration: Int?
+    /// Set for a link message, whose text is shown with it.
+    var linkPreview: EngineLinkPreview?
     /// Received and not yet read on this device: what the engine counts as unread.
     var isUnread = false
 }
@@ -309,8 +322,13 @@ nonisolated enum MessageWire {
         let file: EngineFile?
         var media: EngineMedia?
         var voiceDuration: Int?
+        var linkPreview: EngineLinkPreview?
         switch type {
         case "text": file = nil
+        case "link":
+            // A text message with a preview; one whose preview can't be read is still its text.
+            file = nil
+            linkPreview = Self.linkPreview(body["preview"])
         case "file":
             guard let parsed = Self.file(item["file"]) else { return nil }
             file = parsed
@@ -333,7 +351,15 @@ nonisolated enum MessageWire {
         return EngineMessage(itemID: id, contactID: contactID, isOutgoing: content.tag == "sndMsgContent",
                              text: text, date: date,
                              isFailed: ["sndError", "sndErrorAuth"].contains(status ?? "") || file?.status == .uploadFailed,
-                             file: file, media: media, voiceDuration: voiceDuration, isUnread: status == "rcvNew")
+                             file: file, media: media, voiceDuration: voiceDuration, linkPreview: linkPreview,
+                             isUnread: status == "rcvNew")
+    }
+
+    private static func linkPreview(_ value: Any?) -> EngineLinkPreview? {
+        guard let preview = value as? Object, let uri = preview["uri"] as? String else { return nil }
+        return EngineLinkPreview(uri: uri, title: preview["title"] as? String ?? "",
+                                 description: preview["description"] as? String ?? "",
+                                 image: Self.preview(preview["image"]))
     }
 
     /// The image bytes of a data URI such as `data:image/jpg;base64,…`.

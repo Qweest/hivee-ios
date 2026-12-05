@@ -198,7 +198,20 @@ struct MessageContent: View {
         } else if Self.isEmojiOnly(message) {
             Text(message.text)
                 .font(.system(size: emojiSize))
-        } else if let linked = Self.linkedText(message.text) {
+        } else if let preview = message.linkPreview, let target = Self.previewTarget(of: message) {
+            // The card sets the bubble's width, and the text wraps to it.
+            VStack(alignment: .leading, spacing: LinkPreviewCard.Metrics.gap) {
+                text
+                LinkPreviewCard(preview: preview, target: target, isOutgoing: message.isOutgoing)
+            }
+            .frame(maxWidth: LinkPreviewCard.Metrics.maxWidth, alignment: .leading)
+        } else {
+            text
+        }
+    }
+
+    @ViewBuilder private var text: some View {
+        if let linked = Self.linkedText(message.text) {
             Text(linked)
                 // Links keep the text's color, and are told apart by their underline: the system's
                 // blue can't be read on the user's own bubbles.
@@ -206,6 +219,12 @@ struct MessageContent: View {
         } else {
             Text(message.text)
         }
+    }
+
+    /// The page a text message's preview card opens, if it has a preview that can be shown.
+    static func previewTarget(of message: ChatMessage) -> URL? {
+        guard message.file == nil, !isEmojiOnly(message), let preview = message.linkPreview else { return nil }
+        return MessageLinks.previewTarget(text: message.text, address: preview.address)
     }
 
     /// The links of a text message, which can be tapped; none for any other kind of message.

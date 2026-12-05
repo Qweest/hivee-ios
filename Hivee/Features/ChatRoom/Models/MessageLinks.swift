@@ -20,6 +20,27 @@ enum MessageLinks {
     /// detector finds (files, phone numbers, other apps' schemes) stays plain text.
     static let schemes: Set<String> = ["http", "https", "mailto", "hivee"]
 
+    /// The page a message's preview card opens and names: the first web link written in the text,
+    /// so the card can't lead anywhere the text doesn't; the preview's own address only when the
+    /// text has no web link. Nil when neither is a web address, and then no card is shown.
+    static func previewTarget(text: String, address: String) -> URL? {
+        if let written = links(in: text).first(where: { isWeb($0.url) }) { return written.url }
+        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
+              isWeb(url), url.host != nil else { return nil }
+        return url
+    }
+
+    /// The site's name as a card shows it: the address's host, without a leading `www.`.
+    static func siteName(of url: URL) -> String {
+        let host = url.host(percentEncoded: false) ?? url.absoluteString
+        return host.lowercased().hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    private static func isWeb(_ url: URL) -> Bool {
+        let scheme = url.scheme?.lowercased()
+        return scheme == "http" || scheme == "https"
+    }
+
     private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
     /// The links in the text, in the order written. The system's detector finds them, so an

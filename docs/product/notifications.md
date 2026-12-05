@@ -25,7 +25,7 @@ Notifications are turned off and on in the system Settings, under Hivee. Each ti
 A push arrives only for a new message: text, photo, video, file or voice message. Delivery receipts, edits and the other person leaving never send one. The push itself carries nothing readable, so a small part of Hivee wakes up on the phone, fetches the message from the relay, decrypts it and builds the notification:
 
 - **Title:** the room's emoji and name, as on Home, such as “🎰 Emerald Mainframe”.
-- **Text:** the message. A photo, video or voice message without text reads “Photo”, “Video” or “Voice message”, and a file shows its name. When several messages come in one push, or older messages from the room were still waiting on the relay ahead of it, the newest few show on separate lines.
+- **Text:** the message; one that came with a link preview shows its text only. A photo, video or voice message without text reads “Photo”, “Video” or “Voice message”, and a file shows its name. When several messages come in one push, or older messages from the room were still waiting on the relay ahead of it, the newest few show on separate lines.
 - **Sound** and lighting up the screen, as the system settings allow.
 - Notifications from the same room are grouped together.
 

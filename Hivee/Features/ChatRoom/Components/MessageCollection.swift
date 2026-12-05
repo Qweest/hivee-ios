@@ -333,6 +333,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         let items = rows[message.id] ?? [message]
         // A stack is as tall spread out as folded (`StackLayout`), so it is measured folded.
         let key = "\(message.id)|\(message.text.hashValue)|\(message.file?.name.hashValue ?? 0)|\(spacing(before: index))"
+            + "|\(message.linkPreview.map { "\($0.title.hashValue)x\($0.aspectRatio)x\($0.image != nil)" } ?? "")"
             + "|\(items.map(\.id).joined(separator: ","))"
         if let cached = heights[key] { return cached }
         sizer.rootView = AnyView(MessageRow(message: message).group(items, isFannedOut: false)

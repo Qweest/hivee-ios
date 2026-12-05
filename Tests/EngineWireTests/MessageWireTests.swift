@@ -219,6 +219,32 @@ final class MessageWireTests: XCTestCase {
             + photo(MessageWire.previewPrefix + preview.base64EncodedString()) + "]}}")), [])
     }
 
+    func testLinkMessages() throws {
+        let image = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+        func link(_ preview: String) -> String {
+            #"{"meta":{"itemId":1,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
+                + #""content":{"rcvMsgContent":{"msgContent":{"type":"link","text":"See https:\/\/example.com\/a"\#(preview)}}}}"#
+        }
+        func history(_ preview: String) throws -> [EngineMessage] {
+            try MessageWire.history(reply("apiChat", #"{"chat":{"chatItems":["# + link(preview) + "]}}"))
+        }
+        // The text is the message; the preview comes along, its picture decoded from the data URI.
+        let full = try history(#","preview":{"uri":"https:\/\/example.com\/a","title":"A page","description":"About it","image":""#
+            + MessageWire.previewPrefix + image.base64EncodedString() + #""}"#)
+        XCTAssertEqual(full.first?.text, "See https://example.com/a")
+        XCTAssertNil(full.first?.file)
+        XCTAssertEqual(full.first?.linkPreview,
+                       EngineLinkPreview(uri: "https://example.com/a", title: "A page", description: "About it", image: image))
+        // A preview without a readable picture keeps its words.
+        let plain = try history(#","preview":{"uri":"https:\/\/example.com\/a","title":"A page","description":"","image":""}"#)
+        XCTAssertEqual(plain.first?.linkPreview, EngineLinkPreview(uri: "https://example.com/a", title: "A page", description: "", image: nil))
+        // A link message whose preview can't be read is still shown, as its text.
+        let bare = try history("")
+        XCTAssertEqual(bare.map(\.text), ["See https://example.com/a"])
+        XCTAssertNil(bare.first?.linkPreview)
+        XCTAssertEqual(MessageWire.hiddenUnread(inHistory: reply("apiChat", #"{"chat":{"chatItems":["# + link("") + "]}}")), [])
+    }
+
     func testVideoMessages() throws {
         let preview = Data([0xFF, 0xD8, 0xFF, 0xE0, 4, 5, 6])
         XCTAssertEqual(try MessageWire.sendVideosCommand(contactID: 9, videos: [(path: "F/VID.mp4", preview: preview, duration: 42)]),

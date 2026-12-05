@@ -432,8 +432,13 @@ struct MessageRow: View {
             .accessibilityAction(.default, activate)
             // The message is read as one element, so its links are offered as actions.
             .accessibilityActions {
-                ForEach(MessageContent.links(in: message), id: \.range) { link in
+                let links = MessageContent.links(in: message)
+                ForEach(links, id: \.range) { link in
                     Button("Open \(link.spokenName(in: message.text))") { openURL(link.url) }
+                }
+                // A preview whose page isn't a link in the text is opened by its card alone.
+                if let target = MessageContent.previewTarget(of: message), !links.contains(where: { $0.url == target }) {
+                    Button("Open \(MessageLinks.siteName(of: target))") { openURL(target) }
                 }
             }
             .unavailableAlert(isPresented: $isExplainingUnavailable, noun: message.file?.noun ?? "file")
@@ -460,7 +465,11 @@ struct MessageRow: View {
     }
 
     private var spokenContent: String {
-        guard let file = message.file else { return message.text }
+        guard let file = message.file else {
+            guard let preview = message.linkPreview, !preview.title.isEmpty,
+                  MessageContent.previewTarget(of: message) != nil else { return message.text }
+            return "\(message.text), link preview, \(preview.title)"
+        }
         if let voice = file.voice { return "Voice message, \(MessagePills.length(voice.duration))" }
         if let media = file.media {
             guard media.kind == .video else { return "Photo" }
@@ -673,6 +682,15 @@ struct MessageBubbleGallery: View {
                 MessageRow(message: .stored(itemID: 14, isOutgoing: false, text: "👨‍👩‍👧", date: previewDate))
                 MessageRow(message: .stored(itemID: 15, isOutgoing: false, text: "🍋🌿🪐🦊", date: previewDate))
                 MessageRow(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
+                // Link previews: a card under the text, with and without a picture.
+                MessageRow(message: .stored(itemID: 18, isOutgoing: false, text: "Look at this place: https://tables.example.com/terrace", date: previewDate,
+                                            linkPreview: LinkPreview(address: "https://tables.example.com/terrace", title: "The Terrace — dinner by the lake",
+                                                                     image: DemoMessages.photoPreview(width: 240, height: 126), aspectRatio: 240.0 / 126)))
+                MessageRow(message: .stored(itemID: 19, isOutgoing: true, text: "example.com/menu", date: previewDate,
+                                            linkPreview: LinkPreview(address: "https://example.com/menu", title: "Menu")))
+                MessageRow(message: .stored(itemID: 20, isOutgoing: true, text: "Or this one, it has the longest name of any restaurant I have ever seen https://www.example.org/a", date: previewDate,
+                                            linkPreview: LinkPreview(address: "https://www.example.org/a", title: "The Old Harbour Smokehouse, Oyster Bar and Seasonal Kitchen at the End of the Pier, Open Every Day",
+                                                                     image: DemoMessages.photoPreview(width: 120, height: 120), aspectRatio: 1)))
                 // Links: underlined in the text's own color, on either side.
                 MessageRow(message: .stored(itemID: 16, isOutgoing: false, text: "The menu is on example.com/menu, or write to hello@example.com", date: previewDate))
                 MessageRow(message: .stored(itemID: 17, isOutgoing: true, text: "Booked: https://tables.example.com/booking/8f2c41d7?guests=2&time=20:00. See you there!", date: previewDate))

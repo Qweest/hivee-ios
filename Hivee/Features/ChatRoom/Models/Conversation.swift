@@ -79,6 +79,18 @@ struct FileAttachment: Equatable, Sendable {
     var canOpen: Bool { state == .ready && url != nil }
 }
 
+/// What a message says about a link in it, as its sender's app described the page: shown as a card
+/// under the text. It came with the message; nothing is asked of the site.
+struct LinkPreview: Equatable, Sendable {
+    /// The address the sender's app says this describes, used only when the text has no link.
+    let address: String
+    let title: String
+    /// A small picture of the page, if the message has one.
+    var image: Data? = nil
+    /// The picture's width over height, so the card has its final size from the start.
+    var aspectRatio: Double = 1
+}
+
 /// A message as the room shows it.
 struct ChatMessage: Identifiable, Equatable, Sendable {
     /// Stable for the message's life on screen, including after a sent message is stored.
@@ -91,6 +103,8 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var isFailed: Bool
     /// Set for a file message; its text is not shown.
     var file: FileAttachment?
+    /// Set for a text message that came with a preview of its link.
+    var linkPreview: LinkPreview?
     /// From the other person and not yet read on this device. Such a message is never simply
     /// there: it waits until it comes into view, pops in, and counts as read then. The room opens
     /// at the first one.
@@ -109,9 +123,9 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
 
     /// A message the engine has stored.
     static func stored(itemID: Int64, isOutgoing: Bool, text: String, date: Date, isFailed: Bool = false,
-                       file: FileAttachment? = nil, isUnread: Bool = false) -> ChatMessage {
+                       file: FileAttachment? = nil, linkPreview: LinkPreview? = nil, isUnread: Bool = false) -> ChatMessage {
         ChatMessage(id: "item-\(itemID)", itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed,
-                    file: file, isUnread: isUnread)
+                    file: file, linkPreview: linkPreview, isUnread: isUnread)
     }
 }
 

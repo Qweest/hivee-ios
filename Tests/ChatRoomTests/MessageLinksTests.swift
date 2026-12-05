@@ -46,4 +46,24 @@ final class MessageLinksTests: XCTestCase {
         let links = MessageLinks.links(in: text)
         XCTAssertEqual(links.map { $0.spokenName(in: text) }, ["www.example.com", "a@b.co"])
     }
+
+    func testPreviewOpensTheLinkWrittenInTheText() {
+        // Whatever the preview claims, the card leads where the text does.
+        XCTAssertEqual(MessageLinks.previewTarget(text: "See example.com/menu", address: "https://bank.example/login")?.absoluteString,
+                       "https://example.com/menu")
+        XCTAssertEqual(MessageLinks.previewTarget(text: "a@b.co then https://b.example", address: "")?.absoluteString,
+                       "https://b.example")
+    }
+
+    func testPreviewFallsBackToItsOwnWebAddress() {
+        XCTAssertEqual(MessageLinks.previewTarget(text: "Look", address: " https://example.com/a ")?.absoluteString, "https://example.com/a")
+        XCTAssertNil(MessageLinks.previewTarget(text: "Look", address: "javascript:alert(1)"))
+        XCTAssertNil(MessageLinks.previewTarget(text: "Look", address: "hivee://invite?link=abc"))
+        XCTAssertNil(MessageLinks.previewTarget(text: "Look", address: ""))
+    }
+
+    func testSiteNameDropsLeadingWWW() {
+        XCTAssertEqual(MessageLinks.siteName(of: URL(string: "https://www.Example.com/a?b")!), "Example.com")
+        XCTAssertEqual(MessageLinks.siteName(of: URL(string: "https://tables.example.com")!), "tables.example.com")
+    }
 }

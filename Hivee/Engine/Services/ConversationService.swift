@@ -691,6 +691,10 @@ final class ConversationService: ObservableObject {
         .stored(itemID: message.itemID, isOutgoing: message.isOutgoing, text: message.text,
                 date: message.date, isFailed: message.isFailed,
                 file: message.file.map { attachment($0, media: message.media, voiceDuration: message.voiceDuration) },
+                linkPreview: message.linkPreview.map {
+                    LinkPreview(address: $0.uri, title: $0.title, image: $0.image,
+                                aspectRatio: $0.image.map(aspectRatio(of:)) ?? 1)
+                },
                 isUnread: message.isUnread)
     }
 
