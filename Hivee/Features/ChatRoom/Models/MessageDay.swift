@@ -2,7 +2,7 @@ import Foundation
 
 /// The calendar day a message was written on, in the phone's time zone, and the room's time
 /// headers, as in Messages: one above each day's first message and above any message that comes
-/// an hour or more after the one before, naming the day ("Today", "Yesterday", the weekday within
+/// two hours or more after the one before, naming the day ("Today", "Yesterday", the weekday within
 /// the past week, or the short date) and the time, each in the phone's language and region.
 struct MessageDay: Hashable, Sendable {
     let year: Int
@@ -20,7 +20,7 @@ struct MessageDay: Hashable, Sendable {
     static let pillPrefix = "system-day-"
 
     /// How long a pause in the conversation gets a new header within the same day.
-    static let gap: TimeInterval = 60 * 60
+    static let gap: TimeInterval = 2 * 60 * 60
 
     /// Whether a message written at `date` gets a header, after one written at `previous`.
     static func startsHeader(at date: Date, after previous: Date?, calendar: Calendar = .autoupdatingCurrent) -> Bool {

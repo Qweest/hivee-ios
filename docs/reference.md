@@ -138,7 +138,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Pop-in stagger between messages | 0.04 |
 | Clearing a room, delay between bubbles leaving (bottom first) | 0.03 |
 | Clearing a room, time headers and “New” fading out | 0.25 |
-| Time header after a pause | 3600 s (one hour or more since the message before, the last item of a stack counting for it); a new calendar day always starts one |
+| Time header after a pause | 7200 s (two hours or more since the message before, the last item of a stack counting for it); a new calendar day always starts one |
 | Send animation, measuring the new row before take-off | 0.05 |
 | Send animation, scroll to the end | starts as the rise gets going: the measuring time plus the moment the sideways slide, soft start included, is 70% of the way across (0.05 + 0.121 s) after the message is added, for the first message of a send that leaves a control; cancelled if the user starts dragging the list before then, or replaced by any other scroll to the end; until then the list doesn't keep its end in view when the bar or safe area changes (it keeps its place against the bar), so the composer shrinking back to one line doesn't snap it to the end; at once with Reduce Motion |
 | Send animation, delay between messages sent together (files from one pick) | 0.04 (the pop-in stagger) |
@@ -176,7 +176,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Gap, same sender after a longer pause | 6 |
 | Gap next to a photo, video, file, stack or emoji-only message (same sender, any pause) | 10 |
 | Gap, other sender or a pill | 12 |
-| Where time headers go | above the first message, every message whose calendar day (by its time, in the phone's time zone) differs from that of the message above it, and every message written an hour or more after the one above it; messages keep the order they arrived in and are not sorted by time, so a day shows again when a later message carries an earlier day, while a late message from earlier the same day gets none |
+| Where time headers go | above the first message, every message whose calendar day (by its time, in the phone's time zone) differs from that of the message above it, and every message written two hours or more after the one above it; messages keep the order they arrived in and are not sorted by time, so a day shows again when a later message carries an earlier day, while a late message from earlier the same day gets none |
 | Pop-in (the other person's new message, a retried message's copy) | from 0.4 scale at the bottom corner on the sender's side, one bubble-width out |
 | Removal (deleted or retried message) | slides to its own side while shrinking to 0.4, after the menu's 0.35 s close |
 | Clearing a room | the bubbles on screen do the removal together, each 0.03 s after the one below it; the spring is 0.4 s with no bounce |

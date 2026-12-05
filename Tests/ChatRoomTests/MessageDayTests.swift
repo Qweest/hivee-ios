@@ -47,10 +47,10 @@ final class MessageDayTests: XCTestCase {
         XCTAssertEqual(usTime, "6:04\u{202F}PM")
     }
 
-    func testHeadersEachDayAndEachPauseOfAnHour() {
+    func testHeadersEachDayAndEachPauseOfTwoHours() {
         XCTAssertTrue(MessageDay.startsHeader(at: date(2026, 11, 15, 9), after: nil, calendar: calendar))
-        XCTAssertFalse(MessageDay.startsHeader(at: date(2026, 11, 15, 9, 59), after: date(2026, 11, 15, 9), calendar: calendar))
-        XCTAssertTrue(MessageDay.startsHeader(at: date(2026, 11, 15, 10), after: date(2026, 11, 15, 9), calendar: calendar))
+        XCTAssertFalse(MessageDay.startsHeader(at: date(2026, 11, 15, 10, 59), after: date(2026, 11, 15, 9), calendar: calendar))
+        XCTAssertTrue(MessageDay.startsHeader(at: date(2026, 11, 15, 11), after: date(2026, 11, 15, 9), calendar: calendar))
         // A new day always starts one, however short the pause.
         XCTAssertTrue(MessageDay.startsHeader(at: date(2026, 11, 15, 0, 1), after: date(2026, 11, 14, 23, 59), calendar: calendar))
     }
@@ -73,7 +73,7 @@ final class MessageDayTests: XCTestCase {
     }
 
     func testALateMessageFromEarlierTheSameDayGetsNoHeader() {
-        XCTAssertEqual(headers([date(2026, 11, 15, 9), date(2026, 11, 15, 10, 30), date(2026, 11, 15, 9, 10)]),
+        XCTAssertEqual(headers([date(2026, 11, 15, 9), date(2026, 11, 15, 11, 30), date(2026, 11, 15, 9, 10)]),
                        [true, true, false])
     }
 }
