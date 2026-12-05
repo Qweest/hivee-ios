@@ -36,6 +36,13 @@ enum MessageGroups {
         }
         return groups
     }
+
+    /// The messages in order, with each stack's items as its spread-out strip shows them from left
+    /// to right: the other person's in order, and the user's own reversed, since their strip runs
+    /// from the right-hand edge to the left.
+    static func leftToRight(_ messages: [ChatMessage]) -> [ChatMessage] {
+        group(messages).flatMap { $0.first?.isOutgoing == true ? Array($0.reversed()) : $0 }
+    }
 }
 
 /// Holds back photos, videos and files from the other person that arrive live, so the items of one

@@ -45,6 +45,12 @@ final class MessageGroupsTests: XCTestCase {
         XCTAssertEqual(ids(MessageGroups.group(list)), [[1, 2], [3]])
     }
 
+    func testLeftToRightReversesOnlyTheUsersOwnStacks() {
+        let list = [item(1, kind: "text"), item(2), item(3), item(4, outgoing: true, at: 5), item(5, outgoing: true, at: 5),
+                    item(6, outgoing: true, at: 5), item(7, at: 9, kind: "text")]
+        XCTAssertEqual(MessageGroups.leftToRight(list).compactMap(\.itemID), [1, 2, 3, 6, 5, 4, 7])
+    }
+
     // MARK: Holding arrivals
 
     private let now = Date(timeIntervalSince1970: 5_000)

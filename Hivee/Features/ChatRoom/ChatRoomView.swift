@@ -308,10 +308,12 @@ struct ChatRoomView: View {
         }
     }
 
-    /// The room's files that can be opened, oldest first. Voice messages play in their bubble and
-    /// are left out, so swiping in Quick Look moves only between files, photos and videos.
+    /// The room's files that can be opened, oldest first, except that a stack's items come in the
+    /// order its strip shows them, so swiping in Quick Look goes the way the strip runs. Voice
+    /// messages play in their bubble and are left out, so swiping in Quick Look moves only between
+    /// files, photos and videos.
     private var openableFiles: [URL] {
-        messages.compactMap { $0.file?.canOpen == true && $0.file?.voice == nil ? $0.file?.url : nil }
+        MessageGroups.leftToRight(messages).compactMap { $0.file?.canOpen == true && $0.file?.voice == nil ? $0.file?.url : nil }
             .filter { FileManager.default.fileExists(atPath: $0.path) }
     }
 
