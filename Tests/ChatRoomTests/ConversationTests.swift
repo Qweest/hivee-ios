@@ -261,4 +261,59 @@ final class ConversationTests: XCTestCase {
         conversation.load([stored(1)], deleted: [3])
         XCTAssertEqual(conversation.messages.map(\.itemID), [1])
     }
+
+    func testAMessageWrittenHereGainsItsPreviewAndKeepsItOnceStored() {
+        var conversation = Conversation()
+        let local = ChatMessage.local(text: "See https://example.com")
+        conversation.append(local)
+        let preview = LinkPreview(address: "https://example.com", title: "A page")
+        conversation.setLinkPreview(preview, of: local.id)
+        XCTAssertEqual(conversation.messages.first?.linkPreview, preview)
+        XCTAssertEqual(conversation.newMessageCount, 1)
+        conversation.resolve(local.id, with: .stored(itemID: 7, isOutgoing: true, text: local.text, date: local.date, linkPreview: preview))
+        XCTAssertEqual(conversation.messages.map(\.id), [local.id])
+        XCTAssertEqual(conversation.messages.first?.linkPreview, preview)
+    }
+
+    func testPreviewsSurviveUpdatesAndReloads() {
+        let preview = LinkPreview(address: "https://example.com", title: "A page")
+        let received = ChatMessage.stored(itemID: 3, isOutgoing: false, text: "https://example.com", date: Date(timeIntervalSince1970: 3),
+                                          linkPreview: preview)
+        var conversation = Conversation()
+        conversation.load([received])
+        conversation.apply([received])
+        XCTAssertEqual(conversation.messages.first?.linkPreview, preview)
+        conversation.load([received])
+        XCTAssertEqual(conversation.messages.first?.linkPreview, preview)
+    }
+
+    func testAMessageDeletedBeforeItIsHandedOverNeverGoes() {
+        var conversation = Conversation()
+        let local = ChatMessage.local(text: "See https://example.com")
+        conversation.append(local)
+        XCTAssertFalse(conversation.dropCancelledSend(local.id))
+        conversation.remove(local.id)
+        XCTAssertTrue(conversation.dropCancelledSend(local.id))
+        // Nothing is left waiting for the engine to store it.
+        XCTAssertFalse(conversation.dropCancelledSend(local.id))
+        conversation.setLinkPreview(LinkPreview(address: "https://example.com", title: "A page"), of: local.id)
+        XCTAssertEqual(conversation.messages, [])
+    }
+
+    func testAMessageDroppedBeforeAClearingThatIsRefusedComesBackFailed() {
+        var conversation = Conversation(messages: [stored(1)])
+        let waiting = ChatMessage.local(text: "See https://example.com")
+        let sending = ChatMessage.local(text: "On its way")
+        conversation.append(waiting)
+        conversation.append(sending)
+        let removed = conversation.removeAll()
+        // The first was still waiting for its page and is dropped; the second is with the engine.
+        XCTAssertTrue(conversation.dropCancelledSend(waiting.id))
+        conversation.restore(removed)
+        XCTAssertEqual(conversation.messages.map(\.id), ["item-1", waiting.id, sending.id])
+        // Nothing will send the dropped one, so it offers Retry; the other still arrives.
+        XCTAssertEqual(conversation.messages.map(\.isFailed), [false, true, false])
+        conversation.resolve(sending.id, with: stored(2, at: 2))
+        XCTAssertEqual(conversation.messages.map(\.itemID), [1, nil, 2])
+    }
 }

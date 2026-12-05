@@ -221,6 +221,14 @@ final class MessageWireTests: XCTestCase {
 
     func testLinkMessages() throws {
         let image = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+        XCTAssertEqual(try MessageWire.sendLinkCommand(contactID: 9, text: "See https://example.com/a", address: "https://example.com/a",
+                                                       title: "A \"page\"", image: image),
+                       #"/_send @9 json [{"mentions":{},"msgContent":{"preview":{"description":"","image":"data:image\/jpg;base64,"#
+                       + image.base64EncodedString().replacingOccurrences(of: "/", with: #"\/"#) + #"","title":"A \"page\"","uri":"https:\/\/example.com\/a"},"#
+                       + #""text":"See https:\/\/example.com\/a","type":"link"}}]"#)
+        // Without a picture the field is still there, empty.
+        XCTAssertTrue(try MessageWire.sendLinkCommand(contactID: 9, text: "x", address: "https://example.com", title: "T", image: nil)
+            .contains(#""image":"","title":"T""#))
         func link(_ preview: String) -> String {
             #"{"meta":{"itemId":1,"itemTs":"2026-11-13T10:00:00Z","itemStatus":{"rcvNew":{}}},"#
                 + #""content":{"rcvMsgContent":{"msgContent":{"type":"link","text":"See https:\/\/example.com\/a"\#(preview)}}}}"#

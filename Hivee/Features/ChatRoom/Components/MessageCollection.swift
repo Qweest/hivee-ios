@@ -134,6 +134,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var heights: [String: CGFloat] = [:]
     private var heightsWidth: CGFloat = 0
     private var heightsTextSize: DynamicTypeSize?
+    /// Rows kept at their previous height for a moment after their message grew, so the list can
+    /// then move to the new height in one animation (`grow`).
+    private var heldHeights: [String: CGFloat] = [:]
     /// The room's text size, from SwiftUI. Rows are measured with it: the sizer is not in the view
     /// hierarchy and would otherwise measure at the system size, so a text size set on the room
     /// (as in previews) made rows too short for their bubbles, and they overlapped.
@@ -172,6 +175,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         static let landFade: TimeInterval = 0.2
         /// The longest a list stays hidden waiting for its messages before it opens with what it has.
         static let longestWait: TimeInterval = 1
+        /// The height of the frame each row is placed at the top of: any fixed height.
+        static let growthFrame: CGFloat = 1000
     }
 
     override func viewDidLoad() {
@@ -261,7 +266,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private func row(_ message: ChatMessage, at index: Int, isRevealed: Bool) -> some View {
         let launch = launchSource(for: message)
         let items = rows[message.id] ?? [message]
-        return MessageRow(message: message, retry: { [weak self] in self?.beginRetry(message) },
+        let content = MessageRow(message: message, retry: { [weak self] in self?.beginRetry(message) },
                       delete: { [weak self] in self?.beginDelete(message) },
                       download: { [weak self] in self?.download(message) },
                       open: { [weak self] in self?.open(message) },
@@ -274,7 +279,6 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
                                            delete: { [weak self] in self?.beginDelete($0) },
                                            download: { [weak self] in self?.download($0) },
                                            open: { [weak self] in self?.open($0) }))
-            .id(message.id)
             .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin)
             // Cells don't inherit the room's environment, so the room's way of opening links is
@@ -283,6 +287,19 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
                 self?.openLink(url)
                 return .handled
             })
+        // A message written here gains its preview card: the bubble grows around it while the
+        // list makes room on the same timing (`grow`). SwiftUI places a view by its middle, so a
+        // row whose height animates would grow from its middle, dipping before it settles. Hung
+        // from the top of a frame that never changes size, it is placed on the same animation
+        // as its growth, and so grows downward from where it is. The clear color fills the cell.
+        return Color.clear.overlay(alignment: .top) {
+            content
+                .frame(height: Metrics.growthFrame, alignment: .top)
+                // With Reduce Motion the card is simply there: nothing grows.
+                .animation(reduceMotion ? nil : Motion.gentle, value: MessageContent.previewTarget(of: message) != nil)
+        }
+        // A reused cell starts over as its new message, with nothing animating across.
+        .id(message.id)
     }
 
     private static func isPill(_ id: String) -> Bool { id == newPill || id == leftPill || isDayPill(id) }
@@ -330,6 +347,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             return measured
         }
         guard let message = messages[order[index]] else { return 0 }
+        if let held = heldHeights[message.id] { return held }
         let items = rows[message.id] ?? [message]
         // A stack is as tall spread out as folded (`StackLayout`), so it is measured folded.
         let key = "\(message.id)|\(message.text.hashValue)|\(message.file?.name.hashValue ?? 0)|\(spacing(before: index))"
@@ -338,7 +356,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         if let cached = heights[key] { return cached }
         sizer.rootView = AnyView(MessageRow(message: message).group(items, isFannedOut: false)
             .padding(.top, spacing(before: index))
-            .padding(.horizontal, Metrics.margin).environment(\.dynamicTypeSize, textSize))
+            .padding(.horizontal, Metrics.margin).environment(\.dynamicTypeSize, textSize)
+            // Each row is measured as a new view: state kept from the row measured before (a
+            // preview card's decoded picture, say) would give this one that row's height.
+            .id(key))
         let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
         heights[key] = measured
         return measured
@@ -478,6 +499,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         }
         hasOpened = true
         guard order != oldOrder || messages != oldMessages || rows != oldRows else { return }
+        // What is at the top of the screen now stays there, whatever changes height above it.
+        let anchor = hasLanded ? topRow(in: oldOrder) : nil
         // A row with something from the other person still unread waits to be seen, whether it was
         // there when the room opened, arrived while it was open or came with a reload: nothing
         // unread is ever simply there, so nothing shown stays unread. Anything else is drawn in place.
@@ -531,7 +554,22 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // So does a stack gaining or losing items, whose row changes height between one item and more.
         let regrouped = reconfigure.contains { oldRows[$0]?.count != rows[$0]?.count }
         let animates = hasLanded && (removed || regrouped) && !added && !reduceMotion
+        // A message written here that just gained its link's preview card: its row grows, animated
+        // unless rows leave or regroup with it (those animate their own way).
+        let grown = reconfigure.filter { id in
+            guard let message = messages[id], let old = oldMessages[id] else { return false }
+            return MessageContent.previewTarget(of: message) != nil && MessageContent.previewTarget(of: old) == nil
+        }
+        let grows = hasLanded && !grown.isEmpty && !removed && !regrouped && !reduceMotion
+        if grows {
+            for id in grown {
+                guard let index = oldOrder.firstIndex(of: id), let frame = stack.frame(at: index) else { continue }
+                heldHeights[id] = frame.height
+            }
+        }
         dataSource.apply(snapshot, animatingDifferences: animates)
+        // A row that grows at once (Reduce Motion, or along with another change) is measured again.
+        if !grown.isEmpty, !grows { collection.collectionViewLayout.invalidateLayout() }
         collection.layoutIfNeeded()
 
         if !hasLanded {
@@ -557,8 +595,17 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         } else if order.last == Self.leftPill, oldOrder.last != Self.leftPill, wasNearEnd {
             // The other person just left: bring the pill into view like a new message.
             scrollToEnd(animated: true)
+        } else if grows {
+            grow(keepingEnd: wasAtEnd, anchor: anchor)
         } else if !animates, wasAtEnd {
             scrollToEnd(animated: false)
+        } else if !animates, let anchor {
+            keep(anchor)
+        }
+        if !heldHeights.isEmpty {
+            // A new message came with the growth: the row still grows, while the list goes where
+            // the new message sent it, which may be short of the end.
+            grow(keepingEnd: false, anchor: nil)
         }
         // Anything still unread in a row already drawn in place or about to pop in, such as an item
         // that joined a stack on screen, is seen once the row is on screen.
@@ -846,6 +893,50 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         foldOffscreen()
     }
 
+    /// The first row showing under the header, and where its top is on screen.
+    private func topRow(in order: [String]) -> (id: String, y: CGFloat)? {
+        let top = collection.contentOffset.y + collection.contentInset.top
+        for (index, id) in order.enumerated() {
+            guard let frame = stack.frame(at: index), frame.maxY > top else { continue }
+            return (id, frame.minY - collection.contentOffset.y)
+        }
+        return nil
+    }
+
+    /// Puts the row back where it was on screen after rows above it changed height, unless a
+    /// finger, a coasting list or a scroll to the end has the list.
+    private func keep(_ anchor: (id: String, y: CGFloat)) {
+        guard !collection.isTracking, !collection.isDecelerating, !scrollsToEnd, !waitsToScrollToEnd,
+              let index = order.firstIndex(of: anchor.id), let frame = stack.frame(at: index) else { return }
+        let y = min(max(frame.minY - anchor.y, -collection.contentInset.top), maxOffset)
+        if abs(y - collection.contentOffset.y) > 0.5 { collection.contentOffset.y = y }
+    }
+
+    /// Lets the rows held at their old heights take their new ones, in one animation on the
+    /// timing the bubble grows with: a list at its end stays there, so the bubble's top and the
+    /// messages above it rise; anywhere else what is at the top of the screen stays put. A finger
+    /// on the list keeps the scroll position, and a scroll already running to the end is aimed at
+    /// the new end.
+    private func grow(keepingEnd: Bool, anchor: (id: String, y: CGFloat)?) {
+        heldHeights = [:]
+        let atEnd = keepingEnd || followsEnd
+        UIView.animate(springDuration: Motion.gentleDuration, bounce: 0, options: [.allowUserInteraction]) {
+            self.collection.collectionViewLayout.invalidateLayout()
+            // The bubbles grow on SwiftUI's timing: their hosts take the new size at once.
+            MessageCell.snapsHosts = true
+            self.collection.layoutIfNeeded()
+            MessageCell.snapsHosts = false
+            guard !self.collection.isTracking, !self.collection.isDecelerating, !self.scrollsToEnd,
+                  !self.waitsToScrollToEnd else { return }
+            if atEnd {
+                self.collection.contentOffset.y = self.maxOffset
+            } else if let anchor {
+                self.keep(anchor)
+            }
+        }
+        if scrollsToEnd { collection.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: true) }
+    }
+
     /// Scrolls to the end, or only as far as keeps the row `first` in view: when the end is more
     /// than a screen below it, that row stops at the top and the rest stays below to scroll to.
     private func scrollToEnd(animated: Bool, keeping first: String? = nil) {
@@ -985,6 +1076,11 @@ final class MessageStackLayout: UICollectionViewLayout {
         frames.indices.contains(indexPath.item) ? attributes(at: indexPath.item) : nil
     }
 
+    /// Where the row at the index is, as last laid out.
+    func frame(at index: Int) -> CGRect? {
+        frames.indices.contains(index) ? frames[index] : nil
+    }
+
     private func attributes(at index: Int) -> UICollectionViewLayoutAttributes {
         let attributes = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: index, section: 0))
         attributes.frame = frames[index]
@@ -1013,6 +1109,8 @@ final class MessageStackLayout: UICollectionViewLayout {
 /// hosting configuration sized the bubble on its own and could keep a reused row's previous height,
 /// so a two-line message came into view cut to one line.
 final class MessageCell: UICollectionViewCell {
+    /// Set while the list lays out rows for a growing bubble (`grow`).
+    static var snapsHosts = false
     private var host: UIHostingController<AnyView>?
 
     func show(_ row: AnyView, in parent: UIViewController) {
@@ -1033,7 +1131,13 @@ final class MessageCell: UICollectionViewCell {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        host?.view.frame = contentView.bounds
+        if Self.snapsHosts {
+            // The list is animating a row to the height of a bubble that grows on its own SwiftUI
+            // timing: a second animation, of its host, would pull the bubble out of step.
+            UIView.performWithoutAnimation { host?.view.frame = contentView.bounds }
+        } else {
+            host?.view.frame = contentView.bounds
+        }
     }
 }
 #endif
@@ -1144,6 +1248,37 @@ struct CatchingUpMessagesGallery: View {
     }
 }
 
+/// A message written here gains its link's preview card a moment after it is sent, as when its
+/// page has been read: at the end of the list the bubble grows downward and the messages above
+/// rise. Three are sent in turn; the second has no picture, and the last comes with a reply.
+struct LinkPreviewArrivingGallery: View {
+    @State private var conversation = Conversation(messages: DemoMessages.conversation(count: 8, endingDaysAgo: 0))
+    private static let sent = ["Have a look: example.com/menu", "And this one https://example.org", "Booked! example.net/table"]
+
+    var body: some View {
+        MessageCollection(messages: conversation.messages, newMessageCount: conversation.newMessageCount,
+                          bar: EmptyView())
+            .ignoresSafeArea()
+            .background(PreviewRoomColor(index: 2))
+            .task {
+                for (index, text) in Self.sent.enumerated() {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    let message = ChatMessage.local(text: text)
+                    conversation.append(message)
+                    try? await Task.sleep(for: .seconds(1.2))
+                    guard let page = MessageLinks.pageToPreview(in: text) else { continue }
+                    let preview = LinkPreview(address: page.absoluteString, title: "A made-up page about \(MessageLinks.siteName(of: page))",
+                                              image: index == 1 ? nil : DemoMessages.photoPreview(width: 240, height: 126),
+                                              aspectRatio: 240.0 / 126)
+                    conversation.setLinkPreview(preview, of: message.id)
+                    if index == 2 {
+                        conversation.apply([.stored(itemID: 500, isOutgoing: false, text: "See you there!", date: .now)])
+                    }
+                }
+            }
+    }
+}
+
 #Preview("Unread") { MessageCollectionGallery(unread: 6) }
 /// The first unread message is also the first of its day: its time header stands alone, without "New".
 #Preview("Unread from a new day") { MessageCollectionGallery(unread: 3) }
@@ -1151,5 +1286,6 @@ struct CatchingUpMessagesGallery: View {
 #Preview("Receiving") { ReceivingMessagesGallery() }
 #Preview("Catching up") { CatchingUpMessagesGallery() }
 #Preview("Catching up, slow reload") { CatchingUpMessagesGallery(reload: .seconds(3)) }
+#Preview("Link preview arriving") { LinkPreviewArrivingGallery() }
 #Preview("Dark, large text", traits: .darkLargeText()) { MessageCollectionGallery(unread: 6) }
 #endif

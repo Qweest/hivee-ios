@@ -42,6 +42,9 @@ enum SendMotion {
     /// rise gets going. Scrolling earlier carries the row, and the message with it, upward while
     /// it is still meant to slide sideways.
     static let scrollDelay = settleDelay + acrossSpring.time(toReach: 0.7)
+    /// By when a sent message has landed and the list has scrolled to it: the soonest it may
+    /// change size, as when it gains its link's preview card.
+    static let landed: Duration = .milliseconds(800)
 }
 
 /// A spring that starts from rest: for the first `ramp` seconds its clock runs from still up to

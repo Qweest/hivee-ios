@@ -91,6 +91,18 @@ nonisolated enum MessageWire {
         return "/_send @\(contactID) json " + String(decoding: json, as: UTF8.self)
     }
 
+    /// Sends a text message with a preview of a link in it, as SimpleX's own apps send one: the
+    /// page's address and title, and a small picture inline as a data URI (empty without one).
+    /// The description is left empty.
+    static func sendLinkCommand(contactID: Int64, text: String, address: String, title: String, image: Data?) throws -> String {
+        let preview: Object = ["uri": address, "title": title, "description": "",
+                               "image": image.map { previewPrefix + $0.base64EncodedString() } ?? ""]
+        let message: [Object] = [["msgContent": ["type": "link", "text": text, "preview": preview],
+                                  "mentions": [String: Int64]()]]
+        let json = try JSONSerialization.data(withJSONObject: message, options: [.sortedKeys])
+        return "/_send @\(contactID) json " + String(decoding: json, as: UTF8.self)
+    }
+
     /// The stored message a send created.
     static func sent(_ reply: EngineReply) throws -> EngineMessage {
         guard let first = try sentMessages(reply).first else { throw EngineFailure.unsupportedResponse }

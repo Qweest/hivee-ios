@@ -105,6 +105,7 @@ struct PreviewCatalog: View {
             Entry("Message list, receiving") { ReceivingMessagesGallery() },
             Entry("Message list, catching up") { CatchingUpMessagesGallery() },
             Entry("Message list, catching up, slow reload") { CatchingUpMessagesGallery(reload: .seconds(3)) },
+            Entry("Message list, link preview arriving") { LinkPreviewArrivingGallery() },
             Entry("Voice recorder") { VoicePageGallery() },
             Entry("Invite QR code") { InviteQRCodeGallery() },
             Entry("Background") { RoomBackgroundGallery() },

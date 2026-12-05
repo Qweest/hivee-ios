@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// A link's preview inside a text bubble, under the text: the page's picture if the message has
-/// one, its title, and the site's name. All of it came with the message, written by the sender's
+/// one, its title, and the site's name. On a received message all of it was written by the sender's
 /// app, so the site's name is taken from the address the card opens rather than from the preview,
 /// and tapping the card opens that address like a tapped link (through the environment's `openURL`).
 struct LinkPreviewCard: View {

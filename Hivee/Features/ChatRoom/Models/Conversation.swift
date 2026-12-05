@@ -80,7 +80,8 @@ struct FileAttachment: Equatable, Sendable {
 }
 
 /// What a message says about a link in it, as its sender's app described the page: shown as a card
-/// under the text. It came with the message; nothing is asked of the site.
+/// under the text. A received one came with its message, and nothing is asked of the site; for a
+/// message sent here, this device reads the page once, as it is sent.
 struct LinkPreview: Equatable, Sendable {
     /// The address the sender's app says this describes, used only when the text has no link.
     let address: String
@@ -149,6 +150,9 @@ struct Conversation: Equatable, Sendable {
     private var cancelledSends: Set<String> = []
     /// Stored copies of cancelled sends, waiting to be deleted in the engine.
     private var cancelledItemIDs: [Int64] = []
+    /// Cancelled sends that were dropped before reaching the engine (`dropCancelledSend`): if one
+    /// comes back because clearing was refused, it shows as failed, since nothing will send it.
+    private var neverSent: Set<String> = []
     /// Stored messages deleted here whose deletion the engine has not confirmed yet. Reloads and
     /// updates leave them out, so a deleted message never comes back while the engine catches up.
     private(set) var deletingItemIDs: Set<Int64> = []
@@ -263,6 +267,20 @@ struct Conversation: Equatable, Sendable {
         messages[index].isFailed = true
     }
 
+    /// The preview of its link was read: a message written here gains its card.
+    mutating func setLinkPreview(_ preview: LinkPreview, of id: String) {
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[index].linkPreview = preview
+    }
+
+    /// Whether a message written here was deleted before it was handed to the engine, as while
+    /// its link's preview was read. It then never goes, so there is nothing to delete later.
+    mutating func dropCancelledSend(_ id: String) -> Bool {
+        guard cancelledSends.remove(id) != nil else { return false }
+        neverSent.insert(id)
+        return true
+    }
+
     /// Changes the file of the message with the given id, if it has one.
     mutating func updateFile(of id: String, _ change: (inout FileAttachment) -> Void) {
         guard let index = messages.firstIndex(where: { $0.id == id }), messages[index].file != nil else { return }
@@ -314,6 +332,7 @@ struct Conversation: Equatable, Sendable {
     /// The engine confirmed clearing: its history no longer has these messages.
     mutating func finishDeleting(_ removed: [ChatMessage]) {
         deletingItemIDs.subtract(removed.compactMap(\.itemID))
+        neverSent.subtract(removed.map(\.id))
     }
 
     /// The engine refused clearing: the messages return before any that arrived meanwhile.
@@ -321,7 +340,12 @@ struct Conversation: Equatable, Sendable {
         deletingItemIDs.subtract(removed.compactMap(\.itemID))
         cancelledSends.subtract(removed.map(\.id))
         let shown = Set(messages.map(\.id))
-        messages = removed.filter { !shown.contains($0.id) } + messages
+        messages = removed.filter { !shown.contains($0.id) }.map { message in
+            guard neverSent.remove(message.id) != nil else { return message }
+            var failed = message
+            failed.isFailed = true
+            return failed
+        } + messages
     }
 
     /// The engine refused the deletion: the message returns to its place.
@@ -339,6 +363,6 @@ struct Conversation: Equatable, Sendable {
 private extension ChatMessage {
     func withID(_ id: String) -> ChatMessage {
         ChatMessage(id: id, itemID: itemID, isOutgoing: isOutgoing, text: text, date: date, isFailed: isFailed, file: file,
-                    isUnread: isUnread)
+                    linkPreview: linkPreview, isUnread: isUnread)
     }
 }

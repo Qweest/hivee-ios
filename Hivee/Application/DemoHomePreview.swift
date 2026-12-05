@@ -201,6 +201,16 @@ struct DemoHomePreview: View {
         let message = ChatMessage.local(text: text)
         chatRooms.updateConversation(id) { $0.append(message) }
         Task {
+            // A message with a link gains a made-up preview card a moment after it is sent, as one
+            // sent for real does once its page has been read; "slow" takes the longest it may.
+            var sentPreview: LinkPreview?
+            if let page = MessageLinks.pageToPreview(in: text), !text.localizedCaseInsensitiveContains("no preview") {
+                try? await Task.sleep(for: text.localizedCaseInsensitiveContains("slow") ? .seconds(3) : .milliseconds(1200))
+                let preview = LinkPreview(address: page.absoluteString, title: "A made-up page about \(MessageLinks.siteName(of: page))",
+                                          image: DemoMessages.photoPreview(width: 240, height: 126), aspectRatio: 240.0 / 126)
+                chatRooms.updateConversation(id) { $0.setLinkPreview(preview, of: message.id) }
+                sentPreview = preview
+            }
             try? await Task.sleep(for: .milliseconds(300))
             guard !text.localizedCaseInsensitiveContains("fail") else {
                 chatRooms.updateConversation(id) { $0.markFailed(message.id) }
@@ -208,7 +218,8 @@ struct DemoHomePreview: View {
             }
             let itemID = Int64.random(in: 1...Int64.max / 2)
             chatRooms.updateConversation(id) {
-                $0.resolve(message.id, with: .stored(itemID: itemID, isOutgoing: true, text: text, date: message.date))
+                $0.resolve(message.id, with: .stored(itemID: itemID, isOutgoing: true, text: text, date: message.date,
+                                                     linkPreview: sentPreview))
             }
             try? await Task.sleep(for: .seconds(1.5))
             chatRooms.updateConversation(id) {

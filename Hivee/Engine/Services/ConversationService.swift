@@ -170,6 +170,8 @@ final class ConversationService: ObservableObject {
     private var transferringFileIDs = Set<Int64>() { didSet { updatePendingTransfers() } }
     /// Sends still copying their files or waiting for the engine to store them.
     private var sendsInFlight = 0 { didSet { updatePendingTransfers() } }
+    /// Each room's newest text send, which the next one waits for (`send(_:in:)`).
+    private var textSends: [UUID: Task<Void, Never>] = [:]
 
     private func updatePendingTransfers() {
         let pending = !transferringFileIDs.isEmpty || sendsInFlight > 0
@@ -269,16 +271,42 @@ final class ConversationService: ObservableObject {
 
     // MARK: Sending, retrying, deleting
 
+    /// Optimistic: the message shows at once. One with an `https` link first has that page's
+    /// preview read (`LinkPreviewFetcher`), which holds it back for up to the fetcher's time limit:
+    /// with a preview it gains its card and goes as a link message, and without one it goes as
+    /// plain text. Messages written after it wait for it, so they arrive in the order written.
+    /// Deleted meanwhile, it never goes. Leaving the app waits for it, as for a file.
     @discardableResult
     private func send(_ text: String, in id: UUID) -> String? {
         guard let contact = rooms.contact(for: id) else { return nil }
         rooms.rooms.bringToCenter(id)
         let message = ChatMessage.local(text: text)
         store.updateConversation(id) { $0.append(message) }
-        Task {
+        let page = MessageLinks.pageToPreview(in: text)
+        // Text messages go to the engine in the order they were written: one held back while its
+        // page is read holds back the ones written after it.
+        let previous = textSends[id]
+        sendsInFlight += 1
+        textSends[id] = Task {
+            defer { sendsInFlight -= 1 }
+            var preview: LinkPreview?
+            if let page {
+                let sent = ContinuousClock.now
+                if let fetched = await LinkPreviewFetcher.preview(of: page) {
+                    let read = LinkPreview(address: page.absoluteString, title: fetched.title, image: fetched.image,
+                                           aspectRatio: fetched.image.map(Self.aspectRatio(of:)) ?? 1)
+                    // The card grows into a bubble that has landed, not one still on its way up.
+                    try? await Task.sleep(until: sent + SendMotion.landed, clock: .continuous)
+                    store.updateConversation(id) { $0.setLinkPreview(read, of: message.id) }
+                    preview = read
+                }
+            }
+            await previous?.value
+            var wasDeleted = false
+            store.updateConversation(id) { wasDeleted = $0.dropCancelledSend(message.id) }
+            guard !wasDeleted else { return }
             do {
-                let stored = try MessageWire.sent(try await runtime.command(
-                    try MessageWire.sendCommand(contactID: contact.contactID, text: text)))
+                let stored = try await deliver(text, with: preview, to: contact.contactID)
                 store.updateConversation(id) { $0.resolve(message.id, with: Self.chatMessage(stored)) }
                 deleteCancelledSends(in: id)
             } catch {
@@ -286,6 +314,22 @@ final class ConversationService: ObservableObject {
             }
         }
         return message.id
+    }
+
+    /// Hands a text message to the engine, as a link message when it has a preview. Only a link
+    /// message the engine rejects (one too large with its picture, say) goes as plain text
+    /// instead; any other failure may have come after the engine took the message, so it is not
+    /// sent a second time.
+    private func deliver(_ text: String, with preview: LinkPreview?, to contactID: Int64) async throws -> EngineMessage {
+        if let preview {
+            do {
+                return try MessageWire.sent(try await runtime.command(try MessageWire.sendLinkCommand(
+                    contactID: contactID, text: text, address: preview.address, title: preview.title, image: preview.image)))
+            } catch EngineFailure.rejected {
+                // Sent as text below.
+            }
+        }
+        return try MessageWire.sent(try await runtime.command(try MessageWire.sendCommand(contactID: contactID, text: text)))
     }
 
     private func retry(_ message: ChatMessage, in id: UUID) {

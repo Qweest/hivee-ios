@@ -198,15 +198,22 @@ struct MessageContent: View {
         } else if Self.isEmojiOnly(message) {
             Text(message.text)
                 .font(.system(size: emojiSize))
-        } else if let preview = message.linkPreview, let target = Self.previewTarget(of: message) {
-            // The card sets the bubble's width, and the text wraps to it.
+        } else {
+            // A message written here gains its card a moment after it is sent, so the text keeps
+            // its place and the card comes in under it. The card sets the bubble's width, and the
+            // text wraps to it.
+            let target = Self.previewTarget(of: message)
             VStack(alignment: .leading, spacing: LinkPreviewCard.Metrics.gap) {
                 text
-                LinkPreviewCard(preview: preview, target: target, isOutgoing: message.isOutgoing)
+                if let preview = message.linkPreview, let target {
+                    LinkPreviewCard(preview: preview, target: target, isOutgoing: message.isOutgoing)
+                        .transition(.opacity)
+                }
             }
-            .frame(maxWidth: LinkPreviewCard.Metrics.maxWidth, alignment: .leading)
-        } else {
-            text
+            .frame(maxWidth: target == nil ? nil : LinkPreviewCard.Metrics.maxWidth, alignment: .leading)
+            // The card is laid out at its full size from the start, so while the bubble grows to
+            // it the part still outside is cut off. Plain text is left room out to the bubble's edge.
+            .clipShape(Rectangle().inset(by: target == nil ? -MessageLook.textInsets.top : 0))
         }
     }
 

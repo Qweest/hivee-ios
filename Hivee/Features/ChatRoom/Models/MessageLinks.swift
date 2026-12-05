@@ -30,6 +30,14 @@ enum MessageLinks {
         return url
     }
 
+    /// The page a message written here is sent with a preview of: the first web link in its text,
+    /// if that is an `https` one on a public site (`LinkPreviewPage.isPublic`). Nil sends the
+    /// message as plain text.
+    static func pageToPreview(in text: String) -> URL? {
+        guard let first = links(in: text).first(where: { isWeb($0.url) })?.url, LinkPreviewPage.isPublic(first) else { return nil }
+        return first
+    }
+
     /// The site's name as a card shows it: the address's host, without a leading `www.`.
     static func siteName(of url: URL) -> String {
         let host = url.host(percentEncoded: false) ?? url.absoluteString

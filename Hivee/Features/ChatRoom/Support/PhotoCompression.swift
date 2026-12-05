@@ -28,6 +28,12 @@ nonisolated enum PhotoCompression {
         return preview(from: source)
     }
 
+    /// The inline preview of image data in any format, such as a page's picture; nil if it isn't
+    /// an image.
+    static func preview(of data: Data) -> Data? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap(preview(from:))
+    }
+
     /// The largest preview that still fits inline.
     private static func preview(from source: CGImageSource) -> Data? {
         let previews = previewPixelSizes.lazy.compactMap { size in

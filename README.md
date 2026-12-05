@@ -50,7 +50,7 @@ xcodebuild -project Hivee.xcodeproj -scheme Hivee -configuration Debug -destinat
 
 ## Testing
 
-Logic that doesn't need the app or the engine is tested with Swift Package Manager: Home's honeycomb layout, the emoji catalog, the conversation model, link detection, and the engine's message formats.
+Logic that doesn't need the app or the engine is tested with Swift Package Manager: Home's honeycomb layout, the emoji catalog, the conversation model, link detection, reading a page for a link preview, and the engine's message formats.
 
 ```bash
 swift test --scratch-path /tmp/hivee-tests

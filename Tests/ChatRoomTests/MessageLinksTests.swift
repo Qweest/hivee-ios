@@ -66,4 +66,16 @@ final class MessageLinksTests: XCTestCase {
         XCTAssertEqual(MessageLinks.siteName(of: URL(string: "https://www.Example.com/a?b")!), "Example.com")
         XCTAssertEqual(MessageLinks.siteName(of: URL(string: "https://tables.example.com")!), "tables.example.com")
     }
+
+    func testOnlyAnHTTPSLinkIsSentWithAPreview() {
+        XCTAssertEqual(MessageLinks.pageToPreview(in: "a@b.co then https://b.example/x and https://c.example")?.absoluteString,
+                       "https://b.example/x")
+        // The first web link decides: one that isn't secure gets no preview, nor does a later one.
+        XCTAssertNil(MessageLinks.pageToPreview(in: "http://a.example then https://b.example"))
+        XCTAssertNil(MessageLinks.pageToPreview(in: "hivee://invite?link=abc"))
+        XCTAssertNil(MessageLinks.pageToPreview(in: "No links"))
+        // An address on this device or its own network is never asked.
+        XCTAssertNil(MessageLinks.pageToPreview(in: "https://192.168.1.1/admin"))
+        XCTAssertNil(MessageLinks.pageToPreview(in: "https://nas.local/files"))
+    }
 }
