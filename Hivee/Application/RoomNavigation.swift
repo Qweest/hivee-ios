@@ -14,6 +14,8 @@ struct RoomNavigation: View {
     let messageActions: (UUID) -> MessageActions
     /// A new name or color for a room, from its edit sheet.
     var updateRoom: (Room) -> Void = { _ in }
+    /// Joins the room of a Hivee invite link tapped in a message.
+    var openInvite: (URL) -> Void = { _ in }
     /// Whether Home can be seen yet; the running app keeps it under the startup cover at first.
     var isHomeRevealed = true
     /// Previews only: Home opens in editing.
@@ -165,7 +167,7 @@ struct RoomNavigation: View {
                                 isOutdated: chatRooms.isOutdated(room.id),
                                 actions: messageActions(room.id),
                                 prepareInvite: { await prepareInvite(room.id) },
-                                deleteRoom: { delete(room.id) }, updateRoom: updateRoom)
+                                deleteRoom: { delete(room.id) }, updateRoom: updateRoom, openInvite: openInvite)
             .onDisappear { screenGone(room) }
         if zoomingRoomID == room.id {
             chat.navigationTransition(.zoom(sourceID: room.id, in: roomTransition))

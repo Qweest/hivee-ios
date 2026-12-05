@@ -13,7 +13,8 @@ import UIKit
 /// - Long-pressing lifts its outline and opens the native menu: Copy (text only), Share for a file
 ///   on this device, Retry for a failed message, and Delete.
 /// - Tapping downloads a file waiting to be downloaded, plays or pauses a voice message, and opens
-///   any other file on this device.
+///   any other file on this device. Tapping a link in a text message opens it, through the
+///   environment's `openURL`.
 ///
 /// A message just sent here starts as the control it was sent from (the composer's field, or a
 /// button): on its first frame its outline is drawn over the control, at its size and corners,
@@ -78,6 +79,7 @@ struct MessageRow: View {
     @State private var stripPosition = ScrollPosition()
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
     /// A voice message's whole bubble is its button, so tapping one that is unavailable explains.
     @State private var isExplainingUnavailable = false
 
@@ -428,6 +430,12 @@ struct MessageRow: View {
             // What a tap does, rather than a tap in the message's middle, which on a voice message
             // is its waveform and would play from halfway.
             .accessibilityAction(.default, activate)
+            // The message is read as one element, so its links are offered as actions.
+            .accessibilityActions {
+                ForEach(MessageContent.links(in: message), id: \.range) { link in
+                    Button("Open \(link.spokenName(in: message.text))") { openURL(link.url) }
+                }
+            }
             .unavailableAlert(isPresented: $isExplainingUnavailable, noun: message.file?.noun ?? "file")
     }
 
@@ -665,6 +673,9 @@ struct MessageBubbleGallery: View {
                 MessageRow(message: .stored(itemID: 14, isOutgoing: false, text: "👨‍👩‍👧", date: previewDate))
                 MessageRow(message: .stored(itemID: 15, isOutgoing: false, text: "🍋🌿🪐🦊", date: previewDate))
                 MessageRow(message: .stored(itemID: 3, isOutgoing: true, text: "This one has a lot more to say, so it wraps onto several lines and keeps some space on the left.", date: previewDate))
+                // Links: underlined in the text's own color, on either side.
+                MessageRow(message: .stored(itemID: 16, isOutgoing: false, text: "The menu is on example.com/menu, or write to hello@example.com", date: previewDate))
+                MessageRow(message: .stored(itemID: 17, isOutgoing: true, text: "Booked: https://tables.example.com/booking/8f2c41d7?guests=2&time=20:00. See you there!", date: previewDate))
                 MessageRow(message: .stored(itemID: 4, isOutgoing: true, text: "This one didn't send", date: previewDate, isFailed: true),
                               status: .failed)
                 MessageRow(message: .stored(itemID: 5, isOutgoing: true, text: "", date: previewDate,

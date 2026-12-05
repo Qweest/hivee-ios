@@ -72,13 +72,16 @@ struct MessageBubble: ViewModifier {
     func body(content: Content) -> some View {
         if let bubble {
             content
-                .foregroundStyle(isOutgoing ? .white : .primary)
+                .foregroundStyle(Self.textColor(isOutgoing: isOutgoing))
                 .padding(bubble.insets)
                 .background { shape.fill(Self.fill(isOutgoing: isOutgoing)) }
         } else {
             content
         }
     }
+
+    /// The color of a bubble's text for its sender.
+    static func textColor(isOutgoing: Bool) -> Color { isOutgoing ? .white : .primary }
 
     /// A bubble's color for its sender.
     static func fill(isOutgoing: Bool) -> Color {
@@ -195,9 +198,43 @@ struct MessageContent: View {
         } else if Self.isEmojiOnly(message) {
             Text(message.text)
                 .font(.system(size: emojiSize))
+        } else if let linked = Self.linkedText(message.text) {
+            Text(linked)
+                // Links keep the text's color, and are told apart by their underline: the system's
+                // blue can't be read on the user's own bubbles.
+                .tint(MessageBubble.textColor(isOutgoing: message.isOutgoing))
         } else {
             Text(message.text)
         }
     }
+
+    /// The links of a text message, which can be tapped; none for any other kind of message.
+    static func links(in message: ChatMessage) -> [MessageLink] {
+        message.file == nil && !isEmojiOnly(message) ? MessageLinks.links(in: message.text) : []
+    }
+
+    /// The text with its links underlined and tappable, or nil when it has none. Found once per
+    /// text, as rows are drawn again whenever anything about them changes.
+    private static func linkedText(_ text: String) -> AttributedString? {
+        if let known = linked[text] { return known }
+        var attributed: AttributedString?
+        let links = MessageLinks.links(in: text)
+        if !links.isEmpty {
+            var marked = AttributedString(text)
+            for link in links {
+                guard let range = Range(link.range, in: marked) else { continue }
+                marked[range].link = link.url
+                marked[range].swiftUI.underlineStyle = .single
+            }
+            attributed = marked
+        }
+        if linked.count >= maxRemembered { linked.removeAll() }
+        linked[text] = .some(attributed)
+        return attributed
+    }
+
+    @MainActor private static var linked: [String: AttributedString?] = [:]
+    /// More texts than a room loads at once; past it the memory starts over.
+    private static let maxRemembered = 400
 }
 #endif

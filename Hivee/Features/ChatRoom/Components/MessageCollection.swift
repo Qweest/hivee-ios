@@ -22,6 +22,8 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
     var download: (ChatMessage) -> Void = { _ in }
     /// Opens a file that is on this device.
     var open: (ChatMessage) -> Void = { _ in }
+    /// Opens a link tapped in a message's text.
+    var openLink: (URL) -> Void = { _ in }
     /// Messages from the other person seen for the first time, as they pop in.
     var seen: ([ChatMessage]) -> Void = { _ in }
     var launch: SendLaunch?
@@ -33,7 +35,7 @@ struct MessageCollection<Bar: View>: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: MessageCollectionController, context: Context) {
         controller.update(messages: messages, newMessageCount: newMessageCount, isOutdated: isOutdated, hasLeft: hasLeft, launch: launch,
-                          retry: retry, delete: delete, download: download, open: open, seen: seen, bar: AnyView(bar),
+                          retry: retry, delete: delete, download: download, open: open, openLink: openLink, seen: seen, bar: AnyView(bar),
                           reduceMotion: context.environment.accessibilityReduceMotion,
                           textSize: context.environment.dynamicTypeSize)
     }
@@ -60,6 +62,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var delete: (ChatMessage) -> Void = { _ in }
     private var download: (ChatMessage) -> Void = { _ in }
     private var open: (ChatMessage) -> Void = { _ in }
+    private var openLink: (URL) -> Void = { _ in }
     private var seen: ([ChatMessage]) -> Void = { _ in }
     private var reduceMotion = false
     /// Messages not seen yet: every row with something from the other person still unread, however
@@ -274,6 +277,12 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             .id(message.id)
             .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin)
+            // Cells don't inherit the room's environment, so the room's way of opening links is
+            // handed to each row.
+            .environment(\.openURL, OpenURLAction { [weak self] url in
+                self?.openLink(url)
+                return .handled
+            })
     }
 
     private static func isPill(_ id: String) -> Bool { id == newPill || id == leftPill || isDayPill(id) }
@@ -379,13 +388,14 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     func update(messages list: [ChatMessage], newMessageCount: Int, isOutdated: Bool, hasLeft: Bool, launch: SendLaunch?,
                 retry: @escaping (ChatMessage) -> Void, delete: @escaping (ChatMessage) -> Void,
-                download: @escaping (ChatMessage) -> Void, open: @escaping (ChatMessage) -> Void, seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool,
+                download: @escaping (ChatMessage) -> Void, open: @escaping (ChatMessage) -> Void, openLink: @escaping (URL) -> Void, seen: @escaping ([ChatMessage]) -> Void, bar: AnyView, reduceMotion: Bool,
                 textSize: DynamicTypeSize) {
         self.launch = launch
         self.retry = retry
         self.delete = delete
         self.download = download
         self.open = open
+        self.openLink = openLink
         self.seen = seen
         self.reduceMotion = reduceMotion
         if self.textSize != textSize {

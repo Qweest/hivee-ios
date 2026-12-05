@@ -10,6 +10,7 @@ struct AppRootView: View {
         RoomNavigation(rooms: rooms.rooms, chatRooms: rooms.chatRooms, addRoom: rooms.addRoom,
                        prepareInvite: rooms.prepareInvite(for:), deleteRoom: rooms.deleteRoom,
                        messageActions: conversations.actions(for:), updateRoom: rooms.updateRoom,
+                       openInvite: rooms.openInviteLink,
                        isHomeRevealed: rooms.hasStarted, openPreviewCatalog: previewCatalogButton)
             // The cover blocks touches; this also keeps VoiceOver, Voice Control and the keyboard
             // from reaching Home beneath it.

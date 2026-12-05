@@ -22,6 +22,8 @@ struct ChatRoomView: View {
     let deleteRoom: () -> Void
     /// A new name or color for the room, from the edit sheet.
     var updateRoom: (Room) -> Void = { _ in }
+    /// Joins the room of a Hivee invite link tapped in a message.
+    var openInvite: (URL) -> Void = { _ in }
     /// The room while its deletion waits for confirmation.
     @State private var confirmingDeletion: Room?
     @State private var isConfirmingClear = false
@@ -66,7 +68,7 @@ struct ChatRoomView: View {
                 MessageCollection(messages: messages, newMessageCount: newMessageCount, isOutdated: isOutdated,
                                   hasLeft: state == .left,
                                   retry: actions.retry, delete: actions.delete, download: actions.download,
-                                  open: { message in open(message) }, seen: actions.seen,
+                                  open: { message in open(message) }, openLink: openLink, seen: actions.seen,
                                   launch: sendLaunch,
                                   bar: Footer(isShown: state == .ready, screenBottom: screenBottom) { bar })
                     .ignoresSafeArea()
@@ -321,6 +323,16 @@ struct ChatRoomView: View {
     private func open(_ message: ChatMessage) {
         guard let url = message.file?.url, FileManager.default.fileExists(atPath: url.path) else { return }
         openFile = url
+    }
+
+    /// Opens a link tapped in a message: a Hivee invite joins its room, a web link opens in the
+    /// in-app browser, and anything else (email) goes to the system.
+    private func openLink(_ url: URL) {
+        switch url.scheme?.lowercased() {
+        case "hivee": openInvite(url)
+        case "http", "https": InAppBrowser.open(url)
+        default: openURL(url)
+        }
     }
 
     /// At most this many files are sent from one pick; any beyond them are left out silently.
