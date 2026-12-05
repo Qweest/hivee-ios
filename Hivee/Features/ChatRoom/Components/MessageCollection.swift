@@ -114,6 +114,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var dragStartedAtEnd = false
     /// An animated scroll to the end is running (after a send or an arrival).
     private var scrollsToEnd = false
+    /// A scroll to a message just sent is waiting for it to start rising. Until then, the bar
+    /// shrinking back to one line moves the list along with it rather than snapping it to the end,
+    /// which would leave the waiting scroll nothing to animate.
+    private var waitsToScrollToEnd = false
     private let stack = MessageStackLayout()
     /// Measured row heights by message, its text and the space above it, at one width. Rows are
     /// measured once and placed exactly, so the content size never changes under the list on its
@@ -352,6 +356,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         dragStartedAtEnd = isAtEnd
+        // The finger takes over from a scroll to a just-sent message still waiting to start.
+        waitsToScrollToEnd = false
         if view.keyboardLayoutGuide.layoutFrame.height > view.safeAreaInsets.bottom { dragsKeyboard = true }
     }
 
@@ -506,7 +512,16 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             land()
         } else if isNewMessage, let last = list.last,
                   (last.isOutgoing && last.itemID == nil) || wasNearEnd {
-            scrollToEnd(animated: true)
+            if !reduceMotion, launchSource(for: last) != nil {
+                // A message leaving the field: scroll as it starts to rise, not while it slides.
+                waitsToScrollToEnd = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + SendMotion.scrollDelay) { [weak self] in
+                    guard let self, waitsToScrollToEnd else { return }
+                    scrollToEnd(animated: true)
+                }
+            } else {
+                scrollToEnd(animated: true)
+            }
         } else if order.last == Self.leftPill, oldOrder.last != Self.leftPill, wasNearEnd {
             // The other person just left: bring the pill into view like a new message.
             scrollToEnd(animated: true)
@@ -777,6 +792,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     private func scrollToEnd(animated: Bool) {
         followsEnd = true
+        waitsToScrollToEnd = false
         collection.layoutIfNeeded()
         let target = CGPoint(x: 0, y: maxOffset)
         if animated && !reduceMotion {
@@ -806,7 +822,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // New side safe areas (rotating, or the iPhone Duo's status bar column moving from the side
         // to the top) give the rows a new width and the conversation a new height, after the size
         // change has already been handled; a list at its end stays there.
-        let wasAtEnd = followsEnd || isAtEnd
+        let wasAtEnd = !waitsToScrollToEnd && (followsEnd || isAtEnd)
         collection.collectionViewLayout.invalidateLayout()
         if wasAtEnd && hasLanded { scrollToEnd(animated: false) }
         showBar()
@@ -825,7 +841,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let wasAtEnd = followsEnd || isAtEnd
+        let wasAtEnd = !waitsToScrollToEnd && (followsEnd || isAtEnd)
         if collection.frame != view.bounds { collection.frame = view.bounds }
         let bottom = view.bounds.maxY - barHost.view.frame.minY + Metrics.margin
         let top = view.safeAreaInsets.top + Metrics.margin

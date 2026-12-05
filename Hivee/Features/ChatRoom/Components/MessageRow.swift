@@ -17,7 +17,7 @@ import UIKit
 ///
 /// A message just sent here starts as the control it was sent from (the composer's field, or a
 /// button): on its first frame its outline is drawn over the control, at its size and corners,
-/// then rises into its own place on the shared spring, moving sideways without overshoot, while
+/// then curves into its own place along `SendMotion`, sliding sideways and rising together while
 /// the outline eases to its own size. Its row has its final size from the start, so nothing around
 /// it moves; only the drawing does. The contents are laid out once, at their final size: typed
 /// text starts lined up with the field's and travels along; anything else fades in, clipped to the
@@ -45,7 +45,10 @@ struct MessageRow: View {
     @State private var isLaunched = false
     @State private var isMovedAcross = false
     @State private var isMovedUp = false
-    @State private var isResized = false
+    /// On the slide's timing: a bubble from the field in its own shape.
+    @State private var isShaped = false
+    /// On the rise's: anything that grows (a file, a photo, big emoji) at its size, and faded in.
+    @State private var isGrown = false
     /// Set once its shape has reached its own size, when the clip that kept the contents inside
     /// the growing shape comes off, so nothing drawn around it (a photo's shadow) stays cut away.
     @State private var hasLanded = false
@@ -110,6 +113,15 @@ struct MessageRow: View {
         /// shape grows instead, so it starts at 1.
         var scale: CGFloat = 1
         var anchor: UnitPoint = .center
+        /// Its shape eases to the message's on the slide's timing, as a bubble leaving the field
+        /// shrinks; otherwise (growing out of a button) on the rise's.
+        var shapesFirst = false
+
+        /// The slide and shrink's timing, its bounce kept within `SendMotion.maxOvershoot` for
+        /// the longest of the moves.
+        var across: Animation {
+            SendMotion.across(travel: max(abs(offset.width), abs(grow.width), abs(grow.height)))
+        }
     }
 
     /// The same message in a row with the other items of its pick, as the list groups them.
@@ -148,8 +160,6 @@ struct MessageRow: View {
         static let oppositeInset: CGFloat = 48
         /// The widest a message gets, so lines stay readable on iPad and other wide screens.
         static let maxWidth = ReadableWidth.max
-        /// How long a just-sent row gets to settle in the list before it starts from the field.
-        static let settleDelay: TimeInterval = 0.05
         /// How small a message from the other person starts when it pops in.
         static let popScale: CGFloat = 0.4
     }
@@ -330,11 +340,14 @@ struct MessageRow: View {
     /// starts at the size and corners of the control it was sent from.
     private var surface: some View {
         let atField = launch != nil
+        // A bubble from the field shrinks into shape first; anything growing from a button does
+        // so as it rises.
+        let isResized = launch?.shapesFirst == true ? isShaped : isGrown
         let launchShape = MessageShape(grow: atField && !isResized ? launch!.grow : .zero,
                                        cornerRadius: atField && !isResized ? launch!.cornerRadius : look.cornerRadius,
                                        size: look.outlineSize)
         let textShift: CGSize = atField && !isResized ? launch!.textShift : .zero
-        let contentOpacity: Double = launch?.fadesIn == true && !isResized ? 0 : 1
+        let contentOpacity: Double = launch?.fadesIn == true && !isGrown ? 0 : 1
         return contents
             // A message whose outline is only part of it (a file) puts its menu on that part itself,
             // so only its picture lifts and its name stays in place.
@@ -344,7 +357,7 @@ struct MessageRow: View {
             .modifier(MessageBubble(bubble: look.bubble, isOutgoing: message.isOutgoing, shape: launchShape))
             // A message without a bubble is itself what leaves the control: it starts at the
             // control's size and grows into place as it rises.
-            .scaleEffect(atField && !isResized ? launch!.scale : 1, anchor: launch?.anchor ?? .center)
+            .scaleEffect(atField && !isGrown ? launch!.scale : 1, anchor: launch?.anchor ?? .center)
             // Contents larger than the source it starts from stay inside the growing outline.
             .modifier(LaunchClip(shape: launch?.clips == true && !hasLanded ? launchShape : nil))
     }
@@ -395,7 +408,7 @@ struct MessageRow: View {
         return surface
             .modifier(LaunchMeasure(isMeasuring: launchSource != nil && !isLaunched, measured: place))
             .offset(x: launchOffset.width)
-            .animation(SendMotion.across, value: isMovedAcross)
+            .animation(launch?.across ?? SendMotion.across, value: isMovedAcross)
             // Its own effect rather than a second offset, which joins the first and would take the
             // sideways timing with it.
             .modifier(VerticalShift(y: launchOffset.height))
@@ -462,8 +475,8 @@ struct MessageRow: View {
         }
     }
 
-    /// Places the message over its source, then lets it go along `SendMotion`: sideways first, then
-    /// up with a slight spring, its shape easing to size alongside the sideways slide.
+    /// Places the message over its source, then lets it go along `SendMotion`: into its shape and
+    /// sideways, and up on a slower-starting spring, so the path curves.
     ///
     /// The list settles a new row over a frame or two (it first lays it out before keeping its
     /// end in view), so the start is measured again on every change until then; a first attempt
@@ -500,7 +513,8 @@ struct MessageRow: View {
                               return CGSize(width: source.leading - own.leading, height: source.top - own.top)
                           } ?? .zero,
                           fadesIn: contents == .fadeIn,
-                          clips: alignedInsets == nil)
+                          clips: alignedInsets == nil,
+                          shapesFirst: alignedInsets != nil)
         settle(next, isFirst: isFirst)
     }
 
@@ -540,16 +554,19 @@ struct MessageRow: View {
            abs(launch.offset.height - next.offset.height) < 0.5 { return }
         launch = next
         guard isFirst else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.settleDelay + launchDelay) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + SendMotion.settleDelay + launchDelay) {
             isLaunched = true
             DispatchQueue.main.async {
                 launchSource = nil
-                // The timing of each move is set where it is drawn; this one, the longest, only
-                // reports when the message has landed.
+                // Into shape and across to its side, and up at the same time on its own, slower
+                // starting timing, so the path curves.
+                withAnimation(launch?.across ?? SendMotion.across) {
+                    isMovedAcross = true
+                    isShaped = true
+                }
                 withAnimation(SendMotion.up) {
                     isMovedUp = true
-                    isMovedAcross = true
-                    isResized = true
+                    isGrown = true
                 } completion: { hasLanded = true }
             }
         }
