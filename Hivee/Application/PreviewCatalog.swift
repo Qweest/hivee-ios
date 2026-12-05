@@ -6,6 +6,8 @@ import SwiftUI
 /// states and galleries push as they do in the app, and the menu sets the appearance and text size
 /// for all of them. A new screen state appears here by itself; a new gallery needs its entry below.
 struct PreviewCatalog: View {
+    /// When opened from the app's Home, a Close button that goes back to it.
+    var close: (() -> Void)? = nil
     @State private var colorScheme: ColorScheme?
     @State private var textSize: DynamicTypeSize?
     @State private var home: HomePreviewState?
@@ -37,6 +39,11 @@ struct PreviewCatalog: View {
             }
             .navigationTitle("Previews")
             .toolbar {
+                if let close {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Close", systemImage: "xmark", action: close)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) { appearanceMenu }
             }
         }
@@ -90,6 +97,7 @@ struct PreviewCatalog: View {
             Entry("Files") { FileContentGallery() },
             Entry("Photo bubbles") { PhotoBubbleGallery() },
             Entry("Video bubbles") { VideoBubbleGallery() },
+            Entry("Stacks") { MessageStackGallery() },
             Entry("Voice messages") { VoiceMessageGallery() },
             Entry("Message list, unread") { MessageCollectionGallery(unread: 6) },
             Entry("Message list, unread from a new day") { MessageCollectionGallery(unread: 3) },

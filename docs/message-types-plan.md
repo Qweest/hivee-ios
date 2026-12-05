@@ -9,8 +9,7 @@ Each phase is one commit with its own previews, docs and checks, done in this or
 ## Applies to every phase
 
 - **Bubbles stay for text only.** Files, photos, videos and voice each get their own shape.
-- **Tails:** a non-text message never has a tail and ends the run, so the text bubble just
-  before it gets the tail.
+- **No tails:** no message has a tail, bubbles included. A few emoji on their own have no bubble.
 - **One shape per message:** the message's own shape is used for the sending animation, the
   long-press lift and the tap area.
 - **Status (done):** "Not sent" is a red "!" badge beside the message that opens a dialog with
@@ -75,7 +74,10 @@ icon, with its name underneath. No card, no fill.
 - **Kept:** the size limits, crops, blurred preview, glass button, pills, status badge and the launch
   from the Gallery or Camera button.
 
-## Phase 3: Voice
+## Phase 3: Voice (postponed)
+
+Set aside for now; the voice bubble stays as it is.
+
 
 **Vision:** just a circle.
 
@@ -90,21 +92,25 @@ icon, with its name underneath. No card, no fill.
   length. Every voice message is the same size.
 - **Failed:** the status badge beside it. **Unavailable:** the crossed-out cloud in the middle, in place of play; tapping explains.
 
-## Phase 4: Grouping
+## Phase 4: Grouping (done)
 
-**Vision:** one item is full size; 2 or more from one send become a smaller stack.
+**Vision:** one item is full size; 2 or more from one pick become a smaller stack. Described in
+`docs/product/messages.md` under "Picked together".
 
 - **What groups:** back-to-back messages from one sender of the same kind (files with files;
-  photos and videos together), sent within a couple of seconds of each other. Voice messages
-  don't group.
-- **Stack:** items at about 70% of their normal size, with the top one flat and up to two
-  peeking out behind it, slightly turned and offset, plus a count capsule ("4").
-- **Tap:** it fans out into a horizontal strip of the smaller items, right in the conversation,
-  on a spring with a little stagger. Tapping an item opens it, and tapping outside or scrolling
-  away collapses the strip. With Reduce Motion it crossfades.
-- **Long-press:** on the stack it offers Share All and Delete All; on an item in the fanned-out
-  strip, that item's own menu.
-- **Failed or unavailable items:** the stack shows the status badge (or a crossed-out cloud), and it appears on that
-  item when fanned out.
-- **VoiceOver:** "4 photos"; activating it fans the stack out.
-- **Engine:** none needed. Grouping is worked out from timing and kind on this device only.
+  photos and videos together), sent at most a second after the first. Voice messages don't group.
+- **Arriving:** live items from the other person wait until 0.3 s pass with nothing new (at most
+  1 s), so a pick appears at once as a stack.
+- **Stack:** each card is the item as on its own (button, pills): photos and videos scaled to one fixed
+  height (136 pt, width up to 260), files at full size with the name under the top one only. The first on top and two peeking out (more under the third),
+  every card but a top file slightly turned and shifted by an amount seeded from its message. No
+  count. The stack
+  shows the badge of its first item that has one.
+- **Tap or long-press:** anywhere on the stack, its buttons and badge included, spreads it into a
+  horizontal strip of the items at the same size and height (the top card stays put, the rest slide
+  out away from the sender's side), each a message of its own (button, tap, menu,
+  badge). Any touch elsewhere on the room's screen folds it back. The pile and the strip are the
+  same item views in one layout that moves them, so nothing fades or swaps.
+- **Joining and deleting:** an item that joins grows in from 60% while fading in; a deleted one
+  shrinks to 60% while fading out once its menu has closed, and the others close the gap.
+- **Later, maybe:** a menu for the whole stack (Share All, Delete All).

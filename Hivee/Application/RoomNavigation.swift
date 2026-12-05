@@ -20,6 +20,8 @@ struct RoomNavigation: View {
     var startsEditing = false
     /// Previews only: a Close button on Home, for the preview catalog's full-screen Home.
     var previewClose: (() -> Void)? = nil
+    /// Debug builds only: a button on Home that opens the preview catalog.
+    var openPreviewCatalog: (() -> Void)? = nil
     /// The path holds copies of the open rooms, so a room screen keeps its content after the
     /// room's data is deleted, through the zoom back to Home.
     @State private var path: [Room] = []
@@ -69,6 +71,11 @@ struct RoomNavigation: View {
                     if let previewClose {
                         ToolbarItem(placement: .topBarLeading) {
                             Button("Close", systemImage: "xmark", action: previewClose)
+                        }
+                    }
+                    if let openPreviewCatalog {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Previews", systemImage: "square.grid.2x2", action: openPreviewCatalog)
                         }
                     }
                 }

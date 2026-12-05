@@ -22,6 +22,7 @@ struct MediaStatusButton: View {
     var diameter: CGFloat = 52
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExplaining = false
+    @Environment(\.isInFoldedStack) private var isInFoldedStack
 
     /// The symbols stay in proportion to the circle. The circle doesn't grow with the user's text
     /// size, so neither does its symbol, which would otherwise outgrow it.
@@ -63,8 +64,11 @@ struct MediaStatusButton: View {
         }
         .buttonStyle(.plain)
         // Not disabled, which would dim the spinner and the play symbol; it simply stops taking taps.
-        .allowsHitTesting(isDownload || unavailableNoun != nil)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .allowsHitTesting(takesTaps)
+        // Interactive glass lights up for touches around it too, not only on the button: a
+        // long-press on a folded stack lit every card's button at once. So it reacts only while
+        // the button itself can be tapped.
+        .glassEffect(takesTaps && !isInFoldedStack ? .regular.interactive() : .regular, in: .circle)
         .unavailableAlert(isPresented: $isExplaining, noun: unavailableNoun ?? "file")
         .accessibilityLabel(spokenLabel)
         .accessibilityValue(sizeText)
@@ -87,6 +91,8 @@ struct MediaStatusButton: View {
         if case .unavailable(let noun) = status { noun } else { nil }
     }
 
+    private var takesTaps: Bool { isDownload || unavailableNoun != nil }
+
     private var isDownload: Bool {
         if case .download = status { true } else { false }
     }
@@ -94,6 +100,12 @@ struct MediaStatusButton: View {
     private var sizeText: String {
         if case .download(let size) = status { FileContent.sizeText(size) } else { "" }
     }
+}
+
+extension EnvironmentValues {
+    /// Inside a card of a folded stack, where a press spreads the stack rather than reaching the
+    /// card's own controls.
+    @Entry var isInFoldedStack = false
 }
 
 extension View {

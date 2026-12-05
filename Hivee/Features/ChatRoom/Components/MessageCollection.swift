@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// A connected room's conversation: a UIKit collection view with the bottom bar (composer or
 /// footer) pinned to the keyboard, so the list, the bar and the keyboard move together, including
@@ -42,8 +43,21 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var collection: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, String>!
     private let barHost = UIHostingController(rootView: AnyView(EmptyView()))
+    /// Every message shown, by id.
     private var messages: [String: ChatMessage] = [:]
+    /// The rows, each named after its first message: one message, or the items of one pick shown
+    /// as a stack.
+    private var rows: [String: [ChatMessage]] = [:]
+    /// The messages shown, oldest first.
+    private var shown: [ChatMessage] = []
     private var order: [String] = []
+    /// Photos, videos and files arriving live wait here a moment, so one pick appears at once.
+    private var hold = ArrivalHold()
+    private var holdTimer: Timer?
+    /// The messages as last handed over, including any held back.
+    private var latest: (messages: [ChatMessage], newMessageCount: Int) = ([], 0)
+    /// Stacks spread out into a strip of their items.
+    private var fannedOut: Set<String> = []
     private var newMessageCount = 0
     private var isOutdated = false
     private var launch: SendLaunch?
@@ -118,6 +132,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         static let sameSenderSpacing: CGFloat = 1
         /// The same sender again after a pause: more than a quick follow-up, less than a reply.
         static let pauseSpacing: CGFloat = 6
+        /// Next to a message without a bubble (a photo, video, file, stack or big emoji) from the
+        /// same sender: it has no edge of its own, and a file's name and size end it, so it needs
+        /// more room than a bubble to read as separate.
+        static let unboxedSpacing: CGFloat = 10
         /// How long after the previous message a follow-up from the same sender still counts as
         /// part of the same burst.
         static let burst: TimeInterval = 60
@@ -142,6 +160,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         view.backgroundColor = .clear
 
         stack.height = { [unowned self] index, width in height(at: index, width: width) }
+        stack.raisedIndex = { [unowned self] in fannedOut.first.flatMap { order.firstIndex(of: $0) } }
         stack.sideInsets = { [unowned self] in view.safeAreaInsets }
         collection = UICollectionView(frame: view.bounds, collectionViewLayout: stack)
         collection.backgroundColor = .clear
@@ -160,7 +179,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
                                                name: UIResponder.keyboardDidShowNotification, object: nil)
         collection.topEdgeEffect.style = .soft
         collection.bottomEdgeEffect.style = .soft
-        let tap = UITapGestureRecognizer(target: self, action: #selector(closeKeyboard))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.cancelsTouchesInView = false
         collection.addGestureRecognizer(tap)
         view.addSubview(collection)
@@ -213,21 +232,28 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // Only a real update: the view can load before SwiftUI hands over any messages, and an
         // empty stand-in applied here would count as what the room opened with, so messages
         // already there when it reopens popped in again as new.
-        if let first = pending {
+        if pending != nil {
             pending = nil
-            apply(first.messages, newMessageCount: first.newMessageCount)
+            applyLatest()
         }
     }
 
     private func row(_ message: ChatMessage, at index: Int, isRevealed: Bool) -> some View {
         let launch = launchSource(for: message)
+        let items = rows[message.id] ?? [message]
         return MessageRow(message: message, retry: { [weak self] in self?.beginRetry(message) },
                       delete: { [weak self] in self?.beginDelete(message) },
                       download: { [weak self] in self?.download(message) },
                       open: { [weak self] in self?.open(message) },
-                      isRevealed: isRevealed, hasTail: endsRun(at: index),
+                      isRevealed: isRevealed,
                       status: MessageStatusBadge.status(for: message), launchFrom: launch?.source,
                       launchDelay: launch?.delay ?? 0)
+            .group(items, isFannedOut: fannedOut.contains(message.id),
+                   fan: { [weak self] isOut in self?.fan(message.id, out: isOut) },
+                   actions: StackItemActions(retry: { [weak self] in self?.beginRetry($0) },
+                                           delete: { [weak self] in self?.beginDelete($0) },
+                                           download: { [weak self] in self?.download($0) },
+                                           open: { [weak self] in self?.open($0) }))
             .id(message.id)
             .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin)
@@ -275,9 +301,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             return measured
         }
         guard let message = messages[order[index]] else { return 0 }
+        let items = rows[message.id] ?? [message]
+        // A stack is as tall spread out as folded (`StackLayout`), so it is measured folded.
         let key = "\(message.id)|\(message.text.hashValue)|\(message.file?.name.hashValue ?? 0)|\(spacing(before: index))"
+            + "|\(items.map(\.id).joined(separator: ","))"
         if let cached = heights[key] { return cached }
-        sizer.rootView = AnyView(MessageRow(message: message).padding(.top, spacing(before: index))
+        sizer.rootView = AnyView(MessageRow(message: message).group(items, isFannedOut: false)
+            .padding(.top, spacing(before: index))
             .padding(.horizontal, Metrics.margin).environment(\.dynamicTypeSize, textSize))
         let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
         heights[key] = measured
@@ -291,18 +321,12 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             return Metrics.newSenderSpacing
         }
         guard previous.isOutgoing == current.isOutgoing else { return Metrics.newSenderSpacing }
-        // Bubbles in a quick run sit almost touching; a message without a bubble (a photo, video or file) gets room
-        // around it instead, and ends the run, so the bubble before it has the tail.
-        guard MessageLook.for(previous).isBubble, MessageLook.for(current).isBubble else { return Metrics.pauseSpacing }
+        // Bubbles in a quick run sit almost touching; a message without a bubble (a photo, video,
+        // file or big emoji) gets more room around it instead, whatever the time between.
+        guard MessageLook.for(previous).isBubble, MessageLook.for(current).isBubble else { return Metrics.unboxedSpacing }
         // Measured from the message just before, so a long run of quick messages stays together.
         let isBurst = current.date.timeIntervalSince(previous.date) < Metrics.burst
         return isBurst ? Metrics.sameSenderSpacing : Metrics.pauseSpacing
-    }
-
-    /// Whether the message at `index` is the last of a quick run from its sender: nothing quick
-    /// from the same sender follows it, so it has the tail.
-    private func endsRun(at index: Int) -> Bool {
-        index + 1 >= order.count || spacing(before: index + 1) != Metrics.sameSenderSpacing
     }
 
     /// Where a message just sent here starts, and how long it waits: messages sent together leave
@@ -311,8 +335,6 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         guard let launch, let position = launch.messageIDs.firstIndex(of: message.id), message.itemID == nil else { return nil }
         return (launch.source, Double(position) * Metrics.revealStagger)
     }
-
-    @objc private func closeKeyboard() { view.endEditing(true) }
 
     /// Once a keyboard dragged away has gone, a conversation that was at its end when the drag
     /// began settles back there, so the newest message sits just above the composer again rather
@@ -355,25 +377,54 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         self.isOutdated = isOutdated
         showBar()
         // The first update can come before the view has loaded; it is applied then.
+        latest = (list, newMessageCount)
         guard isViewLoaded else {
             pending = (list, newMessageCount)
             return
         }
-        apply(list, newMessageCount: newMessageCount)
+        applyLatest()
         // A reload that changed nothing still lets the list open.
         if wasOutdated, !isOutdated { land() }
+    }
+
+    /// Shows the latest messages, less any photos, videos or files from the other person still held
+    /// back so one pick appears at once. While some are held, nothing about them shows: no row, no
+    /// date or "New" pill, no scrolling and no counting as read; letting them through does all of
+    /// that at once, as for any new message.
+    private func applyLatest() {
+        let visible = hold.visible(latest.messages, isLive: hasOpened, now: .now)
+        apply(visible, newMessageCount: hold.isHolding ? newMessageCount : latest.newMessageCount)
+        holdTimer?.invalidate()
+        holdTimer = nil
+        if let deadline = hold.deadline {
+            holdTimer = Timer.scheduledTimer(withTimeInterval: max(deadline.timeIntervalSinceNow, 0), repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.applyLatest() }
+            }
+        }
     }
 
     private func apply(_ list: [ChatMessage], newMessageCount: Int) {
 
         let oldOrder = order
         let oldMessages = messages
+        let oldRows = rows
         let wasNearEnd = isNearEnd
         let wasAtEnd = isAtEnd
         let isNewMessage = newMessageCount != self.newMessageCount
         self.newMessageCount = newMessageCount
         messages = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-        order = withPills(list.map(\.id))
+        shown = list
+        let groups = MessageGroups.group(list)
+        rows = Dictionary(groups.map { ($0[0].id, $0) }, uniquingKeysWith: { _, last in last })
+        // A stack whose first item was deleted is now named after its next one; it stays spread out.
+        fannedOut = Set(fannedOut.compactMap { id in
+            if rows[id] != nil { return id }
+            let old = Set((oldRows[id] ?? []).map(\.id))
+            return rows.first { $0.value.contains { old.contains($0.id) } }?.key
+        })
+        fannedOut.formIntersection(rows.filter { $0.value.count > 1 }.keys)
+        let rowIDs = groups.map { $0[0].id }
+        order = withPills(rowIDs)
         // A day that starts during the visit (a message arriving or sent after midnight) fades in
         // its pill; days there when the room opened, or loaded before it landed, are simply there.
         if hasLanded {
@@ -382,7 +433,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // Messages there when the room opens were seen before, unless unread (below).
         let isOpening = !hasOpened
         hasOpened = true
-        guard order != oldOrder || messages != oldMessages else { return }
+        guard order != oldOrder || messages != oldMessages || rows != oldRows else { return }
         // A message from the other person arriving live waits to be seen, including the very
         // first one in an empty room; anything else, there when the room opened or brought in by
         // a load, is simply there.
@@ -402,27 +453,24 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             // the engine's own status rather than by counting back from the newest: an older
             // message left unread would otherwise never be seen. Picked before the rows are
             // drawn, so none is drawn in place first.
-            let unread = order.filter { messages[$0].map { !$0.isOutgoing && $0.isUnread } == true }
+            let unread = order.filter { rows[$0]?.contains { !$0.isOutgoing && $0.isUnread } == true }
             waiting.formUnion(unread)
             revealed.subtract(unread)
             firstUnread = unread.first
-            order = withPills(list.map(\.id))
+            order = withPills(rowIDs)
         }
 
         let oldIndex = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
         let removed = !Set(oldOrder).isSubset(of: order)
         let added = order.contains { oldIndex[$0] == nil }
-        // Rows whose message changed, or whose neighbor above or below changed or got a new time
-        // once stored: the spacing depends on the one above, the tail on the one below.
+        // Rows whose message changed, or whose neighbor above changed or got a new time once
+        // stored: the spacing depends on the one above.
         let reconfigure = order.enumerated().compactMap { index, id -> String? in
             guard let old = oldIndex[id] else { return nil }
             let above = index > 0 ? order[index - 1] : nil
-            let below = index + 1 < order.count ? order[index + 1] : nil
-            let oldBelow = old + 1 < oldOrder.count ? oldOrder[old + 1] : nil
-            let retimed = { (id: String?) in id.map { self.messages[$0]?.date != oldMessages[$0]?.date } == true }
-            let neighborChanged = above != (old > 0 ? oldOrder[old - 1] : nil) || below != oldBelow
-                || retimed(above) || retimed(below)
-            return messages[id] != oldMessages[id] || neighborChanged ? id : nil
+            let retimed = above.map { self.messages[$0]?.date != oldMessages[$0]?.date } == true
+            let neighborChanged = above != (old > 0 ? oldOrder[old - 1] : nil) || retimed
+            return messages[id] != oldMessages[id] || rows[id] != oldRows[id] || neighborChanged ? id : nil
         }
         // Every message going at once, as when the room is cleared: the ones on screen sweep out.
         if hasLanded, !reduceMotion, !oldMessages.isEmpty, oldMessages.keys.allSatisfy({ messages[$0] == nil }) {
@@ -435,7 +483,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
         // Removals animate: the collection view closes the gap and moves the offset together.
         // Everything else applies at once; new bubbles animate themselves.
-        let animates = hasLanded && removed && !added && !reduceMotion
+        // So does a stack gaining or losing items, whose row changes height between one item and more.
+        let regrouped = reconfigure.contains { oldRows[$0]?.count != rows[$0]?.count }
+        let animates = hasLanded && (removed || regrouped) && !added && !reduceMotion
         dataSource.apply(snapshot, animatingDifferences: animates)
         collection.layoutIfNeeded()
 
@@ -450,7 +500,58 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         } else if !animates, wasAtEnd {
             scrollToEnd(animated: false)
         }
+        // An item that joins a stack already drawn in place is seen with it.
+        let joined = rows.filter { revealed.contains($0.key) }.values.joined()
+            .filter { oldMessages[$0.id] == nil && !$0.isOutgoing && $0.id != rows[$0.id]?.first?.id }
+        if !joined.isEmpty, UIApplication.shared.applicationState == .active {
+            DispatchQueue.main.async { [seen] in seen(Array(joined)) }
+        }
         revealSeen()
+    }
+
+    // MARK: Stacks
+
+    /// Spreads a stack out into a strip of its items, or folds it back; only one is spread out at a
+    /// time. The rows around it move to make room on the shared spring.
+    private func fan(_ id: String, out: Bool) {
+        let ids = out ? fannedOut.union([id]) : fannedOut.subtracting([id])
+        setFannedOut(out ? [id] : ids, changed: fannedOut.union(ids))
+    }
+
+    private func setFannedOut(_ ids: Set<String>, changed: Set<String>) {
+        guard ids != fannedOut else { return }
+        fannedOut = ids
+        reconfigure(Array(changed))
+        if reduceMotion {
+            collection.collectionViewLayout.invalidateLayout()
+            collection.layoutIfNeeded()
+        } else {
+            UIView.animate(springDuration: 0.45, bounce: 0) {
+                self.collection.collectionViewLayout.invalidateLayout()
+                self.collection.layoutIfNeeded()
+            }
+        }
+    }
+
+    /// Folds a spread-out stack once it has scrolled out of view.
+    private func foldOffscreen() {
+        guard let id = fannedOut.first, let index = order.firstIndex(of: id),
+              let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame else { return }
+        if !frame.intersects(collection.bounds) { setFannedOut([], changed: fannedOut) }
+    }
+
+    @objc private func tapped(_ tap: UITapGestureRecognizer) {
+        view.endEditing(true)
+    }
+
+    /// A finger going down anywhere on the room's screen but on the spread-out stack folds it back:
+    /// on another message, the composer or the top bar, or to start scrolling. Touches on what is
+    /// shown over the screen, such as a stack item's long-press menu, don't count.
+    private func touchedDown(_ touch: UITouch) {
+        guard let id = fannedOut.first, let index = order.firstIndex(of: id),
+              let root = view.window?.rootViewController?.view, touch.view?.isDescendant(of: root) == true,
+              let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame else { return }
+        if !frame.contains(touch.location(in: collection)) { setFannedOut([], changed: fannedOut) }
     }
 
     // MARK: Unread and new messages
@@ -482,7 +583,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// renamed, so a room left open overnight no longer says "Today" for yesterday.
     private func dayChanged() {
         guard isViewLoaded, hasOpened else { return }
-        apply(order.compactMap { messages[$0] }, newMessageCount: newMessageCount)
+        apply(shown, newMessageCount: newMessageCount)
         reconfigure(order.filter { Self.isDayPill($0) })
         collection.collectionViewLayout.invalidateLayout()
     }
@@ -524,7 +625,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             guard let frame = stack.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame,
                   frame.minY < line else { continue }
             waiting.remove(id)
-            if let message = messages[id], !message.isOutgoing { seenNow.append(message) }
+            seenNow += (rows[id] ?? []).filter { !$0.isOutgoing }
             let start = max(now, nextReveal)
             nextReveal = start + Metrics.revealStagger
             DispatchQueue.main.asyncAfter(deadline: .now() + (start - now)) { [weak self] in
@@ -564,7 +665,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     }
 
     private func slideOut(_ message: ChatMessage, then remove: (ChatMessage) -> Void) {
-        guard !reduceMotion, let index = order.firstIndex(of: message.id),
+        // An item of a stack leaves with the strip's own animation; only a row of its own slides.
+        guard !reduceMotion, rows[message.id]?.count == 1, let index = order.firstIndex(of: message.id),
               let cell = collection.cellForItem(at: IndexPath(item: index, section: 0)),
               let picture = cell.contentView.snapshotView(afterScreenUpdates: true) else {
             remove(message)
@@ -645,6 +747,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         if scrollView.isTracking || scrollView.isDecelerating { followsEnd = isAtEnd }
         revealSeen()
+        foldOffscreen()
     }
 
     private func scrollToEnd(animated: Bool) {
@@ -657,6 +760,19 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         } else {
             collection.contentOffset = target
         }
+    }
+
+    /// Watches every touch on the window while the room is on screen, for `touchedDown`.
+    private lazy var touchObserver = TouchDownObserver { [weak self] in self?.touchedDown($0) }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        view.window?.addGestureRecognizer(touchObserver)
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        touchObserver.view?.removeGestureRecognizer(touchObserver)
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -727,6 +843,9 @@ final class MessageStackLayout: UICollectionViewLayout {
     /// view's own catch up a pass later while rotating, so rows measured with them came out at the
     /// old width and the conversation's height changed after it had been kept at its end.
     var sideInsets: () -> UIEdgeInsets = { .zero }
+    /// The row drawn above the others: a spread-out stack, whose longer file names may reach past
+    /// its bottom over the rows below.
+    var raisedIndex: () -> Int? = { nil }
     private var frames: [CGRect] = []
     private var contentHeight: CGFloat = 0
 
@@ -762,6 +881,7 @@ final class MessageStackLayout: UICollectionViewLayout {
     private func attributes(at index: Int) -> UICollectionViewLayoutAttributes {
         let attributes = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: index, section: 0))
         attributes.frame = frames[index]
+        attributes.zIndex = index == raisedIndex() ? 1 : 0
         return attributes
     }
 
@@ -808,6 +928,31 @@ final class MessageCell: UICollectionViewCell {
         super.layoutSubviews()
         host?.view.frame = contentView.bounds
     }
+}
+#endif
+
+#if os(iOS)
+/// Tells `began` about each finger that goes down in its view, without ever recognizing anything,
+/// so every other gesture and control there works as before.
+final class TouchDownObserver: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    private let began: (UITouch) -> Void
+
+    init(began: @escaping (UITouch) -> Void) {
+        self.began = began
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+        delegate = self
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        touches.forEach(began)
+        state = .failed
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 #endif
 

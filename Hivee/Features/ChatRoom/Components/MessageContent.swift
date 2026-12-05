@@ -3,13 +3,12 @@ import SwiftUI
 
 /// How one kind of message is drawn inside its row: the outline the row starts it from, lifts on
 /// long-press, takes taps in and clips it to, and the bubble filling that outline, if any. Text and
-/// voice messages are bubbles; a photo or video is its picture; a file is its icon with its name
-/// under it, and its outline is just the icon.
+/// voice messages are bubbles, except a few emoji on their own, which sit straight on the room; a
+/// photo or video is its picture; a file is its icon with its name under it, and its outline is
+/// just the icon.
 struct MessageLook: Equatable {
     /// The outline's corner radius; half its size makes a circle.
     var cornerRadius: CGFloat
-    /// Whether the outline has the tail when the message ends a run.
-    var hasTail: Bool
     /// The bubble behind the message, or nil for a message that draws its own look.
     var bubble: Bubble?
     /// The outline's size, at the top middle of the message, for a message whose outline is only
@@ -43,15 +42,20 @@ struct MessageLook: Equatable {
     static func `for`(_ message: ChatMessage) -> MessageLook {
         if let file = message.file, file.media == nil, file.voice == nil {
             let side = FileContent.pictureSide
-            return MessageLook(cornerRadius: FileContent.pictureCornerRadius, hasTail: false, bubble: nil,
+            return MessageLook(cornerRadius: FileContent.pictureCornerRadius, bubble: nil,
                                outlineSize: CGSize(width: side, height: side))
         }
         if let media = message.file?.media {
-            // The picture is the message: no bubble, no tail, its own corners.
-            return MessageLook(cornerRadius: MediaContent.cornerRadius(for: media.kind), hasTail: false, bubble: nil)
+            // The picture is the message: no bubble, its own corners.
+            return MessageLook(cornerRadius: MediaContent.cornerRadius(for: media.kind), bubble: nil)
+        }
+        if MessageContent.isEmojiOnly(message) {
+            // Big emoji are the message, as a sticker would be. The outline is never drawn: it is the
+            // tap area; the long-press lifts the emoji alone (`EmojiOutline`).
+            return MessageLook(cornerRadius: bubbleCornerRadius, bubble: nil)
         }
         let insets: EdgeInsets = message.file?.voice != nil ? voiceInsets : textInsets
-        return MessageLook(cornerRadius: bubbleCornerRadius, hasTail: true, bubble: Bubble(insets: insets))
+        return MessageLook(cornerRadius: bubbleCornerRadius, bubble: Bubble(insets: insets))
     }
 }
 
@@ -104,13 +108,75 @@ extension EnvironmentValues {
     @Entry var messageMenu: MessageMenuItems?
 }
 
-/// What a message shows, by kind: its text (one to three emoji shown big), a photo or video, a
+/// The drawn pixels of a few big emoji, as a shape over the text's frame. A long-press lifts only
+/// what is inside its shape and fills the rest with a plain backdrop, which would show as a
+/// rounded plate behind the emoji; traced pixel by pixel, nothing but the emoji lifts.
+struct EmojiOutline: Shape {
+    /// The emoji's pixels, in a unit square standing for the text's frame.
+    let unitPath: Path
+
+    @MainActor init(text: String) {
+        unitPath = Self.unitPath(for: text)
+    }
+
+    func path(in rect: CGRect) -> Path {
+        unitPath.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)
+            .scaledBy(x: rect.width, y: rect.height))
+    }
+
+    /// The size the emoji are traced at: as many pixels as a big emoji has on a 3× screen.
+    private static let traceSize: CGFloat = 180
+    /// Pixels fainter than this (of 255) are left out: only the softest edge, which the backdrop
+    /// can't show through anyway.
+    private static let minimumAlpha: UInt8 = 8
+    @MainActor private static var traced: [String: Path] = [:]
+
+    /// Traced once per text, by SwiftUI itself, so the pixels sit where the message draws them.
+    @MainActor private static func unitPath(for text: String) -> Path {
+        if let path = traced[text] { return path }
+        let renderer = ImageRenderer(content: Text(text).font(.system(size: traceSize)))
+        renderer.scale = 1
+        guard let image = renderer.cgImage, image.width > 0, image.height > 0 else { return Path() }
+        let width = image.width, height = image.height
+        var alpha = [UInt8](repeating: 0, count: width * height)
+        let drew = alpha.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                          bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                                          bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drew else { return Path() }
+        // Each row's runs of drawn pixels, as thin rectangles; the context's rows run top down.
+        var path = Path()
+        let unitX = 1 / CGFloat(width), unitY = 1 / CGFloat(height)
+        for row in 0..<height {
+            var start: Int?
+            for column in 0...width {
+                let isDrawn = column < width && alpha[row * width + column] > minimumAlpha
+                if isDrawn, start == nil { start = column }
+                if !isDrawn, let first = start {
+                    path.addRect(CGRect(x: CGFloat(first) * unitX, y: CGFloat(row) * unitY,
+                                        width: CGFloat(column - first) * unitX, height: unitY))
+                    start = nil
+                }
+            }
+        }
+        traced[text] = path
+        return path
+    }
+}
+
+/// What a message shows, by kind: its text (one to three emoji shown big, without a bubble), a photo or video, a
 /// voice message, or a file.
 struct MessageContent: View {
     let message: ChatMessage
     var download: () -> Void = {}
+    /// A file folded into a stack: drawn solid while it waits, and only the top one with its name.
+    var isCard = false
+    var showsDetails = true
     /// A message of only a few emoji shows them at this size, growing with the user's text size.
-    @ScaledMetric(relativeTo: .body) private var emojiSize: CGFloat = 40
+    @ScaledMetric(relativeTo: .body) private var emojiSize: CGFloat = 60
 
     /// A text message of one to three emoji, shown big.
     static func isEmojiOnly(_ message: ChatMessage) -> Bool {
@@ -123,7 +189,7 @@ struct MessageContent: View {
         } else if let file = message.file, let voice = file.voice {
             VoiceContent(messageID: message.id, file: file, voice: voice, isOutgoing: message.isOutgoing)
         } else if let file = message.file {
-            FileContent(file: file, download: download)
+            FileContent(file: file, download: download, isCard: isCard, showsDetails: showsDetails)
         } else if Self.isEmojiOnly(message) {
             Text(message.text)
                 .font(.system(size: emojiSize))

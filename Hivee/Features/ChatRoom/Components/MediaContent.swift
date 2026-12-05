@@ -46,7 +46,18 @@ struct MediaContent: View {
     /// The outline's corner radius, for a photo or a video.
     static func cornerRadius(for kind: FileAttachment.Media.Kind) -> CGFloat { Metrics.cornerRadius }
 
-    private var aspectRatio: Double { min(max(media.aspectRatio, Metrics.aspectRange.lowerBound), Metrics.aspectRange.upperBound) }
+    private var aspectRatio: Double { Self.aspectRatio(of: media) }
+
+    private static func aspectRatio(of media: FileAttachment.Media) -> Double {
+        min(max(media.aspectRatio, Metrics.aspectRange.lowerBound), Metrics.aspectRange.upperBound)
+    }
+
+    /// The size it is shown at on its own: its proportions, as large as fits the limits.
+    static func size(for media: FileAttachment.Media) -> CGSize {
+        let ratio = aspectRatio(of: media)
+        let width = min(Metrics.maxWidth, Metrics.maxHeight * ratio)
+        return CGSize(width: width, height: width / ratio)
+    }
 
     var body: some View {
         Color.clear

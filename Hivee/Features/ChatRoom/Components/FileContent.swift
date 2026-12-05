@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreText
 import QuickLookThumbnailing
 import SwiftUI
 import UIKit
@@ -16,13 +17,20 @@ import UIKit
 struct FileContent: View {
     let file: FileAttachment
     var download: () -> Void = {}
+    /// A card in a stack: drawn solid even while it waits, as cards overlap and a see-through one
+    /// would show the ones under it.
+    var isCard = false
+    /// Its name and size under the picture; a card behind the top one of a stack shows only its
+    /// picture.
+    var showsDetails = true
     @State private var picture: FileThumbnail?
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.messageMenu) private var menu
-    /// The widest the name's column gets; it grows with the user's text size, so longer words still
-    /// fit a line.
-    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 140
+    /// The widest the name's column gets: the picture's width, so a long name never makes one file
+    /// wider than the next and their pictures stay lined up. It grows with larger text, so words
+    /// still fit a line.
+    @ScaledMetric(relativeTo: .footnote) private var width: CGFloat = 96
 
     /// The square the picture fits in, which is also the outline the message lifts and starts from.
     static let pictureSide: CGFloat = 96
@@ -41,9 +49,11 @@ struct FileContent: View {
         static let nameSpacing: CGFloat = 6
     }
 
-    init(file: FileAttachment, download: @escaping () -> Void = {}) {
+    init(file: FileAttachment, download: @escaping () -> Void = {}, isCard: Bool = false, showsDetails: Bool = true) {
         self.file = file
         self.download = download
+        self.isCard = isCard
+        self.showsDetails = showsDetails
         // One already made shows at once, so a row recreated while scrolling never blinks.
         _picture = State(initialValue: FileThumbnails.shared.cached(for: file, side: Self.pictureSide))
     }
@@ -67,22 +77,24 @@ struct FileContent: View {
         VStack(spacing: Metrics.nameSpacing) {
             pictureView
                 .frame(width: Self.pictureSide, height: Self.pictureSide)
-            VStack(spacing: 1) {
-                Text(file.name)
-                    .font(.footnote)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                Text(Self.sizeText(file.size))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
-            .foregroundStyle(.primary)
-            // As wide as the name needs, up to a column a little wider than the picture, so a file
-            // with a short name lines up with the bubbles around it.
-            .frame(maxWidth: max(width, Self.pictureSide))
+            if showsDetails { details }
         }
         .task(id: FileThumbnails.key(for: file, side: Self.pictureSide)) { await loadPicture() }
+    }
+
+    /// The name, and the size under it.
+    private var details: some View {
+        VStack(spacing: 1) {
+            FileName(name: file.name, width: max(width, Self.pictureSide))
+            Text(Self.sizeText(file.size))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(.primary)
+        // As wide as the name needs, up to the picture's width, so a file with a short name lines
+        // up with the bubbles around it.
+        .frame(maxWidth: max(width, Self.pictureSide))
     }
 
     private var pictureView: some View {
@@ -116,7 +128,7 @@ struct FileContent: View {
             }
             .id(picture?.isPreview)
             .transition(.opacity)
-            .opacity(isWaiting ? Metrics.waitingOpacity : 1)
+            .opacity(isWaiting && !isCard ? Metrics.waitingOpacity : 1)
             if isWaiting {
                 MediaStatusButton(status: buttonStatus, download: download, diameter: Metrics.buttonDiameter)
                     .transition(.opacity)
@@ -282,6 +294,57 @@ final class FileThumbnails: @unchecked Sendable {
         } catch {
             return nil
         }
+    }
+}
+
+/// A file's name on up to two lines: wrapped where it would wrap, and if it is still longer, the
+/// second line shortened in the middle, so the end of the name and its extension always show
+/// (“Photos from the” / “weeken…name.zip”). SwiftUI shortens a name in the middle only on a single
+/// line, so the first line's end is found here and each line is its own text.
+private struct FileName: View {
+    let name: String
+    /// The widest the name's column gets.
+    let width: CGFloat
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
+
+    var body: some View {
+        let lines = Self.lines(of: name, width: width, font: font)
+        VStack(spacing: 0) {
+            Text(lines.first)
+            if let rest = lines.rest {
+                Text(rest).truncationMode(.middle)
+            }
+        }
+        .lineLimit(1)
+        .font(.footnote)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(name)
+    }
+
+    /// The footnote font at the user's text size, as SwiftUI draws it.
+    private var font: UIFont {
+        let traits = UITraitCollection(traitsFrom: [
+            UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize)),
+            UITraitCollection(legibilityWeight: legibilityWeight == .bold ? .bold : .regular),
+        ])
+        return UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits)
+    }
+
+    /// The name split where the system would end its first line at this width; no rest when it
+    /// fits on one line.
+    static func lines(of name: String, width: CGFloat, font: UIFont) -> (first: String, rest: String?) {
+        let text = NSAttributedString(string: name, attributes: [.font: font])
+        let typesetter = CTTypesetterCreateWithAttributedString(text)
+        // A point to spare, so a first line measured as just fitting never gets shortened itself.
+        let count = CTTypesetterSuggestLineBreak(typesetter, 0, Double(width) - 1)
+        let utf16 = name.utf16
+        guard count > 0, count < utf16.count,
+              let end = utf16.index(utf16.startIndex, offsetBy: count).samePosition(in: name) else {
+            return (name, nil)
+        }
+        let first = String(name[..<end]).trimmingCharacters(in: .whitespaces)
+        return (first, String(name[end...]))
     }
 }
 
