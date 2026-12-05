@@ -220,7 +220,9 @@ final class ConversationService: ObservableObject {
     /// the background, then the counts are read again, so they match the engine whether or not it
     /// succeeded.
     private func markSeen(_ messages: [ChatMessage], in id: UUID) {
-        let itemIDs = messages.filter { !$0.isOutgoing }.compactMap(\.itemID)
+        // Only those still unread: a stack is seen as a whole, and some of its items may have
+        // been read before, which would otherwise take the count down too far.
+        let itemIDs = messages.filter { !$0.isOutgoing && $0.isUnread }.compactMap(\.itemID)
         guard !itemIDs.isEmpty, let contact = rooms.contact(for: id) else { return }
         store.setUnread(store.unreadCount(for: id) - itemIDs.count, for: id)
         store.updateConversation(id) { $0.markRead(Set(itemIDs)) }

@@ -187,7 +187,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Spreading out and folding back | the same items move between the pile and the strip on the shared spring; one value from 0 (piled) to 1 (spread out) drives both where each item is and how far it is turned and shifted (its pile turn and shift times 1 − that value), so an interrupted spread or fold turns back from wherever it is; the strip's size never changes; folding scrolls the strip back to its first item on the shared spring |
 | An item joining or leaving a stack | grows from or shrinks to 0.6 while fading, on the shared spring; the others slide to their places on it; a deleted item starts 0.6 s after its menu's Delete, once the menu has closed, and is deleted when it has faded; a row changing height as a stack gains or loses items moves on the list's own animation |
 | Holding back items that arrive live | shown 0.3 s after the last one arrives, at most 1 s after the first; the timer runs in the main run loop's common modes, so it also fires while scrolling |
-| An item joining a stack already shown | read once the stack's row overlaps the visible area: its top above the bar's bottom edge and its bottom below the top inset |
+| An item joining a stack already shown | read once the stack's row overlaps the visible area: its top above the bar's bottom edge and its bottom below the top inset; a stack seen as a whole marks read, and takes off the room's count, only its items still unread (`rcvNew`), not ones read before |
 
 ## Composer
 
