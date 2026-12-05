@@ -91,10 +91,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private var hasLeft = false
     /// Pills that have faded in once; recreated while scrolling, they are simply there.
     private var shownPills: Set<String> = []
-    /// Date pills that came with a new day's first message during the visit, rather than being
-    /// there when the room opened: only these fade in.
+    /// Time headers that came with a new message during the visit (a new day, or after a pause),
+    /// rather than being there when the room opened: only these fade in.
     private var freshDays: Set<String> = []
-    /// The first message's time for each day's pill, which the pill is named after.
+    /// The time of the message each time header heads, which the header shows.
     private var dayDates: [String: Date] = [:]
     /// Row ids of the room's own notes, which are not messages.
     private static let newPill = "system-new"
@@ -279,22 +279,24 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     private static func isPill(_ id: String) -> Bool { id == newPill || id == leftPill || isDayPill(id) }
     private static func isDayPill(_ id: String) -> Bool { id.hasPrefix(MessageDay.pillPrefix) }
 
-    /// A pill's text and what VoiceOver says for it.
-    private func pillText(_ id: String) -> (text: String, spoken: String) {
+    /// A pill's text, with the part drawn bold (a time header's day), and what VoiceOver says for it.
+    private func pillText(_ id: String) -> (bold: String, text: String, spoken: String) {
         switch id {
-        case Self.newPill: return ("New", "New messages")
-        case Self.leftPill: return ("Left the room", "The other person left the room")
+        case Self.newPill: return ("", "New", "New messages")
+        case Self.leftPill: return ("", "Left the room", "The other person left the room")
         default:
-            let text = dayDates[id].map { MessageDay.label(for: $0) } ?? ""
-            return (text, text)
+            guard let date = dayDates[id] else { return ("", "", "") }
+            let label = MessageDay.label(for: date)
+            return (label.day, label.time, "\(label.day), \(label.time)")
         }
     }
 
-    /// The day above its first message, "New" above the first message that was unread, or "Left
-    /// the room" at the end.
+    /// The time header above a day's first message or one after a pause, "New" above the first
+    /// message that was unread, or "Left the room" at the end.
     private func pill(_ id: String, at index: Int, fadesIn: Bool) -> some View {
         let text = pillText(id)
-        return SystemPill(text.text, fadesIn: fadesIn)
+        let shown = text.bold.isEmpty ? Text(text.text) : Text("\(Text(text.bold).fontWeight(.semibold)) \(text.text)")
+        return SystemPill(shown, fadesIn: fadesIn)
             .accessibilityLabel(text.spoken)
             .frame(maxWidth: .infinity)
             .padding(.top, spacing(before: index))
@@ -310,7 +312,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         }
         guard order.indices.contains(index) else { return 0 }
         if Self.isPill(order[index]) {
-            let key = "\(order[index])|\(pillText(order[index]).text)|\(spacing(before: index))"
+            let text = pillText(order[index])
+            let key = "\(order[index])|\(text.bold)|\(text.text)|\(spacing(before: index))"
             if let cached = heights[key] { return cached }
             sizer.rootView = AnyView(pill(order[index], at: index, fadesIn: false).environment(\.dynamicTypeSize, textSize))
             let measured = ceil(sizer.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height)
@@ -428,6 +431,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         let oldOrder = order
         let oldMessages = messages
         let oldRows = rows
+        let oldDayDates = dayDates
         let wasNearEnd = isNearEnd
         let wasAtEnd = isAtEnd
         let unseenBefore = firstWaitingInReach
@@ -455,8 +459,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         revealing.formIntersection(rows.keys)
         let rowIDs = groups.map { $0[0].id }
         order = withPills(rowIDs)
-        // A day that starts during the visit (a message arriving or sent after midnight) fades in
-        // its pill; days there when the room opened, or loaded before it landed, are simply there.
+        // A header that starts during the visit (a message arriving or sent after midnight or a
+        // pause) fades in; headers there when the room opened, or loaded before it landed, are
+        // simply there.
         if hasLanded {
             freshDays.formUnion(order.filter { Self.isDayPill($0) && !oldOrder.contains($0) })
         }
@@ -497,7 +502,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             let above = index > 0 ? order[index - 1] : nil
             let retimed = above.map { self.messages[$0]?.date != oldMessages[$0]?.date } == true
             let neighborChanged = above != (old > 0 ? oldOrder[old - 1] : nil) || retimed
-            return messages[id] != oldMessages[id] || rows[id] != oldRows[id] || neighborChanged ? id : nil
+            // A header whose message got its stored time shows the new time.
+            let retimedHeader = dayDates[id] != oldDayDates[id]
+            return messages[id] != oldMessages[id] || rows[id] != oldRows[id] || neighborChanged || retimedHeader ? id : nil
         }
         // Every message going at once, as when the room is cleared: the ones on screen sweep out.
         if hasLanded, !reduceMotion, !oldMessages.isEmpty, oldMessages.keys.allSatisfy({ messages[$0] == nil }) {
@@ -596,18 +603,23 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     // MARK: Unread and new messages
 
-    /// The messages with the room's notes: the day above each message from another day than the
-    /// one above it (so a day shows again when a late message brings it back), "New" right above
-    /// the first message that was unread while it is there (unless a day already sits there), and
-    /// "Left the room" after the last one once the other person has left.
+    /// The messages with the room's notes: a time header above the first message of each day and
+    /// above one that comes after a pause (`MessageDay.startsHeader`), "New" right above the first
+    /// message that was unread while it is there (unless a header already sits there), and "Left
+    /// the room" after the last one once the other person has left.
     private func withPills(_ ids: [String]) -> [String] {
         var result: [String] = []
-        var days = MessageDay.Pills()
+        var lastDate: Date?
         dayDates = [:]
         for id in ids {
-            if let message = messages[id], let day = days.pill(above: message.date) {
-                result.append(day)
-                dayDates[day] = message.date
+            if let message = messages[id] {
+                if MessageDay.startsHeader(at: message.date, after: lastDate) {
+                    let header = MessageDay.pillPrefix + id
+                    result.append(header)
+                    dayDates[header] = message.date
+                }
+                // A stack's row id is its first item; the pause is measured from its last.
+                lastDate = rows[id]?.last?.date ?? message.date
             }
             if id == firstUnread, !Self.isDayPill(result.last ?? "") { result.append(Self.newPill) }
             result.append(id)
@@ -616,7 +628,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         return result
     }
 
-    /// The day changed, or the time zone: messages are grouped by day again and the date pills
+    /// The day changed, or the time zone: messages are grouped by day again and the time headers
     /// renamed, so a room left open overnight no longer says "Today" for yesterday.
     private func dayChanged() {
         guard isViewLoaded, hasOpened else { return }
@@ -1122,7 +1134,7 @@ struct CatchingUpMessagesGallery: View {
 }
 
 #Preview("Unread") { MessageCollectionGallery(unread: 6) }
-/// The first unread message is also the first of its day: the date pill stands alone, without "New".
+/// The first unread message is also the first of its day: its time header stands alone, without "New".
 #Preview("Unread from a new day") { MessageCollectionGallery(unread: 3) }
 #Preview("Late message from an earlier day") { MessageCollectionGallery(unread: 0, endsLate: true) }
 #Preview("Receiving") { ReceivingMessagesGallery() }

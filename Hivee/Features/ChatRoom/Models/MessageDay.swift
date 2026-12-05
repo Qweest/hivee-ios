@@ -1,8 +1,9 @@
 import Foundation
 
-/// The calendar day a message was written on, in the phone's time zone, and how the room's date
-/// pill names it: "Today", "Yesterday", the month and day this year ("November 12"), or the full
-/// date for earlier years ("December 12, 2024"), each in the phone's language and region.
+/// The calendar day a message was written on, in the phone's time zone, and the room's time
+/// headers, as in Messages: one above each day's first message and above any message that comes
+/// an hour or more after the one before, naming the day ("Today", "Yesterday", the weekday within
+/// the past week, or the short date) and the time, each in the phone's language and region.
 struct MessageDay: Hashable, Sendable {
     let year: Int
     let month: Int
@@ -15,42 +16,38 @@ struct MessageDay: Hashable, Sendable {
         day = parts.day ?? 0
     }
 
-    /// The list row id of the day's pill: the same for every message of the day.
-    var pillID: String { "\(Self.pillPrefix)\(year)-\(month)-\(day)" }
-
+    /// The prefix of a time header's list row id; the rest is the id of the message it heads.
     static let pillPrefix = "system-day-"
 
-    /// Names the day pills of a conversation, asked about its messages top to bottom. Messages stay
-    /// in the order they arrived, so a day can come back after a later one (a message that arrives
-    /// late, stamped earlier than the one above it): it gets a pill again, with an id of its own,
-    /// since two rows of a list can't share one.
-    struct Pills {
-        private var last: MessageDay?
-        private var shown: [MessageDay: Int] = [:]
+    /// How long a pause in the conversation gets a new header within the same day.
+    static let gap: TimeInterval = 60 * 60
 
-        /// The row id of the pill above a message written at `date`, or nil when the message above
-        /// it is from the same day. A day's first pill is named after the day alone; each time the
-        /// day comes back its pill is numbered, so earlier pills keep their ids as messages are added.
-        mutating func pill(above date: Date, calendar: Calendar = .autoupdatingCurrent) -> String? {
-            let day = MessageDay(date, calendar: calendar)
-            guard day != last else { return nil }
-            last = day
-            let count = shown[day, default: 0] + 1
-            shown[day] = count
-            return count == 1 ? day.pillID : "\(day.pillID)#\(count)"
-        }
+    /// Whether a message written at `date` gets a header, after one written at `previous`.
+    static func startsHeader(at date: Date, after previous: Date?, calendar: Calendar = .autoupdatingCurrent) -> Bool {
+        guard let previous else { return true }
+        return MessageDay(date, calendar: calendar) != MessageDay(previous, calendar: calendar)
+            || date.timeIntervalSince(previous) >= gap
     }
 
-    /// The pill's text for a day containing `date`, as seen at `now`.
+    /// A header's two parts for a message written at `date`, as seen at `now`: the day, which is
+    /// drawn bold, and the time.
     static func label(for date: Date, now: Date = .now, calendar: Calendar = .autoupdatingCurrent,
-                      locale: Locale = .autoupdatingCurrent) -> String {
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
-        let isToday = calendar.isDate(date, inSameDayAs: now)
-        if isToday || calendar.isDate(date, inSameDayAs: yesterday) {
+                      locale: Locale = .autoupdatingCurrent) -> (day: String, time: String) {
+        let time = date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .hour().minute())
+        return (dayName(for: date, now: now, calendar: calendar, locale: locale), time)
+    }
+
+    /// "Today", "Yesterday", the weekday for the five days before them ("Wednesday"), then the
+    /// short date ("Mon, Mar 3"), with the year before this one.
+    private static func dayName(for date: Date, now: Date, calendar: Calendar, locale: Locale) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                           to: calendar.startOfDay(for: now)).day ?? 0
+        if days == 0 || days == 1 {
             // The system's localized "Today" and "Yesterday". Its relative wording always goes by
             // the real clock, so it is asked about the real today or yesterday.
             let clock = Date.now
-            let relative = isToday ? clock : calendar.date(byAdding: .day, value: -1, to: clock) ?? clock
+            let relative = days == 0 ? clock : calendar.date(byAdding: .day, value: -1, to: clock) ?? clock
             let formatter = DateFormatter()
             formatter.locale = locale
             formatter.calendar = calendar
@@ -63,8 +60,9 @@ struct MessageDay: Hashable, Sendable {
         }
         let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone,
                                      capitalizationContext: .standalone)
-            .month(.wide).day()
+        if days > 1 && days < 7 { return date.formatted(style.weekday(.wide)) }
+        let short = style.weekday(.abbreviated).month(.abbreviated).day()
         let isThisYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
-        return date.formatted(isThisYear ? style : style.year())
+        return date.formatted(isThisYear ? short : short.year())
     }
 }

@@ -339,9 +339,10 @@ enum DemoMessages {
     }
 
     /// A conversation ending `endingDaysAgo` days before today, spread back over several days so
-    /// the date pills show each kind of day: the latest few messages today, a few yesterday, a few
+    /// the time headers show each kind of day: the latest few messages today, a few yesterday, a few
     /// earlier this week and this season, and the rest in earlier years, a month apart. Within a
-    /// day, quick follow-ups mix with pauses of a few minutes.
+    /// day, quick follow-ups mix with pauses of a few minutes, and the last message comes after a
+    /// pause of an hour and a half, so it gets a time header of its own.
     /// `unread` marks that many of the latest messages from the other person as not yet read.
     static func conversation(count: Int = lines.count + 1, endingDaysAgo: Int = 0, unread: Int = 0) -> [ChatMessage] {
         let calendar = Calendar.current
@@ -352,7 +353,8 @@ enum DemoMessages {
             let file = isLast ? nil : files[index]
             return .stored(itemID: Int64(index), isOutgoing: isLast || index % 3 != 1,
                            text: isLast || file != nil ? (isLast ? failedLine : "") : lines[index % lines.count],
-                           date: day.addingTimeInterval(9 * 3600 + time(index)), isFailed: isLast, file: file)
+                           date: day.addingTimeInterval(9 * 3600 + time(index) + (isLast ? 5400 : 0)),
+                           isFailed: isLast, file: file)
         }
         let unreadIDs = Set(messages.filter { !$0.isOutgoing }.suffix(unread).map(\.id))
         return messages.map { message in

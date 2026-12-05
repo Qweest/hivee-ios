@@ -137,7 +137,8 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Delete from message menu, wait for menu to close | 0.35 |
 | Pop-in stagger between messages | 0.04 |
 | Clearing a room, delay between bubbles leaving (bottom first) | 0.03 |
-| Clearing a room, day and “New” pills fading out | 0.25 |
+| Clearing a room, time headers and “New” fading out | 0.25 |
+| Time header after a pause | 3600 s (one hour or more since the message before, the last item of a stack counting for it); a new calendar day always starts one |
 | Send animation, measuring the new row before take-off | 0.05 |
 | Send animation, scroll to the end | starts as the rise gets going: the measuring time plus the moment the sideways slide, soft start included, is 70% of the way across (0.05 + 0.121 s) after the message is added, for the first message of a send that leaves a control; cancelled if the user starts dragging the list before then, or replaced by any other scroll to the end; until then the list doesn't keep its end in view when the bar or safe area changes (it keeps its place against the bar), so the composer shrinking back to one line doesn't snap it to the end; at once with Reduce Motion |
 | Send animation, delay between messages sent together (files from one pick) | 0.04 (the pop-in stagger) |
@@ -167,6 +168,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | --- | --- |
 | Bubble corner radius | 18 |
 | Bubble text insets | 9 top and bottom, 14 sides |
+| Time header | the system pill (footnote, secondary) with the day in semibold, a space, then the time in regular weight; day: “Today” or “Yesterday” from `DateFormatter` with relative formatting (medium date style, standalone context), the full weekday (`Date.FormatStyle.weekday(.wide)`) for 2 to 6 calendar days back, otherwise the abbreviated weekday, abbreviated month and day (`.weekday(.abbreviated).month(.abbreviated).day()`, en_US “Mon, Mar 3”, en_GB “Mon 3 Mar”), with `.year()` added for an earlier year; time: `.hour().minute()` in the phone's locale; VoiceOver “day, time”; its list row id is the prefix `system-day-` plus the id of the message it heads |
 | Emoji-only message | 1 to 3 emoji (grapheme clusters starting with an emoji-presentation scalar, or with an emoji scalar plus more scalars), any whitespace between them, no other characters; system font at 60, scaled relative to body; no bubble or insets; outline (tap area) the text's frame at corner radius 18; the long-press lifts only the emoji's pixels (alpha above 8 of 255, traced once per text from SwiftUI's own rendering at 180 points and 1× scale, as one rectangle per run of pixels per row), so no backdrop shows; launches from the field like a text message's text: its frame's top-leading corner starts at the field's text origin (the field's frame plus its text insets, 11 top and 16 leading), scaled about that corner by one line of the field's body font over its own height (at most 1), fully opaque; it moves on the send animation's slide and rise and scales to 1 on the rise; from any other control it launches like a file |
 | Bubble maximum width | 520 (`ReadableWidth.max`, shared with the bar's pages), and at least 48 from the opposite side |
 | Screen side margin | 12 |
@@ -174,7 +176,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Gap, same sender after a longer pause | 6 |
 | Gap next to a photo, video, file, stack or emoji-only message (same sender, any pause) | 10 |
 | Gap, other sender or a pill | 12 |
-| Date pill | above every message whose calendar day (by its time, in the phone's time zone) differs from that of the message above it, and above the first message; messages keep the order they arrived in and are not sorted by time, so a day shows again when a later message carries an earlier day |
+| Where time headers go | above the first message, every message whose calendar day (by its time, in the phone's time zone) differs from that of the message above it, and every message written an hour or more after the one above it; messages keep the order they arrived in and are not sorted by time, so a day shows again when a later message carries an earlier day, while a late message from earlier the same day gets none |
 | Pop-in (the other person's new message, a retried message's copy) | from 0.4 scale at the bottom corner on the sender's side, one bubble-width out |
 | Removal (deleted or retried message) | slides to its own side while shrinking to 0.4, after the menu's 0.35 s close |
 | Clearing a room | the bubbles on screen do the removal together, each 0.03 s after the one below it; the spring is 0.4 s with no bounce |
