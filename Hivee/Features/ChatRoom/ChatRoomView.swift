@@ -109,7 +109,7 @@ struct ChatRoomView: View {
                             .disabled(messages.isEmpty)
                             .accessibilityIdentifier("chat-room-clear")
                     }
-                    Button("Delete Room", systemImage: "trash", role: .destructive) {
+                    Button("Delete Room", systemImage: "minus.circle", role: .destructive) {
                         if state.asksBeforeDeleting { confirmingDeletion = room } else { deleteRoom() }
                     }
                 } label: {

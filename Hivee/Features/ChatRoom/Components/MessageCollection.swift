@@ -53,6 +53,12 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// The messages shown, oldest first.
     private var shown: [ChatMessage] = []
     private var order: [String] = []
+    /// The names the list knows rows by, for stacks whose first item was deleted: such a row is
+    /// now called after its next item everywhere else, but to the list it is the same row, which
+    /// changes in place rather than being taken out and put back. By the row's current id.
+    private var names: [String: String] = [:]
+    /// The same the other way round: the row's current id by the name the list knows it by.
+    private var named: [String: String] = [:]
     /// Stacks spread out into a strip of their items.
     private var fannedOut: Set<String> = []
     private var newMessageCount = 0
@@ -121,6 +127,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// the conversation is, until the keyboard has finished moving.
     private var dragsKeyboard = false
     private var dragStartedAtEnd = false
+    /// The keyboard is on its way up or down, as when it comes back after a long-press menu.
+    private var keyboardMoves = false
+    /// The keyboard went down without being dragged away and hasn't come back: a long-press menu
+    /// may have put it away, and then it returns as the menu closes.
+    private var keyboardMayReturn = false
+    /// What waits for the keyboard to finish moving (`afterKeyboard`), in the order it came.
+    private var keyboardWaits: [(id: UUID, action: () -> Void)] = []
     /// An animated scroll to the end is running (after a send or an arrival).
     private var scrollsToEnd = false
     /// A scroll to a message just sent is waiting for it to start rising. Until then, the bar
@@ -166,6 +179,10 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         static let clearFade: TimeInterval = 0.25
         /// How long the long-press menu takes to close.
         static let menuClose: TimeInterval = 0.35
+        /// The longest a row waits for the keyboard to finish moving before it leaves.
+        static let keyboardWait: TimeInterval = 0.6
+        /// How long a row gives a keyboard that may be coming back to start moving.
+        static let keyboardGrace: TimeInterval = 0.25
         /// The gap between pop-ins of rows that come into view together.
         static let revealStagger: TimeInterval = 0.04
         /// How far above the bar the first unread message sits when the room opens, so a little
@@ -201,6 +218,9 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
                                                name: UIResponder.keyboardDidHideNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardSettled),
                                                name: UIResponder.keyboardDidShowNotification, object: nil)
+        for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillHideNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(keyboardStarted), name: name, object: nil)
+        }
         collection.topEdgeEffect.style = .soft
         collection.bottomEdgeEffect.style = .soft
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
@@ -220,10 +240,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         }
 
         let cell = UICollectionView.CellRegistration<MessageCell, String> { [unowned self] cell, indexPath, id in
+            // The list's name for the row; its header, if it has one, is named after it.
+            let name = id
+            let id = rowID(named: name)
             if Self.isPill(id) {
-                let fadesIn = !shownPills.contains(id) && (!Self.isDayPill(id) || freshDays.contains(id))
+                let fadesIn = !shownPills.contains(name) && (!Self.isDayPill(id) || freshDays.contains(name))
                 cell.show(AnyView(pill(id, at: indexPath.item, fadesIn: fadesIn)), in: self)
-                shownPills.insert(id)
+                shownPills.insert(name)
             } else if let message = messages[id] {
                 cell.show(AnyView(row(message, at: indexPath.item, isRevealed: revealed.contains(id))), in: self)
             }
@@ -299,7 +322,26 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
                 .animation(reduceMotion ? nil : Motion.gentle, value: MessageContent.previewTarget(of: message) != nil)
         }
         // A reused cell starts over as its new message, with nothing animating across.
-        .id(message.id)
+        .id(name(message.id))
+    }
+
+    /// The name the list knows a row or its time header by: its id, unless it is a stack that
+    /// lost its first item (`names`).
+    private func name(_ id: String) -> String {
+        if Self.isDayPill(id) {
+            return MessageDay.pillPrefix + name(String(id.dropFirst(MessageDay.pillPrefix.count)))
+        }
+        return names[id] ?? id
+    }
+
+    /// The row or time header the list knows by this name.
+    private func rowID(named name: String) -> String { Self.rowID(named: name, in: named) }
+
+    private static func rowID(named name: String, in named: [String: String]) -> String {
+        if isDayPill(name) {
+            return MessageDay.pillPrefix + rowID(named: String(name.dropFirst(MessageDay.pillPrefix.count)), in: named)
+        }
+        return named[name] ?? name
     }
 
     private static func isPill(_ id: String) -> Bool { id == newPill || id == leftPill || isDayPill(id) }
@@ -390,12 +432,54 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// Once a keyboard dragged away has gone, a conversation that was at its end when the drag
     /// began settles back there, so the newest message sits just above the composer again rather
     /// than half behind it.
-    @objc private func keyboardSettled() {
+    @objc private func keyboardSettled(_ note: Notification) {
+        keyboardMoves = false
+        if note.name == UIResponder.keyboardDidShowNotification { keyboardMayReturn = false }
+        let waiting = keyboardWaits
+        keyboardWaits = []
+        waiting.forEach { $0.action() }
         guard dragsKeyboard else { return }
         dragsKeyboard = false
         if dragStartedAtEnd && !collection.isTracking {
             followsEnd = true
             collection.setContentOffset(CGPoint(x: 0, y: maxOffset), animated: !reduceMotion)
+        }
+    }
+
+    @objc private func keyboardStarted(_ note: Notification) {
+        keyboardMoves = true
+        if note.name == UIResponder.keyboardWillHideNotification { keyboardMayReturn = !dragsKeyboard }
+    }
+
+    /// Runs `action` once the keyboard is at rest: at once if it is, and otherwise when it gets
+    /// there or after `Metrics.keyboardWait`, whichever is first. A long-press menu puts the
+    /// keyboard away and brings it back as it closes, moving the list with it; a row that left
+    /// meanwhile moved the list a second way at the same time, and the list jumped. A keyboard
+    /// that may be on its way back but hasn't started gets `Metrics.keyboardGrace` to start.
+    private func afterKeyboard(_ action: @escaping () -> Void) {
+        if keyboardMoves {
+            whenKeyboardSettles(action)
+        } else if keyboardMayReturn {
+            // Asked once: if it doesn't come, it was put away for good and nothing waits again.
+            keyboardMayReturn = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.keyboardGrace) { [weak self] in
+                guard let self else { return }
+                if keyboardMoves { whenKeyboardSettles(action) } else { action() }
+            }
+        } else {
+            action()
+        }
+    }
+
+    private func whenKeyboardSettles(_ action: @escaping () -> Void) {
+        let id = UUID()
+        keyboardWaits.append((id, action))
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.keyboardWait) { [weak self] in
+            // Still waiting: the keyboard never said it finished, so it isn't taken as moving.
+            guard let self, let index = keyboardWaits.firstIndex(where: { $0.id == id }) else { return }
+            keyboardWaits.remove(at: index)
+            keyboardMoves = false
+            action()
         }
     }
 
@@ -461,6 +545,8 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     private func apply(_ list: [ChatMessage], newMessageCount: Int) {
         let oldOrder = order
+        let oldNames = oldOrder.map(name)
+        let oldNamed = named
         let oldMessages = messages
         let oldRows = rows
         let oldDayDates = dayDates
@@ -480,12 +566,21 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             let old = Set((oldRows[id] ?? []).map(\.id))
             return rows.first { $0.value.contains { old.contains($0.id) } }?.key
         }
+        var kept = names.filter { rows[$0.key] != nil }
         for id in oldRows.keys where rows[id] == nil {
             guard let new = renamed(id), oldRows[new] == nil else { continue }
             if revealed.remove(id) != nil { revealed.insert(new) }
             if waiting.remove(id) != nil { waiting.insert(new) }
             if firstUnread == id { firstUnread = new }
+            // The list goes on knowing the row by the name it had, unless a row has that id again.
+            let known = names[id] ?? id
+            if known != new, rows[known] == nil { kept[new] = known }
         }
+        // No two rows share a name, and none has another row's id for its name: an item that came
+        // back as a row of its own takes its id back, and the stack is then known by its own.
+        var taken = Set(rows.keys)
+        names = kept.filter { taken.insert($0.value).inserted }
+        named = Dictionary(names.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
         fannedOut = Set(fannedOut.compactMap(renamed))
         fannedOut.formIntersection(rows.filter { $0.value.count > 1 }.keys)
         revealing.formIntersection(rows.keys)
@@ -495,7 +590,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // pause) fades in; headers there when the room opened, or loaded before it landed, are
         // simply there.
         if hasLanded {
-            freshDays.formUnion(order.filter { Self.isDayPill($0) && !oldOrder.contains($0) })
+            freshDays.formUnion(order.filter(Self.isDayPill).map(name).filter { !oldNames.contains($0) })
         }
         hasOpened = true
         guard order != oldOrder || messages != oldMessages || rows != oldRows else { return }
@@ -526,33 +621,41 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             order = withPills(rowIDs)
         }
 
-        let oldIndex = Dictionary(uniqueKeysWithValues: oldOrder.enumerated().map { ($1, $0) })
-        let removed = !Set(oldOrder).isSubset(of: order)
-        let added = order.contains { oldIndex[$0] == nil }
+        // Rows are matched to what the list has by its names for them, so a stack that lost its
+        // first item is the same row changed, not one row gone and another new.
+        let ids = order.map(name)
+        let oldIndex = Dictionary(oldNames.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        /// What each row was called before this update, if it was there.
+        let before = Dictionary(order.compactMap { id in oldIndex[name(id)].map { (id, oldOrder[$0]) } },
+                                uniquingKeysWith: { first, _ in first })
+        let removed = !Set(oldNames).isSubset(of: ids)
+        let added = ids.contains { oldIndex[$0] == nil }
         // Rows whose message changed, or whose neighbor above changed or got a new time once
         // stored: the spacing depends on the one above.
         let reconfigure = order.enumerated().compactMap { index, id -> String? in
-            guard let old = oldIndex[id] else { return nil }
+            guard let old = oldIndex[name(id)] else { return nil }
+            let was = oldOrder[old]
             let above = index > 0 ? order[index - 1] : nil
-            let retimed = above.map { self.messages[$0]?.date != oldMessages[$0]?.date } == true
-            let neighborChanged = above != (old > 0 ? oldOrder[old - 1] : nil) || retimed
+            let aboveBefore = old > 0 ? oldOrder[old - 1] : nil
+            let retimed = above.map { self.messages[$0]?.date != aboveBefore.flatMap { oldMessages[$0] }?.date } == true
+            let neighborChanged = above.map(name) != (old > 0 ? oldNames[old - 1] : nil) || retimed
             // A header whose message got its stored time shows the new time.
-            let retimedHeader = dayDates[id] != oldDayDates[id]
-            return messages[id] != oldMessages[id] || rows[id] != oldRows[id] || neighborChanged || retimedHeader ? id : nil
+            let retimedHeader = dayDates[id] != oldDayDates[was]
+            return messages[id] != oldMessages[was] || rows[id] != oldRows[was] || neighborChanged || retimedHeader ? id : nil
         }
         // Every message going at once, as when the room is cleared: the ones on screen sweep out.
         if hasLanded, !reduceMotion, !oldMessages.isEmpty, oldMessages.keys.allSatisfy({ messages[$0] == nil }) {
-            sweepOut(oldMessages)
+            sweepOut(oldMessages, named: oldNamed)
         }
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
-        snapshot.appendItems(order)
-        snapshot.reconfigureItems(reconfigure)
+        snapshot.appendItems(ids)
+        snapshot.reconfigureItems(reconfigure.map(name))
 
         // Removals animate: the collection view closes the gap and moves the offset together.
         // Everything else applies at once; new bubbles animate themselves.
         // So does a stack gaining or losing items, whose row changes height between one item and more.
-        let regrouped = reconfigure.contains { oldRows[$0]?.count != rows[$0]?.count }
+        let regrouped = reconfigure.contains { oldRows[before[$0] ?? $0]?.count != rows[$0]?.count }
         let animates = hasLanded && (removed || regrouped) && !added && !reduceMotion
         // A message written here that just gained its link's preview card: its row grows, animated
         // unless rows leave or regroup with it (those animate their own way).
@@ -591,9 +694,13 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
             // the app was away), or one that arrived earlier and is still waiting on screen or below
             // because nobody could see the room (Hivee half-visible, or in the background).
             let unseen = unseenBefore.flatMap(renamed)
-            scrollToEnd(animated: true, keeping: order.first { waiting.contains($0) && ($0 == unseen || oldIndex[$0] == nil) })
+            scrollToEnd(animated: true, keeping: order.first { waiting.contains($0) && ($0 == unseen || oldIndex[name($0)] == nil) })
         } else if order.last == Self.leftPill, oldOrder.last != Self.leftPill, wasNearEnd {
             // The other person just left: bring the pill into view like a new message.
+            scrollToEnd(animated: true)
+        } else if animates, regrouped, wasAtEnd, !collection.isTracking, !collection.isDecelerating {
+            // A stack left with one item is a taller row: the end stays in view as it grows,
+            // unless a finger has the list.
             scrollToEnd(animated: true)
         } else if grows {
             grow(keepingEnd: wasAtEnd, anchor: anchor)
@@ -781,7 +888,7 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
 
     private func reconfigure(_ ids: [String]) {
         var snapshot = dataSource.snapshot()
-        let ids = ids.filter { snapshot.indexOfItem($0) != nil }
+        let ids = ids.map(name).filter { snapshot.indexOfItem($0) != nil }
         guard !ids.isEmpty else { return }
         snapshot.reconfigureItems(ids)
         dataSource.apply(snapshot, animatingDifferences: false)
@@ -796,14 +903,22 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
         // The menu runs this while its preview of the row is still on screen; a slide started now
         // plays hidden under that preview, which then just fades. Starting once the menu has
         // closed (about the length of its own closing animation) keeps the slide visible.
-        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.menuClose) { self.slideOut(message, then: self.delete) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.menuClose) { [weak self] in
+            self?.afterKeyboard { [weak self] in
+                guard let self else { return }
+                slideOut(message, then: delete)
+            }
+        }
     }
 
     /// A retried message leaves the way a deleted one does, and the copy sent in its place pops in.
     private func beginRetry(_ message: ChatMessage) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.menuClose) {
-            self.popsRetried = true
-            self.slideOut(message, then: self.retry)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Metrics.menuClose) { [weak self] in
+            self?.afterKeyboard { [weak self] in
+                guard let self else { return }
+                popsRetried = true
+                slideOut(message, then: retry)
+            }
         }
     }
 
@@ -829,11 +944,11 @@ final class MessageCollectionController: UIViewController, UICollectionViewDeleg
     /// "New" pills fade. The pictures sit over the list but under the bar, outside the scrolling
     /// content, so the list emptying and its offset jumping back don't move them. "Left the room"
     /// stays and simply moves up with the list.
-    private func sweepOut(_ oldMessages: [String: ChatMessage]) {
+    private func sweepOut(_ oldMessages: [String: ChatMessage], named: [String: String]) {
         let shown = collection.bounds.inset(by: collection.contentInset)
         let cells = collection.indexPathsForVisibleItems.sorted { $0.item > $1.item }.compactMap { indexPath in
             collection.cellForItem(at: indexPath).flatMap { cell in
-                dataSource.itemIdentifier(for: indexPath).map { (cell: cell, id: $0) }
+                dataSource.itemIdentifier(for: indexPath).map { (cell: cell, id: Self.rowID(named: $0, in: named)) }
             }
         }
         var delay: TimeInterval = 0

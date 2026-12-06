@@ -170,6 +170,31 @@ struct EmojiOutline: Shape {
     }
 }
 
+/// A text message's text with its link's preview card under it, if it has one. The text is as
+/// wide as it would be on its own, so it never wraps differently once a card arrives; the card is
+/// as wide as the text, and no narrower than `cardWidth` where the row has that much room.
+struct TextWithCard: Layout {
+    var spacing: CGFloat
+    var cardWidth: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let text = subviews.first?.sizeThatFits(proposal) else { return .zero }
+        guard subviews.count > 1 else { return text }
+        let width = max(text.width, min(cardWidth, proposal.width ?? cardWidth))
+        let card = subviews[1].sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: width, height: text.height + spacing + card.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let text = subviews.first else { return }
+        let across = ProposedViewSize(width: bounds.width, height: nil)
+        text.place(at: bounds.origin, proposal: across)
+        guard subviews.count > 1 else { return }
+        let y = bounds.minY + text.sizeThatFits(across).height + spacing
+        subviews[1].place(at: CGPoint(x: bounds.minX, y: y), proposal: across)
+    }
+}
+
 /// What a message shows, by kind: its text (one to three emoji shown big, without a bubble), a photo or video, a
 /// voice message, or a file.
 struct MessageContent: View {
@@ -200,17 +225,15 @@ struct MessageContent: View {
                 .font(.system(size: emojiSize))
         } else {
             // A message written here gains its card a moment after it is sent, so the text keeps
-            // its place and the card comes in under it. The card sets the bubble's width, and the
-            // text wraps to it.
+            // its place and its lines, and the card comes in under it (`TextWithCard`).
             let target = Self.previewTarget(of: message)
-            VStack(alignment: .leading, spacing: LinkPreviewCard.Metrics.gap) {
+            TextWithCard(spacing: LinkPreviewCard.Metrics.gap, cardWidth: LinkPreviewCard.Metrics.width) {
                 text
                 if let preview = message.linkPreview, let target {
-                    LinkPreviewCard(preview: preview, target: target, isOutgoing: message.isOutgoing)
+                    LinkPreviewCard(preview: preview, target: target)
                         .transition(.opacity)
                 }
             }
-            .frame(maxWidth: target == nil ? nil : LinkPreviewCard.Metrics.maxWidth, alignment: .leading)
             // The card is laid out at its full size from the start, so while the bubble grows to
             // it the part still outside is cut off. Plain text is left room out to the bubble's edge.
             .clipShape(Rectangle().inset(by: target == nil ? -MessageLook.textInsets.top : 0))

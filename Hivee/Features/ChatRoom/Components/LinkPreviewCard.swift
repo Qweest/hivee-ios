@@ -10,13 +10,13 @@ struct LinkPreviewCard: View {
     let preview: LinkPreview
     /// The page the card opens and names.
     let target: URL
-    let isOutgoing: Bool
     @State private var image: UIImage?
     @Environment(\.openURL) private var openURL
 
     enum Metrics {
-        /// The widest a card gets, the same as a photo.
-        static let maxWidth: CGFloat = MediaContent.Metrics.maxWidth
+        /// How wide a card is, the same as the widest photo. Under text wider than that it is as
+        /// wide as the text.
+        static let width: CGFloat = MediaContent.Metrics.maxWidth
         /// Between the text and the card.
         static let gap: CGFloat = 8
         static let cornerRadius: CGFloat = 10
@@ -24,15 +24,17 @@ struct LinkPreviewCard: View {
         /// The picture's proportions are kept within these, cropping what is beyond: a square icon
         /// doesn't make a tall card, and a banner keeps some height.
         static let aspectRange: ClosedRange<Double> = 1.4...2.4
-        /// How strongly the bubble's text color tints the card behind its words.
-        static let fillOpacity: Double = 0.12
+        /// The card's gray, the same in the user's own bubbles and the other person's: light with
+        /// dark words, and in dark appearance a gray lighter than the other person's bubble.
+        /// The site's name is the title's color, fainter: the system's secondary gray is too
+        /// faint on the card for text this small.
         static let siteOpacity: Double = 0.7
+        static let fill = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemGray3 : .systemGray5 })
     }
 
-    init(preview: LinkPreview, target: URL, isOutgoing: Bool) {
+    init(preview: LinkPreview, target: URL) {
         self.preview = preview
         self.target = target
-        self.isOutgoing = isOutgoing
         // Decoded once, when the row is made, so a row recreated while scrolling never blinks.
         _image = State(initialValue: preview.image.flatMap(UIImage.init(data:)))
     }
@@ -62,7 +64,9 @@ struct LinkPreviewCard: View {
                 .padding(Metrics.padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(MessageBubble.textColor(isOutgoing: isOutgoing).opacity(Metrics.fillOpacity))
+            // Its own colors, named outright: inside the user's own bubbles `.primary` is white.
+            .foregroundStyle(Color(uiColor: .label))
+            .background(Metrics.fill)
             .clipShape(.rect(cornerRadius: Metrics.cornerRadius))
             .contentShape(.rect(cornerRadius: Metrics.cornerRadius))
         }

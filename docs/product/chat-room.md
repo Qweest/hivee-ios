@@ -170,7 +170,7 @@ Once notifications are allowed, messages arriving while Hivee is in the backgrou
 
 ## Room menu and deleting a room
 
-The options button opens a native menu. Once the room has connected, including after the other person has left, it starts with **Clear Messages**, shown in red with an eraser icon and dimmed while the room has no messages; see [Clearing messages](messages.md#clearing-messages). It always ends with **Delete Room**, shown in red with a trash icon.
+The options button opens a native menu. Once the room has connected, including after the other person has left, it starts with **Clear Messages**, shown in red with an eraser icon and dimmed while the room has no messages; see [Clearing messages](messages.md#clearing-messages). It always ends with **Delete Room**, shown in red with a minus in a circle, the sign Home's delete badges use.
 
 In a room that has a conversation, whether connected or one the other person has left, choosing it asks first. The question comes out of the options button as a native confirmation, a small Liquid Glass panel pointing at the button: “Delete “Room name”?” with the message “This room will be removed from this device.” and a red **Delete** button. There is no Cancel button on iPhone; tapping anywhere outside the panel cancels, as the system does for confirmations shown from a button. A room that never connected, one still showing its invite or still connecting, is deleted straight away without asking, since it has no messages to lose.
 
