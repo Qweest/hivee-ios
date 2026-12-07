@@ -25,7 +25,7 @@ struct RoomBackground: View, Equatable {
     private static let connectedScale: CGFloat = 0.9
     /// How far down the solid overlay, clear at the top, becomes fully solid, as a share of the
     /// screen's height.
-    private static let overlaySolidFrom: CGFloat = 0.3
+    private static let overlaySolidFrom: CGFloat = 0.25
     /// How far below its place the overlay comes in from and leaves to, as a share of the
     /// screen's height.
     private static let overlaySlide: CGFloat = 0.2

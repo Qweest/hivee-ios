@@ -12,7 +12,7 @@ Circles identify rooms and the Add action. System fonts and symbols keep control
 | --- | --- |
 | Room bubbles on Home | The room's color as a gentle gradient, with its emoji; nonglass. Unread messages show as a white number in a red circle on the bubble's upper-right rim, up to “99+” |
 | Add | Circular glass control with a plus symbol |
-| Chat room background | The room's color filling the screen, with its emoji scattered at random sizes and given depth: small ones blurred and faint as if far away, large ones sharper and stronger as if near; just the color with the room's Color background; with its Overlay background, the emoji picture covered by black (dark mode) or white (light mode) that fades from clear at the top to solid 30% of the way down |
+| Chat room background | The room's color filling the screen, with its emoji scattered at random sizes and given depth: small ones blurred and faint as if far away, large ones sharper and stronger as if near; just the color with the room's Color background; with its Overlay background, the emoji picture covered by black (dark mode) or white (light mode) that fades from clear at the top to solid 25% of the way down |
 | Chat room name | Room name on a glass pill in the center of the header, with a small chevron in a circle; tapping it opens the room's edit sheet |
 | Invite card | Round glass bubble holding a spinner; then a separate rounded glass card holding the QR code on a white plate; the Share invitation button sits under it as glass tinted with the app's accent color (currently system blue), with a white label |
 | Composer | Message field on a rounded glass shape pinned to the bottom of a ready room, with a round accent-colored send button that appears beside it |
