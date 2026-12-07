@@ -17,7 +17,8 @@ struct RoomBackground: View, Equatable {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The extra blur over every depth once the room is connected.
+    /// The extra blur over every depth once the room is connected. The overlay background leaves
+    /// it off, so the few emoji its clear top shows stay a little sharper.
     private static let connectedBlur: CGFloat = 2
     /// How far the emoji picture steps back once the room is connected. It is drawn this much
     /// larger than the screen, so stepped back it fills the screen exactly.
@@ -58,10 +59,11 @@ struct RoomBackground: View, Equatable {
                         .frame(width: proxy.size.width / Self.connectedScale,
                                height: proxy.size.height / Self.connectedScale)
                         // Over the finished picture, so the depths soften together; the color stays as is.
-                        .blur(radius: isConnected ? Self.connectedBlur : 0)
+                        .blur(radius: isConnected && !room.background.showsOverlay ? Self.connectedBlur : 0)
                         // Stepping back is motion, so Reduce Motion keeps only the softening.
                         .scaleEffect(isConnected && !reduceMotion ? Self.connectedScale : 1)
                         .animation(Motion.gentle(reduceMotion: reduceMotion), value: isConnected)
+                        .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.background.showsOverlay)
                         .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
                         // With the color alone, the emoji fade away.
                         .opacity(room.background.showsEmoji ? 1 : 0)
