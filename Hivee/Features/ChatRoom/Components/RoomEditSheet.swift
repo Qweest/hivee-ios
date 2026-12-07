@@ -15,6 +15,10 @@ struct RoomEditSheet: View {
     @State private var openingName: String
     /// The picker showing under its row, if any.
     @State private var open: Panel?
+    /// The background picker's own selection, set the moment a segment is chosen. Reading the
+    /// room instead would show the old segment until the changed room comes back down from Home,
+    /// so the control would snap back and then jump.
+    @State private var background: Room.Background
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -34,6 +38,7 @@ struct RoomEditSheet: View {
         self.update = update
         _name = State(initialValue: room.name)
         _openingName = State(initialValue: room.name)
+        _background = State(initialValue: room.background)
     }
 
     private enum Metrics {
@@ -123,6 +128,10 @@ struct RoomEditSheet: View {
             let next = Room.validName(text) ?? openingName
             if next != room.name { update(room.edited(name: next)) }
         }
+        .onChange(of: background) { _, chosen in
+            if chosen != room.background { update(room.edited(background: chosen)) }
+        }
+        .onChange(of: room.background) { _, saved in background = saved }
     }
 
     /// "Emoji" with the room's emoji; tapping shows or hides every emoji beneath it.
@@ -156,10 +165,7 @@ struct RoomEditSheet: View {
     }
 
     private var backgroundPicker: some View {
-        Picker("Background", selection: Binding(
-            get: { room.background },
-            set: { if $0 != room.background { update(room.edited(background: $0)) } }
-        )) {
+        Picker("Background", selection: $background) {
             ForEach(Room.Background.allCases, id: \.self) { background in
                 Text(Self.title(of: background)).tag(background)
             }
