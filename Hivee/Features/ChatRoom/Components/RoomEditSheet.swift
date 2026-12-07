@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The room's name, emoji, background emoji and color, edited live: every change shows at once on the room and on
 /// Home, with nothing to save. The name has a section of its own; the emoji and color are under
-/// "Appearance", with a switch for the background emoji, where each picker row opens its picker beneath it, one at a time. The name keeps at least
+/// "Appearance", with switches for the background emoji and a solid overlay, where each picker row opens its picker beneath it, one at a time. The name keeps at least
 /// one character: while the field is empty or only spaces, the room goes back to the name it had
 /// when the sheet opened, which the empty field shows as its placeholder.
 struct RoomEditSheet: View {
@@ -93,6 +93,7 @@ struct RoomEditSheet: View {
                             .id(Panel.emoji.rawValue)
                         }
                         backgroundEmojiToggle
+                        solidOverlayToggle
                         colorRow
                         if open == .colors {
                             colors.id(Panel.colors.rawValue)
@@ -143,6 +144,15 @@ struct RoomEditSheet: View {
             set: { update(room.edited(showsBackgroundEmoji: $0)) }
         ))
         .accessibilityIdentifier("room-background-emoji-toggle")
+    }
+
+    /// Whether a black or white layer covers the background below its top.
+    private var solidOverlayToggle: some View {
+        Toggle("Solid Overlay", isOn: Binding(
+            get: { room.showsSolidOverlay },
+            set: { update(room.edited(showsSolidOverlay: $0)) }
+        ))
+        .accessibilityIdentifier("room-solid-overlay-toggle")
     }
 
     /// A row that shows or hides its picker beneath it, the way Calendar's date rows open a

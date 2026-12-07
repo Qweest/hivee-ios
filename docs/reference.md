@@ -156,6 +156,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Background emoji blur and opacity by size | 40: blur 5, 35%; 56: blur 3, 45%; 84: blur 1, 55% |
 | Background once connected | one extra blur of 2 over the whole emoji layer (not the color), on top of each size's own blur; opacities and the color stay the same. It eases in with the gentle animation when the room connects |
 | Background step back | the emoji layer is drawn at the screen size ÷ 0.9, centered, and scales to 0.9 once connected (filling the screen exactly), in the same gentle animation as the blur; not with Reduce Motion |
+| Background solid overlay | pure black in dark mode, pure white in light mode, over the color and the emoji layer; a vertical gradient from opacity 0 at the top edge (the screen's, under the status bar) to 1 at 30% of the height, solid below; fades in and out with the gentle animation |
 | Background emoji tilt | uniform within ±40° |
 | Background density | one emoji per 160 × 160 of area, including a bleed of 42 past each edge |
 | Background placement | largest first; 40 random candidates each, keeping the one with the widest edge-to-edge gap to its nearest neighbor |
@@ -168,6 +169,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | --- | --- |
 | Bubble corner radius | 18 |
 | Bubble text insets | 9 top and bottom, 14 sides |
+| System pill (time headers, “New”, “Left the room”) | footnote, secondary text, centered; padding 10 × 4; capsule of white at 75% opacity in light mode, black at 30% in dark mode, the solid overlay's color so it vanishes into it (not glass) |
 | Time header | the system pill (footnote, secondary) with the day in semibold, a space, then the time in regular weight; day: “Today” or “Yesterday” from `DateFormatter` with relative formatting (medium date style, standalone context), the full weekday (`Date.FormatStyle.weekday(.wide)`) for 2 to 6 calendar days back, otherwise the abbreviated weekday, abbreviated month and day (`.weekday(.abbreviated).month(.abbreviated).day()`, en_US “Mon, Mar 3”, en_GB “Mon 3 Mar”), with `.year()` added for an earlier year; time: `.hour().minute()` in the phone's locale; VoiceOver “day, time”; its list row id is the prefix `system-day-` plus the id of the message it heads |
 | Emoji-only message | 1 to 3 emoji (grapheme clusters starting with an emoji-presentation scalar, or with an emoji scalar plus more scalars), any whitespace between them, no other characters; system font at 60, scaled relative to body; no bubble or insets; outline (tap area) the text's frame at corner radius 18; the long-press lifts only the emoji's pixels (alpha above 8 of 255, traced once per text from SwiftUI's own rendering at 180 points and 1× scale, as one rectangle per run of pixels per row), so no backdrop shows; launches from the field like a text message's text: its frame's top-leading corner starts at the field's text origin (the field's frame plus its text insets, 11 top and 16 leading), scaled about that corner by one line of the field's body font over its own height (at most 1), fully opaque; it moves on the send animation's slide and rise and scales to 1 on the rise; from any other control it launches like a file |
 | Bubble maximum width | 520 (`ReadableWidth.max`, shared with the bar's pages), and at least 48 from the opposite side |
@@ -418,7 +420,8 @@ What the engine does that the commands above don't show, and how Hivee works wit
     "name": "Misty Speakeasy",
     "emoji": "🦊",
     "paletteIndex": 4,
-    "showsBackgroundEmoji": true
+    "showsBackgroundEmoji": true,
+    "showsSolidOverlay": false
   },
   "connection": {
     "userID": 1,
@@ -432,7 +435,7 @@ What the engine does that the commands above don't show, and how Hivee works wit
 }]
 ```
 
-`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection`, `contactID`, `cell` and `showsBackgroundEmoji` may be missing; a missing `showsBackgroundEmoji` means true. `cell` is the room's honeycomb cell in axial coordinates, written with every save from the layout on screen. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
+`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection`, `contactID`, `cell`, `showsBackgroundEmoji` and `showsSolidOverlay` may be missing; a missing `showsBackgroundEmoji` means true and a missing `showsSolidOverlay` false. `cell` is the room's honeycomb cell in axial coordinates, written with every save from the layout on screen. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
 
 ## Platform-specific pieces
 

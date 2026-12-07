@@ -6,7 +6,8 @@ import SwiftUI
 /// near ones are drawn over far ones. Once the room is connected, the whole emoji picture goes a
 /// little further out of focus and steps back, easing in when it connects, so the conversation
 /// stands in front. The picture is drawn larger than the screen so it still fills it once it has
-/// stepped back.
+/// stepped back. With the room's solid overlay on, black (dark mode) or white (light mode) covers
+/// it all but the top, which fades from clear.
 /// Compared by what it draws, so renaming the room, letter by letter, does not redraw the blurred
 /// emoji.
 struct RoomBackground: View, Equatable {
@@ -21,10 +22,14 @@ struct RoomBackground: View, Equatable {
     /// How far the emoji picture steps back once the room is connected. It is drawn this much
     /// larger than the screen, so stepped back it fills the screen exactly.
     private static let connectedScale: CGFloat = 0.9
+    /// How far down the solid overlay, clear at the top, becomes fully solid, as a share of the
+    /// screen's height.
+    private static let overlaySolidFrom: CGFloat = 0.3
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.room.id == rhs.room.id && lhs.room.emoji == rhs.room.emoji && lhs.room.paletteIndex == rhs.room.paletteIndex
-            && lhs.room.showsBackgroundEmoji == rhs.room.showsBackgroundEmoji && lhs.isConnected == rhs.isConnected
+            && lhs.room.showsBackgroundEmoji == rhs.room.showsBackgroundEmoji
+            && lhs.room.showsSolidOverlay == rhs.room.showsSolidOverlay && lhs.isConnected == rhs.isConnected
     }
 
     /// How each of the scatter's emoji sizes is drawn, far (smallest) to near (largest).
@@ -64,11 +69,20 @@ struct RoomBackground: View, Equatable {
                         .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.showsBackgroundEmoji)
                 }
             }
+            .overlay {
+                LinearGradient(stops: [.init(color: overlayColor.opacity(0), location: 0),
+                                       .init(color: overlayColor, location: Self.overlaySolidFrom)],
+                               startPoint: .top, endPoint: .bottom)
+                    .opacity(room.showsSolidOverlay ? 1 : 0)
+                    .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.showsSolidOverlay)
+            }
             .clipped()
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
+
+    private var overlayColor: Color { colorScheme == .dark ? .black : .white }
 
     /// The emoji, scattered over whatever size it is given.
     private var emoji: some View {
@@ -97,19 +111,20 @@ struct RoomBackground: View, Equatable {
 }
 
 #if DEBUG
-/// Before and after the other person joins, side by side.
+/// Before and after the other person joins, and connected with the solid overlay, side by side.
 struct RoomBackgroundGallery: View {
     var body: some View {
         let room = Room.fixtures(count: 1)[0]
         HStack(spacing: 0) {
             RoomBackground(room: room)
             RoomBackground(room: room, isConnected: true)
+            RoomBackground(room: room.edited(showsSolidOverlay: true), isConnected: true)
         }
         .ignoresSafeArea()
     }
 }
 
-#Preview("Waiting and connected") { RoomBackgroundGallery() }
+#Preview("Waiting, connected, overlay") { RoomBackgroundGallery() }
 #Preview("Dark, large text", traits: .darkLargeText()) { RoomBackgroundGallery() }
 #endif
 
