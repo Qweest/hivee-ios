@@ -97,11 +97,11 @@ struct RoomEditSheet: View {
                             .listRowInsets(EdgeInsets())
                             .id(Panel.emoji.rawValue)
                         }
-                        backgroundRow
                         colorRow
                         if open == .colors {
                             colors.id(Panel.colors.rawValue)
                         }
+                        backgroundRow
                     }
                 }
                 // An opened picker scrolls fully into view, so the sheet keeps its height and the

@@ -26,6 +26,9 @@ struct RoomBackground: View, Equatable {
     /// How far down the solid overlay, clear at the top, becomes fully solid, as a share of the
     /// screen's height.
     private static let overlaySolidFrom: CGFloat = 0.3
+    /// How far below its place the overlay comes in from and leaves to, as a share of the
+    /// screen's height.
+    private static let overlaySlide: CGFloat = 0.2
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.room.id == rhs.room.id && lhs.room.emoji == rhs.room.emoji && lhs.room.paletteIndex == rhs.room.paletteIndex
@@ -71,11 +74,16 @@ struct RoomBackground: View, Equatable {
                 }
             }
             .overlay {
-                LinearGradient(stops: [.init(color: overlayColor.opacity(0), location: 0),
-                                       .init(color: overlayColor, location: Self.overlaySolidFrom)],
-                               startPoint: .top, endPoint: .bottom)
-                    .opacity(room.background.showsOverlay ? 1 : 0)
-                    .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.background.showsOverlay)
+                // Fades in while rising from half a screen lower, and fades out sinking back;
+                // Reduce Motion keeps only the fade.
+                GeometryReader { proxy in
+                    LinearGradient(stops: [.init(color: overlayColor.opacity(0), location: 0),
+                                           .init(color: overlayColor, location: Self.overlaySolidFrom)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .offset(y: room.background.showsOverlay || reduceMotion ? 0 : proxy.size.height * Self.overlaySlide)
+                        .opacity(room.background.showsOverlay ? 1 : 0)
+                        .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.background.showsOverlay)
+                }
             }
             .clipped()
             .ignoresSafeArea()
