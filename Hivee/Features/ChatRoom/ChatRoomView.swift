@@ -530,7 +530,7 @@ private func previewRoom(_ index: Int = 0, name: String? = nil) -> Room {
     let fixture = Room.fixtures(count: index + 1)[index]
     return Room(id: fixture.id, createdAt: fixture.createdAt, name: name ?? fixture.name,
                 emoji: fixture.emoji, paletteIndex: fixture.paletteIndex,
-                showsBackgroundEmoji: fixture.showsBackgroundEmoji, showsSolidOverlay: fixture.showsSolidOverlay)
+                background: fixture.background)
 }
 
 private let previewMessages = DemoMessages.conversation()

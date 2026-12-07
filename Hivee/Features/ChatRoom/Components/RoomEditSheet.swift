@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The room's name, emoji, background emoji and color, edited live: every change shows at once on the room and on
 /// Home, with nothing to save. The name has a section of its own; the emoji and color are under
-/// "Appearance", with switches for the background emoji and a solid overlay, where each picker row opens its picker beneath it, one at a time. The name keeps at least
+/// "Appearance", with a picker for the background (emoji, color alone, or overlay), where each picker row opens its picker beneath it, one at a time. The name keeps at least
 /// one character: while the field is empty or only spaces, the room goes back to the name it had
 /// when the sheet opened, which the empty field shows as its placeholder.
 struct RoomEditSheet: View {
@@ -92,8 +92,7 @@ struct RoomEditSheet: View {
                             .listRowInsets(EdgeInsets())
                             .id(Panel.emoji.rawValue)
                         }
-                        backgroundEmojiToggle
-                        solidOverlayToggle
+                        backgroundRow
                         colorRow
                         if open == .colors {
                             colors.id(Panel.colors.rawValue)
@@ -137,22 +136,44 @@ struct RoomEditSheet: View {
         .accessibilityIdentifier("room-emoji-row")
     }
 
-    /// Whether the emoji is scattered across the room's background; off leaves only its color.
-    private var backgroundEmojiToggle: some View {
-        Toggle("Background Emoji", isOn: Binding(
-            get: { room.showsBackgroundEmoji },
-            set: { update(room.edited(showsBackgroundEmoji: $0)) }
-        ))
-        .accessibilityIdentifier("room-background-emoji-toggle")
+    /// "Background" with a segmented picker: the emoji over the color, the color alone, or the
+    /// emoji under the solid overlay. The picker sits beside the title where the row has room,
+    /// otherwise under it, as in Settings.
+    private var backgroundRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Metrics.dotGap) {
+                Text("Background")
+                Spacer()
+                backgroundPicker.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: Metrics.dotGap) {
+                Text("Background")
+                backgroundPicker
+            }
+        }
+        // The title is the picker's label for VoiceOver, so it is read once.
+        .accessibilityElement(children: .contain)
     }
 
-    /// Whether a black or white layer covers the background below its top.
-    private var solidOverlayToggle: some View {
-        Toggle("Solid Overlay", isOn: Binding(
-            get: { room.showsSolidOverlay },
-            set: { update(room.edited(showsSolidOverlay: $0)) }
-        ))
-        .accessibilityIdentifier("room-solid-overlay-toggle")
+    private var backgroundPicker: some View {
+        Picker("Background", selection: Binding(
+            get: { room.background },
+            set: { if $0 != room.background { update(room.edited(background: $0)) } }
+        )) {
+            ForEach(Room.Background.allCases, id: \.self) { background in
+                Text(Self.title(of: background)).tag(background)
+            }
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("room-background-picker")
+    }
+
+    private static func title(of background: Room.Background) -> String {
+        switch background {
+        case .emoji: "Emoji"
+        case .color: "Color"
+        case .overlay: "Overlay"
+        }
     }
 
     /// A row that shows or hides its picker beneath it, the way Calendar's date rows open a

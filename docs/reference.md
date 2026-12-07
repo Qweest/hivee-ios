@@ -156,6 +156,7 @@ Spring "duration and bounce" are SwiftUI's perceptual parameters. "Response and 
 | Background emoji blur and opacity by size | 40: blur 5, 35%; 56: blur 3, 45%; 84: blur 1, 55% |
 | Background once connected | one extra blur of 2 over the whole emoji layer (not the color), on top of each size's own blur; opacities and the color stay the same. It eases in with the gentle animation when the room connects |
 | Background step back | the emoji layer is drawn at the screen size ÷ 0.9, centered, and scales to 0.9 once connected (filling the screen exactly), in the same gentle animation as the blur; not with Reduce Motion |
+| Room backgrounds | `emoji`: the color with the emoji layer; `color`: the color alone; `overlay`: the color, the emoji layer and the solid overlay over both. Changing it fades the emoji layer and the overlay each to 0 or 1 opacity with the gentle animation. Picked in Edit Room with a segmented control titled Emoji, Color, Overlay, beside the “Background” title or under it when the row is too narrow |
 | Background solid overlay | pure black in dark mode, pure white in light mode, over the color and the emoji layer; a vertical gradient from opacity 0 at the top edge (the screen's, under the status bar) to 1 at 30% of the height, solid below; fades in and out with the gentle animation |
 | Background emoji tilt | uniform within ±40° |
 | Background density | one emoji per 160 × 160 of area, including a bleed of 42 past each edge |
@@ -420,8 +421,7 @@ What the engine does that the commands above don't show, and how Hivee works wit
     "name": "Misty Speakeasy",
     "emoji": "🦊",
     "paletteIndex": 4,
-    "showsBackgroundEmoji": true,
-    "showsSolidOverlay": false
+    "background": "emoji | color | overlay"
   },
   "connection": {
     "userID": 1,
@@ -435,7 +435,7 @@ What the engine does that the commands above don't show, and how Hivee works wit
 }]
 ```
 
-`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection`, `contactID`, `cell`, `showsBackgroundEmoji` and `showsSolidOverlay` may be missing; a missing `showsBackgroundEmoji` means true and a missing `showsSolidOverlay` false. `cell` is the room's honeycomb cell in axial coordinates, written with every save from the layout on screen. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
+`createdAt` is seconds since 2001-01-01 UTC (Apple's reference date). `connection`, `contactID`, `cell` and `background` may be missing; a missing or unrecognized `background` means `emoji`. `cell` is the room's honeycomb cell in axial coordinates, written with every save from the layout on screen. Saved files don't move between platforms, so another platform only needs this shape for fixtures or if it wants to read an exported file.
 
 ## Platform-specific pieces
 
