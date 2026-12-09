@@ -38,9 +38,9 @@ Tapping the name pill opens **Edit Room**, a half-height sheet that can be pulle
 - **Background:** the last row, below the Color row and its colors, with a standard three-part segmented control on its right: **Emoji**, **Color** and **Overlay**. Where the row is too narrow for both, such as at the larger text sizes, the control moves under the title and spans the row. Every room starts on Emoji.
   - **Emoji:** the room's color with its emoji scattered across it.
   - **Color:** only the room's color. The emoji still shows on the room's bubble on Home and in its header.
-  - **Overlay:** the emoji picture under a layer of solid black (in dark mode) or solid white (in light mode). The layer is clear at the very top of the screen and becomes fully solid a quarter of the way down (25%), so the room's color and a few faded emojis glow behind the header and the first messages (a little sharper than on the other backgrounds, since the conversation needs no extra softening there), and the rest of the conversation sits on plain black or white.
+  - **Overlay:** the emoji picture under a layer of solid black (in dark mode) or solid white (in light mode). The layer is lightest at the very top of the screen, a quarter of its full strength, and becomes fully solid about a third of the way down (35%), so the room's color and a few faded emojis show dimmed behind the header and the first messages (a little sharper than on the other backgrounds, since the conversation needs no extra softening there), and the rest of the conversation sits on plain black or white.
 
-  Picking another one changes the background at once on the gentle animation: the emojis fade out or back in exactly where they were, and the overlay fades in as it rises a short way into place (a fifth of the screen's height), or fades out as it sinks back (with Reduce Motion it only fades). Picking leaves any open picker as it is.
+  Picking another one changes the background at once on the gentle animation: the emojis fade out or back in exactly where they were, and the overlay fades in or out. Picking leaves any open picker as it is.
 
 Rooms have no photo; a room is shown by its emoji and color. Editing is local: the other person's room keeps its own name, emoji and color.
 

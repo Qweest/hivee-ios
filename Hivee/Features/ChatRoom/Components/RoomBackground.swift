@@ -7,7 +7,7 @@ import SwiftUI
 /// little further out of focus and steps back, easing in when it connects, so the conversation
 /// stands in front. The picture is drawn larger than the screen so it still fills it once it has
 /// stepped back. With the overlay background, black (dark mode) or white (light mode) covers it all
-/// but the top, which fades from clear.
+/// but the top, where it is lighter and lets the color through.
 /// Compared by what it draws, so renaming the room, letter by letter, does not redraw the blurred
 /// emoji.
 struct RoomBackground: View, Equatable {
@@ -23,12 +23,10 @@ struct RoomBackground: View, Equatable {
     /// How far the emoji picture steps back once the room is connected. It is drawn this much
     /// larger than the screen, so stepped back it fills the screen exactly.
     private static let connectedScale: CGFloat = 0.9
-    /// How far down the solid overlay, clear at the top, becomes fully solid, as a share of the
-    /// screen's height.
-    private static let overlaySolidFrom: CGFloat = 0.25
-    /// How far below its place the overlay comes in from and leaves to, as a share of the
-    /// screen's height.
-    private static let overlaySlide: CGFloat = 0.2
+    /// The overlay's opacity at the top edge, where the room's color shows through it most.
+    private static let overlayTopOpacity: Double = 0.25
+    /// How far down the overlay becomes fully solid, as a share of the screen's height.
+    private static let overlaySolidFrom: CGFloat = 0.35
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.room.id == rhs.room.id && lhs.room.emoji == rhs.room.emoji && lhs.room.paletteIndex == rhs.room.paletteIndex
@@ -74,16 +72,11 @@ struct RoomBackground: View, Equatable {
                 }
             }
             .overlay {
-                // Fades in while rising from half a screen lower, and fades out sinking back;
-                // Reduce Motion keeps only the fade.
-                GeometryReader { proxy in
-                    LinearGradient(stops: [.init(color: overlayColor.opacity(0), location: 0),
-                                           .init(color: overlayColor, location: Self.overlaySolidFrom)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .offset(y: room.background.showsOverlay || reduceMotion ? 0 : proxy.size.height * Self.overlaySlide)
-                        .opacity(room.background.showsOverlay ? 1 : 0)
-                        .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.background.showsOverlay)
-                }
+                LinearGradient(stops: [.init(color: overlayColor.opacity(Self.overlayTopOpacity), location: 0),
+                                       .init(color: overlayColor, location: Self.overlaySolidFrom)],
+                               startPoint: .top, endPoint: .bottom)
+                    .opacity(room.background.showsOverlay ? 1 : 0)
+                    .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.background.showsOverlay)
             }
             .clipped()
             .ignoresSafeArea()
