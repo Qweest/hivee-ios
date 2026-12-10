@@ -7,7 +7,8 @@ import SwiftUI
 /// little further out of focus and steps back, easing in when it connects, so the conversation
 /// stands in front. The picture is drawn larger than the screen so it still fills it once it has
 /// stepped back. With the overlay background, black (dark mode) or white (light mode) covers it all
-/// but the top, where it is lighter and lets the color through.
+/// but the top, which fades from clear, and the color itself turns black or white a little higher,
+/// under the emoji.
 /// Compared by what it draws, so renaming the room, letter by letter, does not redraw the blurred
 /// emoji.
 struct RoomBackground: View, Equatable {
@@ -23,10 +24,14 @@ struct RoomBackground: View, Equatable {
     /// How far the emoji picture steps back once the room is connected. It is drawn this much
     /// larger than the screen, so stepped back it fills the screen exactly.
     private static let connectedScale: CGFloat = 0.9
-    /// The overlay's opacity at the top edge, where the room's color shows through it most.
-    private static let overlayTopOpacity: Double = 0.25
-    /// How far down the overlay becomes fully solid, as a share of the screen's height.
-    private static let overlaySolidFrom: CGFloat = 0.35
+    /// How strong the overlay is at the top edge, and how far down it becomes fully solid, as a
+    /// share of the screen's height.
+    private static let overlayTopOpacity: Double = 0.5
+    private static let overlaySolidFrom: CGFloat = 0.4
+    /// With the overlay, the color itself also turns to the overlay's color under the emoji,
+    /// reaching it this far down (higher than the overlay), so the lowest emoji it shows sit on
+    /// black or white rather than on the room's color.
+    private static let colorSolidFrom: CGFloat = 0.2
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.room.id == rhs.room.id && lhs.room.emoji == rhs.room.emoji && lhs.room.paletteIndex == rhs.room.paletteIndex
@@ -54,6 +59,7 @@ struct RoomBackground: View, Equatable {
 
     var body: some View {
         BubbleAppearance.gradient(index: room.paletteIndex, dark: colorScheme == .dark)
+            .overlay { overlayFade(solidFrom: Self.colorSolidFrom) }
             .overlay {
                 GeometryReader { proxy in
                     emoji
@@ -71,13 +77,7 @@ struct RoomBackground: View, Equatable {
                         .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.background.showsEmoji)
                 }
             }
-            .overlay {
-                LinearGradient(stops: [.init(color: overlayColor.opacity(Self.overlayTopOpacity), location: 0),
-                                       .init(color: overlayColor, location: Self.overlaySolidFrom)],
-                               startPoint: .top, endPoint: .bottom)
-                    .opacity(room.background.showsOverlay ? 1 : 0)
-                    .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.background.showsOverlay)
-            }
+            .overlay { overlayFade(from: Self.overlayTopOpacity, solidFrom: Self.overlaySolidFrom) }
             .clipped()
             .ignoresSafeArea()
             .allowsHitTesting(false)
@@ -85,6 +85,16 @@ struct RoomBackground: View, Equatable {
     }
 
     private var overlayColor: Color { colorScheme == .dark ? .black : .white }
+
+    /// Black or white, at `topOpacity` at the top and solid from `solidFrom` of the way down;
+    /// shown, on the gentle fade, only with the overlay background.
+    private func overlayFade(from topOpacity: Double = 0, solidFrom: CGFloat) -> some View {
+        LinearGradient(stops: [.init(color: overlayColor.opacity(topOpacity), location: 0),
+                               .init(color: overlayColor, location: solidFrom)],
+                       startPoint: .top, endPoint: .bottom)
+            .opacity(room.background.showsOverlay ? 1 : 0)
+            .animation(Motion.gentle(reduceMotion: reduceMotion), value: room.background.showsOverlay)
+    }
 
     /// The emoji, scattered over whatever size it is given.
     private var emoji: some View {
